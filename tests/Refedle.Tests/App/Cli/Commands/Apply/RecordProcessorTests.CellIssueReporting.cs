@@ -6,7 +6,6 @@ using Refedle.Engine;
 using Refedle.Engine.Filtering;
 using Refedle.Engine.Models;
 using Refedle.Engine.Models.Actions;
-using Refedle.Engine.Types;
 
 namespace Refedle.Tests.App.Cli.Commands.Apply;
 
@@ -199,7 +198,7 @@ public sealed partial class RecordProcessorTests
         // Arrange — only rows that are written contribute issues.
         List<FilterSpec> filters =
         [
-            new(0, ColumnType.Text, FilterOperator.Contains, "2024"),
+            new(0, ComparisonType.Text, FilterOperator.Contains, "2024"),
         ];
         TestRecordReader reader = new(
             [
@@ -223,7 +222,7 @@ public sealed partial class RecordProcessorTests
         // row numbers identify positions in the input file, not in the output.
         List<FilterSpec> filters =
         [
-            new(0, ColumnType.Text, FilterOperator.Contains, "second"),
+            new(0, ComparisonType.Text, FilterOperator.Contains, "second"),
         ];
         TestRecordReader reader = new(
             [

@@ -2,7 +2,6 @@ using AwesomeAssertions;
 using Refedle.Engine.Filtering;
 using Refedle.Engine.IO.Csv;
 using Refedle.Engine.Models.Actions;
-using Refedle.Engine.Types;
 using Refedle.Tests.Engine.Filtering;
 
 namespace Refedle.Tests.Engine.IO.Csv;
@@ -173,7 +172,7 @@ public sealed class FilterRowIndexerTests : IDisposable
     {
         DataRowIndexer rowIndexer = new(_testFilePath);
         rowIndexer.BuildIndex();
-        FilterSpec spec = new(0, ColumnType.Text, FilterOperator.Equals, "alice");
+        FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.Equals, "alice");
         return new FilterRowIndexer(rowIndexer, sourceColumnCount: 2, [spec]);
     }
 
@@ -190,5 +189,5 @@ public sealed class FilterRowIndexerTests : IDisposable
     }
 
     private static FilterSpec MakeSpec(string value) =>
-        new(0, ColumnType.Text, FilterOperator.Equals, value);
+        new(0, ComparisonType.Text, FilterOperator.Equals, value);
 }

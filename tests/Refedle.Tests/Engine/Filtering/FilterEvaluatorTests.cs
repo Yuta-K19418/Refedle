@@ -1,7 +1,6 @@
 using AwesomeAssertions;
 using Refedle.Engine.Filtering;
 using Refedle.Engine.Models.Actions;
-using Refedle.Engine.Types;
 
 namespace Refedle.Tests.Engine.Filtering;
 
@@ -17,7 +16,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Text,
+            ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.Equals,
             Value: "Alice"
         );
@@ -35,7 +34,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Text,
+            ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.Equals,
             Value: "Alice"
         );
@@ -53,7 +52,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Text,
+            ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.Equals,
             Value: "alice"
         );
@@ -71,7 +70,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Text,
+            ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.NotEquals,
             Value: "Alice"
         );
@@ -89,7 +88,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Text,
+            ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.NotEquals,
             Value: "Alice"
         );
@@ -111,7 +110,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Text,
+            ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.Contains,
             Value: "app"
         );
@@ -129,7 +128,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Text,
+            ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.Contains,
             Value: "xyz"
         );
@@ -147,7 +146,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Text,
+            ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.Contains,
             Value: "app"
         );
@@ -165,7 +164,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Text,
+            ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.NotContains,
             Value: "app"
         );
@@ -183,7 +182,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Text,
+            ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.NotContains,
             Value: "xyz"
         );
@@ -205,7 +204,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Text,
+            ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.StartsWith,
             Value: "app"
         );
@@ -223,7 +222,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Text,
+            ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.StartsWith,
             Value: "xyz"
         );
@@ -241,7 +240,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Text,
+            ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.EndsWith,
             Value: "ple"
         );
@@ -259,7 +258,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Text,
+            ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.EndsWith,
             Value: "xyz"
         );
@@ -285,7 +284,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.WholeNumber,
+            ComparisonType: ComparisonType.Number,
             Operator: FilterOperator.GreaterThan,
             Value: "20"
         );
@@ -307,7 +306,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.WholeNumber,
+            ComparisonType: ComparisonType.Number,
             Operator: FilterOperator.GreaterThanOrEqual,
             Value: "20"
         );
@@ -329,7 +328,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.WholeNumber,
+            ComparisonType: ComparisonType.Number,
             Operator: FilterOperator.LessThan,
             Value: "20"
         );
@@ -351,7 +350,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.WholeNumber,
+            ComparisonType: ComparisonType.Number,
             Operator: FilterOperator.LessThanOrEqual,
             Value: "20"
         );
@@ -369,7 +368,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.WholeNumber,
+            ComparisonType: ComparisonType.Number,
             Operator: FilterOperator.GreaterThan,
             Value: "20"
         );
@@ -387,7 +386,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.WholeNumber,
+            ComparisonType: ComparisonType.Number,
             Operator: FilterOperator.GreaterThan,
             Value: "20"
         );
@@ -405,7 +404,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.WholeNumber,
+            ComparisonType: ComparisonType.Number,
             Operator: FilterOperator.GreaterThan,
             Value: "-10"
         );
@@ -423,7 +422,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.WholeNumber,
+            ComparisonType: ComparisonType.Number,
             Operator: FilterOperator.GreaterThan,
             Value: "0"
         );
@@ -449,7 +448,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.FloatingPoint,
+            ComparisonType: ComparisonType.Number,
             Operator: FilterOperator.GreaterThan,
             Value: "2.0"
         );
@@ -471,7 +470,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.FloatingPoint,
+            ComparisonType: ComparisonType.Number,
             Operator: FilterOperator.GreaterThanOrEqual,
             Value: "2.0"
         );
@@ -493,7 +492,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.FloatingPoint,
+            ComparisonType: ComparisonType.Number,
             Operator: FilterOperator.LessThan,
             Value: "2.0"
         );
@@ -515,7 +514,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.FloatingPoint,
+            ComparisonType: ComparisonType.Number,
             Operator: FilterOperator.LessThanOrEqual,
             Value: "2.0"
         );
@@ -533,7 +532,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.FloatingPoint,
+            ComparisonType: ComparisonType.Number,
             Operator: FilterOperator.GreaterThan,
             Value: "-10.5"
         );
@@ -551,7 +550,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.FloatingPoint,
+            ComparisonType: ComparisonType.Number,
             Operator: FilterOperator.GreaterThan,
             Value: "1.5"
         );
@@ -577,7 +576,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Timestamp,
+            ComparisonType: ComparisonType.Timestamp,
             Operator: FilterOperator.GreaterThan,
             Value: "2024-06-15"
         );
@@ -599,7 +598,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Timestamp,
+            ComparisonType: ComparisonType.Timestamp,
             Operator: FilterOperator.GreaterThanOrEqual,
             Value: "2024-06-15"
         );
@@ -621,7 +620,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Timestamp,
+            ComparisonType: ComparisonType.Timestamp,
             Operator: FilterOperator.LessThan,
             Value: "2024-06-15"
         );
@@ -643,7 +642,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Timestamp,
+            ComparisonType: ComparisonType.Timestamp,
             Operator: FilterOperator.LessThanOrEqual,
             Value: "2024-06-15"
         );
@@ -661,7 +660,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Timestamp,
+            ComparisonType: ComparisonType.Timestamp,
             Operator: FilterOperator.GreaterThan,
             Value: "2024-01-01"
         );
@@ -683,7 +682,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Text,
+            ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.GreaterThan,
             Value: "hello"
         );
@@ -701,7 +700,7 @@ public sealed class FilterEvaluatorTests
         // Arrange
         FilterSpec spec = new(
             SourceColumnIndex: 0,
-            ColumnType: ColumnType.Text,
+            ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.LessThan,
             Value: "hello"
         );
@@ -714,14 +713,14 @@ public sealed class FilterEvaluatorTests
     }
 
     // -------------------------------------------------------------------------
-    // BatchFilterSpec — CLI per-row type resolution (ComparisonType-based)
+    // FilterSpec — per-row type resolution (ComparisonType-based)
     // -------------------------------------------------------------------------
 
     [Fact]
-    public void EvaluateFilter_BatchText_Equals_MatchingValue_ReturnsTrue()
+    public void EvaluateFilter_Text_Equals_MatchingValue_ReturnsTrue()
     {
         // Arrange
-        BatchFilterSpec spec = new(
+        FilterSpec spec = new(
             SourceColumnIndex: 0,
             ComparisonType: ComparisonType.Text,
             Operator: FilterOperator.Equals,
@@ -738,10 +737,10 @@ public sealed class FilterEvaluatorTests
     [InlineData("42", true)]    // whole number: 42 > 40
     [InlineData("40.5", true)]  // floating point: 40.5 > 40 (would be excluded if forced to whole)
     [InlineData("30", false)]   // whole number: 30 > 40 is false
-    public void EvaluateFilter_BatchNumber_ResolvesTypePerRow(string rawValue, bool expected)
+    public void EvaluateFilter_Number_ResolvesTypePerRow(string rawValue, bool expected)
     {
         // Arrange
-        BatchFilterSpec spec = new(
+        FilterSpec spec = new(
             SourceColumnIndex: 0,
             ComparisonType: ComparisonType.Number,
             Operator: FilterOperator.GreaterThan,
@@ -755,11 +754,11 @@ public sealed class FilterEvaluatorTests
     }
 
     [Fact]
-    public void EvaluateFilter_BatchNumber_WholeValueWithFractionalThreshold_UsesNumericComparison()
+    public void EvaluateFilter_Number_WholeValueWithFractionalThreshold_UsesNumericComparison()
     {
         // Arrange — regression: an integer row value compared against a fractional threshold
         // must still compare (as double), not fail by forcing the threshold into whole-number parsing.
-        BatchFilterSpec spec = new(
+        FilterSpec spec = new(
             SourceColumnIndex: 0,
             ComparisonType: ComparisonType.Number,
             Operator: FilterOperator.GreaterThan,
@@ -773,12 +772,38 @@ public sealed class FilterEvaluatorTests
     }
 
     [Theory]
+    [InlineData("1e3", FilterOperator.GreaterThan, "999", true)]
+    [InlineData("1.0", FilterOperator.GreaterThanOrEqual, "1", true)]
+    [InlineData("1.0", FilterOperator.LessThan, "1", false)]
+    [InlineData("9223372036854775808", FilterOperator.GreaterThan, "40", true)]
+    [InlineData("-9223372036854775809", FilterOperator.LessThan, "40", true)]
+    [InlineData("42", FilterOperator.LessThan, "9223372036854775808", true)]
+    [InlineData("42", FilterOperator.GreaterThan, "9223372036854775808", false)]
+    [InlineData("9007199254740993", FilterOperator.GreaterThan, "9007199254740992", true)]
+    public void EvaluateFilter_NumberComparison_ResolvesWholeOrFloatingPointPerValue(
+        string rawValue, FilterOperator op, string threshold, bool expected)
+    {
+        // Arrange — both sides whole-parseable compares as long, otherwise as double
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Number,
+            Operator: op,
+            Value: threshold);
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().Be(expected);
+    }
+
+    [Theory]
     [InlineData("2024-06-01", true)]
     [InlineData("2023-01-01", false)]
-    public void EvaluateFilter_BatchTimestamp_OrdersChronologically(string rawValue, bool expected)
+    public void EvaluateFilter_Timestamp_OrdersChronologically(string rawValue, bool expected)
     {
         // Arrange
-        BatchFilterSpec spec = new(
+        FilterSpec spec = new(
             SourceColumnIndex: 0,
             ComparisonType: ComparisonType.Timestamp,
             Operator: FilterOperator.GreaterThan,

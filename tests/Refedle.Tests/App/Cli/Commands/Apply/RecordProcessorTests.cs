@@ -5,7 +5,6 @@ using Refedle.Engine;
 using Refedle.Engine.Filtering;
 using Refedle.Engine.Models;
 using Refedle.Engine.Models.Actions;
-using Refedle.Engine.Types;
 
 namespace Refedle.Tests.App.Cli.Commands.Apply;
 
@@ -73,7 +72,7 @@ public sealed partial class RecordProcessorTests
 
         List<FilterSpec> filters =
         [
-            new(1, ColumnType.WholeNumber, FilterOperator.GreaterThan, "25")
+            new(1, ComparisonType.Number, FilterOperator.GreaterThan, "25")
         ];
 
         TestRecordReader reader = new(
@@ -107,8 +106,8 @@ public sealed partial class RecordProcessorTests
 
         List<FilterSpec> filters =
         [
-            new(1, ColumnType.WholeNumber, FilterOperator.GreaterThan, "20"),
-            new(0, ColumnType.Text, FilterOperator.Contains, "a")
+            new(1, ComparisonType.Number, FilterOperator.GreaterThan, "20"),
+            new(0, ComparisonType.Text, FilterOperator.Contains, "a")
         ];
 
         TestRecordReader reader = new(
@@ -144,7 +143,7 @@ public sealed partial class RecordProcessorTests
 
         List<FilterSpec> filters =
         [
-            new(1, ColumnType.WholeNumber, FilterOperator.GreaterThan, "100")
+            new(1, ComparisonType.Number, FilterOperator.GreaterThan, "100")
         ];
 
         TestRecordReader reader = new(
@@ -474,7 +473,7 @@ public sealed partial class RecordProcessorTests
         List<string[]> writtenRecords = [];
         List<FilterSpec> filters =
         [
-            new(1, ColumnType.WholeNumber, FilterOperator.GreaterThan, "25")
+            new(1, ComparisonType.Number, FilterOperator.GreaterThan, "25")
         ];
         IReadOnlyList<BatchOutputColumn> columns =
         [

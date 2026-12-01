@@ -7,7 +7,7 @@ namespace Refedle.App.Cli.IO.Csv;
 internal struct CsvRecordReader : IRecordReader
 {
     private readonly int[] _outputToSourceIndexMap;
-    private readonly IReadOnlyList<BatchFilterSpec> _filters;
+    private readonly IReadOnlyList<FilterSpec> _filters;
     private SepReader? _reader;
     private bool _disposed;
 
@@ -60,7 +60,7 @@ internal struct CsvRecordReader : IRecordReader
         // Current is stable for the lifetime of a row; cache it to avoid re-reading
         // the property (and a defensive struct copy) once per filter on the hot path.
         SepReader.Row current = _reader.Current;
-        foreach (BatchFilterSpec filter in _filters)
+        foreach (FilterSpec filter in _filters)
         {
             if (filter.SourceColumnIndex >= current.ColCount)
             {

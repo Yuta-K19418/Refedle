@@ -126,7 +126,7 @@ public sealed class JsonObjectRecordReaderTests
     {
         // Arrange
         JsonRawBytes[] rows = [Row("""{"value":"hello"}""")];
-        BatchFilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "hello")];
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "hello")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
         using JsonObjectRecordReader reader = new(rows, inputColumnNames, outputSchema);
         await reader.MoveNextAsync(default);
@@ -143,7 +143,7 @@ public sealed class JsonObjectRecordReaderTests
     {
         // Arrange
         JsonRawBytes[] rows = [Row("""{"value":"hello"}""")];
-        BatchFilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "world")];
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "world")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
         using JsonObjectRecordReader reader = new(rows, inputColumnNames, outputSchema);
         await reader.MoveNextAsync(default);
@@ -161,7 +161,7 @@ public sealed class JsonObjectRecordReaderTests
     {
         // Arrange
         JsonRawBytes[] rows = [Row("""{"value":null}""")];
-        BatchFilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "anything")];
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "anything")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
         using JsonObjectRecordReader reader = new(rows, inputColumnNames, outputSchema);
         await reader.MoveNextAsync(default);
@@ -179,7 +179,7 @@ public sealed class JsonObjectRecordReaderTests
     {
         // Arrange
         JsonRawBytes[] rows = [Row("not valid json")];
-        BatchFilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "anything")];
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "anything")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
         using JsonObjectRecordReader reader = new(rows, inputColumnNames, outputSchema);
         await reader.MoveNextAsync(default);
@@ -197,7 +197,7 @@ public sealed class JsonObjectRecordReaderTests
     {
         // Arrange
         JsonRawBytes[] rows = [Row("""{"value":1}""")];
-        BatchFilterSpec[] filters = [new(9, ComparisonType.Text, FilterOperator.Equals, "anything")];
+        FilterSpec[] filters = [new(9, ComparisonType.Text, FilterOperator.Equals, "anything")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
         using JsonObjectRecordReader reader = new(rows, inputColumnNames, outputSchema);
         await reader.MoveNextAsync(default);
@@ -217,7 +217,7 @@ public sealed class JsonObjectRecordReaderTests
 
     private static (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) BuildSchemas(
         IReadOnlyList<string> columnNames,
-        IReadOnlyList<BatchFilterSpec> filters)
+        IReadOnlyList<FilterSpec> filters)
     {
         BatchOutputSchema outputSchema = new([.. columnNames.Select(name => new BatchOutputColumn(name, name))], filters);
         return (columnNames, outputSchema);

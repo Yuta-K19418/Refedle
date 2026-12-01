@@ -60,7 +60,7 @@ public sealed partial class FullAggregationRecordReaderTests
     public async Task JsonLines_EvaluateFilters_NonMatchingFilter_ReturnsFalse()
     {
         // Arrange
-        BatchFilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "world")];
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "world")];
         using FullAggregationRecordReader<JsonLinesBatchSourceReader> reader = BuildJsonLinesReader(["""{"v":"hello"}"""], KeyPath(), ["v"], filters);
         await reader.MoveNextAsync(default);
 
@@ -95,7 +95,7 @@ public sealed partial class FullAggregationRecordReaderTests
         IReadOnlyList<string> lines,
         IReadOnlyList<KeyPathSegment> keyPath,
         IReadOnlyList<string> columns,
-        IReadOnlyList<BatchFilterSpec> filters)
+        IReadOnlyList<FilterSpec> filters)
     {
         string path = Path.ChangeExtension(Path.GetTempFileName(), ".jsonl");
         File.WriteAllText(path, string.Join("\n", lines) + "\n");

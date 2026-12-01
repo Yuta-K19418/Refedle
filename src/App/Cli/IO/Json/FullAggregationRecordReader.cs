@@ -25,7 +25,7 @@ internal struct FullAggregationRecordReader<TBatchSourceReader> : IRecordReader
     private readonly IReadOnlyList<KeyPathSegment> _keyPath;
     private readonly Memory<byte>[] _columnNameUtf8Bytes;
     private readonly Dictionary<int, ReadOnlyMemory<byte>> _filterIndexToNameBytes;
-    private readonly IReadOnlyList<BatchFilterSpec> _filters;
+    private readonly IReadOnlyList<FilterSpec> _filters;
     private IReadOnlyList<FocusedTableRow> _currentRows;
     private long _batchStart;
     private int _rowIndex;
@@ -96,7 +96,7 @@ internal struct FullAggregationRecordReader<TBatchSourceReader> : IRecordReader
     {
         ThrowIfDisposed();
 
-        foreach (BatchFilterSpec filter in _filters)
+        foreach (FilterSpec filter in _filters)
         {
             if (!_filterIndexToNameBytes.TryGetValue(filter.SourceColumnIndex, out JsonRawBytes sourceColNameBytes))
             {

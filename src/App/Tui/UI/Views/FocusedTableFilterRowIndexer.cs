@@ -1,5 +1,6 @@
 using System.Globalization;
 using Refedle.Engine.Filtering;
+using Refedle.Engine.IO.Json;
 
 namespace Refedle.App.Tui.UI.Views;
 
@@ -160,6 +161,14 @@ internal sealed class FocusedTableFilterRowIndexer : IFilterRowIndexer
                 _source[row, spec.SourceColumnIndex + 1],
                 CultureInfo.InvariantCulture
             ) ?? string.Empty;
+
+            // Excluded whatever the operator is, as in batch evaluation. The match is textual,
+            // so a real "<null>" or "<error>" string is excluded too.
+            if (string.Equals(rawValue, JsonObjectCellExtractor.NullValue, StringComparison.Ordinal)
+                || string.Equals(rawValue, JsonObjectCellExtractor.ErrorValue, StringComparison.Ordinal))
+            {
+                return false;
+            }
 
             if (!FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec))
             {

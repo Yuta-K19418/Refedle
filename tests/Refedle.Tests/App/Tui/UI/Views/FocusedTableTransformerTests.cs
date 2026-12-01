@@ -284,6 +284,60 @@ public sealed class FocusedTableTransformerTests
     }
 
     [Fact]
+    public async Task Filter_NumberComparisonOnTextColumn_MatchesNumericRows()
+    {
+        // Arrange — the comparison follows the filter's comparison type, not the Text column type
+        StringRowsFakeTableSource source = new(
+            [
+                ["[0]", "10"],
+                ["[1]", "50"],
+                ["[2]", "abc"],
+                ["[3]", "30"],
+            ],
+            ["#", "val"]
+        );
+        TableSchema schema = MakeJsonArraySchema(("val", ColumnType.Text));
+        IReadOnlyList<IMorphAction> actions =
+            [FilterAction.Create("val", FilterOperator.GreaterThan, ComparisonType.Number, "20").Value];
+
+        // Act
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, actions, FilterRevealThreshold);
+        FocusedTableFilterRowIndexer indexer = transformer.FilterRowIndexer.Should().BeOfType<FocusedTableFilterRowIndexer>().Subject;
+        await indexer.BuildIndexAsync(CancellationToken.None);
+
+        // Assert — numeric rows compare as numbers even on a Text column
+        transformer.TotalRows.Should().Be(2);
+        transformer[0, 1].Should().Be("50");
+        transformer[1, 1].Should().Be("30");
+    }
+
+    [Fact]
+    public async Task Filter_TimestampComparisonOnTextColumn_MatchesLaterRows()
+    {
+        // Arrange — the comparison follows the filter's comparison type, not the Text column type
+        StringRowsFakeTableSource source = new(
+            [
+                ["[0]", "2024-06-14"],
+                ["[1]", "2024-06-16"],
+                ["[2]", "abc"],
+            ],
+            ["#", "val"]
+        );
+        TableSchema schema = MakeJsonArraySchema(("val", ColumnType.Text));
+        IReadOnlyList<IMorphAction> actions =
+            [FilterAction.Create("val", FilterOperator.GreaterThan, ComparisonType.Timestamp, "2024-06-15").Value];
+
+        // Act
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, actions, FilterRevealThreshold);
+        FocusedTableFilterRowIndexer indexer = transformer.FilterRowIndexer.Should().BeOfType<FocusedTableFilterRowIndexer>().Subject;
+        await indexer.BuildIndexAsync(CancellationToken.None);
+
+        // Assert — only the row with the strictly later timestamp matches
+        transformer.TotalRows.Should().Be(1);
+        transformer[0, 1].Should().Be("2024-06-16");
+    }
+
+    [Fact]
     public void FilterRowIndexer_WithoutFilterAction_IsNull()
     {
         // Arrange

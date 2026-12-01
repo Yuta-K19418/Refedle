@@ -101,7 +101,7 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
     public async Task EvaluateFilters_MatchingFilter_ReturnsTrue()
     {
         // Arrange
-        BatchFilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "hello")];
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "hello")];
         using FullAggregationRecordReader<JsonArrayBatchSourceReader> reader = await BuildReaderAsync(["""{"v":"hello"}"""], KeyPath(), ["v"], filters);
         await reader.MoveNextAsync(default);
 
@@ -116,7 +116,7 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
     public async Task EvaluateFilters_NonMatchingFilter_ReturnsFalse()
     {
         // Arrange
-        BatchFilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "world")];
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "world")];
         using FullAggregationRecordReader<JsonArrayBatchSourceReader> reader = await BuildReaderAsync(["""{"v":"hello"}"""], KeyPath(), ["v"], filters);
         await reader.MoveNextAsync(default);
 
@@ -131,7 +131,7 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
     public async Task EvaluateFilters_NullJsonValue_ReturnsFalse()
     {
         // Arrange — JSON null extracts to the "<null>" sentinel, which the reader rejects.
-        BatchFilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "anything")];
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "anything")];
         using FullAggregationRecordReader<JsonArrayBatchSourceReader> reader = await BuildReaderAsync(["""{"v":null}"""], KeyPath(), ["v"], filters);
         await reader.MoveNextAsync(default);
 
@@ -146,7 +146,7 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
     public async Task EvaluateFilters_FilterColumnMissingFromRow_ReturnsFalse()
     {
         // Arrange — "v" is absent from the leaf object, so extraction yields a rejected sentinel.
-        BatchFilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "anything")];
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "anything")];
         using FullAggregationRecordReader<JsonArrayBatchSourceReader> reader = await BuildReaderAsync(["""{"orders":[{"other":1}]}"""], KeyPath("orders"), ["v"], filters);
         await reader.MoveNextAsync(default);
 
@@ -161,7 +161,7 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
     public async Task EvaluateFilters_FilterColumnAbsentFromInputSchema_IgnoresFilter()
     {
         // Arrange — a filter whose source index is not in the input schema is skipped, not failed.
-        BatchFilterSpec[] filters = [new(9, ComparisonType.Text, FilterOperator.Equals, "anything")];
+        FilterSpec[] filters = [new(9, ComparisonType.Text, FilterOperator.Equals, "anything")];
         using FullAggregationRecordReader<JsonArrayBatchSourceReader> reader = await BuildReaderAsync(["""{"v":"hello"}"""], KeyPath(), ["v"], filters);
         await reader.MoveNextAsync(default);
 
@@ -244,7 +244,7 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
         IReadOnlyList<string> records,
         IReadOnlyList<KeyPathSegment> keyPath,
         IReadOnlyList<string> columns,
-        IReadOnlyList<BatchFilterSpec> filters)
+        IReadOnlyList<FilterSpec> filters)
     {
         string path = Path.ChangeExtension(Path.GetTempFileName(), ".json");
         File.WriteAllText(path, $"[{string.Join(",", records)}]");

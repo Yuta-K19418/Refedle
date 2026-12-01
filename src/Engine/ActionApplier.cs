@@ -40,7 +40,7 @@ public static class ActionApplier
             nameToWorkingIndex[workingColumns[i].Name] = i;
         }
 
-        List<BatchFilterSpec> filterSpecs = [];
+        List<FilterSpec> filterSpecs = [];
         Dictionary<int, CellTransformSpec> transformsByWorkingIndex = [];
 
         foreach (IMorphAction action in actions)
@@ -60,7 +60,7 @@ public static class ActionApplier
         IMorphAction action,
         List<(string Name, int ColumnIndex, string OutputName)> workingColumns,
         Dictionary<string, int> nameToWorkingIndex,
-        List<BatchFilterSpec> filterSpecs,
+        List<FilterSpec> filterSpecs,
         Dictionary<int, CellTransformSpec> transformsByWorkingIndex
     ) =>
         action switch
@@ -103,7 +103,7 @@ public static class ActionApplier
         FilterAction filter,
         List<(string Name, int ColumnIndex, string OutputName)> workingColumns,
         Dictionary<string, int> nameToWorkingIndex,
-        List<BatchFilterSpec> filterSpecs
+        List<FilterSpec> filterSpecs
     )
     {
         if (!nameToWorkingIndex.TryGetValue(filter.ColumnName, out int idx))
@@ -113,7 +113,7 @@ public static class ActionApplier
 
         (string _, int columnIndex, string _) = workingColumns[idx];
         filterSpecs.Add(
-            new BatchFilterSpec(
+            new FilterSpec(
                 SourceColumnIndex: columnIndex,
                 ComparisonType: filter.ComparisonType,
                 Operator: filter.Operator,

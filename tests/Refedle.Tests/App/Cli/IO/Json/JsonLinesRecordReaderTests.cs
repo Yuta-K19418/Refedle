@@ -47,7 +47,7 @@ public sealed class JsonLinesRecordReaderTests : IDisposable
     public async Task Dispatch_EvaluateFilters_ForwardsToTheSelectedReader(bool drillDown)
     {
         // Arrange — the filter keeps only the row whose item is "a".
-        BatchFilterSpec[] filters = [new(1, ComparisonType.Text, FilterOperator.Equals, "a")];
+        FilterSpec[] filters = [new(1, ComparisonType.Text, FilterOperator.Equals, "a")];
         using JsonLinesRecordReader reader = await BuildReaderAsync(drillDown, ["id", "item"], filters);
 
         // Act
@@ -93,7 +93,7 @@ public sealed class JsonLinesRecordReaderTests : IDisposable
     private async Task<JsonLinesRecordReader> BuildReaderAsync(
         bool drillDown,
         IReadOnlyList<string> columns,
-        IReadOnlyList<BatchFilterSpec> filters)
+        IReadOnlyList<FilterSpec> filters)
     {
         // Both fixtures yield rows [(id:1,item:a),(id:2,item:b)]: bare reads each line, the
         // DrillDown path traverses "orders" in the single line.
