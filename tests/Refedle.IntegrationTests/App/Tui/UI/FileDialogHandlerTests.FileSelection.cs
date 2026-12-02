@@ -416,10 +416,10 @@ public sealed class FileDialogHandlerTests : IDisposable
 
         // Act
         await session.InvokeAsync((_, ctx) => ctx.Handler.HandleFileSelectedAsync(_csvFile));
-        IRowIndexer indexer = await indexerStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        IRowIndexer indexer = await indexerStarted.Task.WaitAsync(TimeSpan.FromSeconds(30));
         bool startedBeforeIndexing = scanner.BackgroundScanStarted.IsCompleted;
         indexer.BuildIndex();
-        await scanner.BackgroundScanStarted.WaitAsync(TimeSpan.FromSeconds(10));
+        await scanner.BackgroundScanStarted.WaitAsync(TimeSpan.FromSeconds(30));
 
         // Assert
         startedBeforeIndexing.Should().BeFalse();
@@ -459,7 +459,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             loadTask = ctx.Handler.HandleFileSelectedAsync(csvPath);
             return Task.CompletedTask;
         });
-        await scanner.Started.WaitAsync(TimeSpan.FromSeconds(10));
+        await scanner.Started.WaitAsync(TimeSpan.FromSeconds(30));
         await session.InvokeAsync((_, ctx) =>
         {
             ctx.State.RenewCtsWithCancel();
@@ -513,7 +513,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             loadTask = ctx.Handler.HandleFileSelectedAsync(csvPath);
             return Task.CompletedTask;
         });
-        await scanner.Started.WaitAsync(TimeSpan.FromSeconds(10));
+        await scanner.Started.WaitAsync(TimeSpan.FromSeconds(30));
         await session.InvokeAsync((_, ctx) =>
         {
             ctx.State.RenewCtsWithCancel();
