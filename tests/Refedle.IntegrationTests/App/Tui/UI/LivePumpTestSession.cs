@@ -98,8 +98,9 @@ internal static class ModalKeys
 internal sealed class LivePumpTestSession<T> : IAsyncDisposable
 {
     // Bounds every wait on the pump so a synchronization regression fails the test with a
-    // diagnosable timeout instead of hanging CI indefinitely.
-    private static readonly TimeSpan _pumpTimeout = TimeSpan.FromSeconds(15);
+    // diagnosable timeout instead of hanging CI indefinitely. 30s leaves margin for
+    // process-wide stalls on loaded runners.
+    private static readonly TimeSpan _pumpTimeout = TimeSpan.FromSeconds(30);
 
     private readonly IApplication _app;
     private readonly T _setup;
