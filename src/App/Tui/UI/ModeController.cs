@@ -149,8 +149,11 @@ internal sealed class ModeController
     /// Does not mutate AppState — the caller is responsible for applying the result on the UI thread.
     /// </summary>
     /// <param name="request">The full-aggregation DrillDown request carrying the KeyPath.</param>
+    /// <param name="scanToken">Cancels this scan alone, in addition to the current file session's token.</param>
     /// <returns>A <see cref="Result{T}"/> containing the scanned <see cref="DrillDownState"/> on success.</returns>
-    public async ValueTask<Result<DrillDownState>> FullAggregationDrillDownAsync(FullAggregationDrillDownRequest request)
+    public async ValueTask<Result<DrillDownState>> FullAggregationDrillDownAsync(
+        FullAggregationDrillDownRequest request,
+        CancellationToken scanToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -162,7 +165,8 @@ internal sealed class ModeController
             captured.SetResult((_state.CurrentFilePath, _state.Cts.Token, _state.CurrentMode)));
         (string? filePath, CancellationToken ct, ViewMode previousMode) = await captured.Task.ConfigureAwait(false);
 
-        Result<(TableSchema schema, IReadOnlyList<FocusedTableRow> rows)> result = await FullAggregationScanRunner.RunAsync(filePath, request.Format, request.KeyPath, ct)
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct, scanToken);
+        Result<(TableSchema schema, IReadOnlyList<FocusedTableRow> rows)> result = await FullAggregationScanRunner.RunAsync(filePath, request.Format, request.KeyPath, linked.Token)
             .ConfigureAwait(false);
 
         if (result.IsFailure)

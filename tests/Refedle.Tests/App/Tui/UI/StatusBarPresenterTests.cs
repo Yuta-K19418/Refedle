@@ -47,6 +47,36 @@ public sealed class StatusBarPresenterTests : IDisposable
         fixture.Hints().Should().Equal("o:Open", "s:Save", "q:Quit", "?:Help");
     }
 
+    [Fact]
+    public void Refresh_WhileDrillDownScanRuns_ShowsOnlyQuitAndBackHints()
+    {
+        // Arrange
+        using Fixture fixture = new();
+        fixture.State.StartNewFile(_tempFiles.Create(".jsonl", "{\"col1\": \"value\"}\n"));
+        fixture.State.AddMorphAction(new DeleteColumnAction { ColumnName = "col1" });
+        fixture.DrillDownScanRunning = true;
+
+        // Act
+        fixture.Presenter.Refresh();
+
+        // Assert
+        fixture.Hints().Should().Equal("q:Quit", "bs:Back");
+    }
+
+    [Fact]
+    public void Refresh_WhileOnlyFilterScanRuns_KeepsUsualHints()
+    {
+        // Arrange
+        using Fixture fixture = new();
+        fixture.ScanRunning = true;
+
+        // Act
+        fixture.Presenter.Refresh();
+
+        // Assert
+        fixture.Hints().Should().Equal("o:Open", "s:Save", "q:Quit", "?:Help");
+    }
+
     [Theory]
     [InlineData(".jsonl", "{\"col1\": \"value\"}\n")]
     [InlineData(".json", "[1,2,3]")]
@@ -194,7 +224,7 @@ public sealed class StatusBarPresenterTests : IDisposable
         using AppState state = new();
         state.CompleteCsvLoad(new CompletedStubRowIndexer("test.csv", 5), CreateSchema());
         using Window window = new();
-        StatusBarPresenter presenter = new(window, state, static () => null, static () => false);
+        StatusBarPresenter presenter = new(window, state, static () => null, static () => false, static () => false);
 
         // Act
         presenter.Refresh();
@@ -387,7 +417,7 @@ public sealed class StatusBarPresenterTests : IDisposable
         {
             StatusBar = new StatusBar();
             Window.Add(StatusBar);
-            Presenter = new StatusBarPresenter(Window, State, () => CurrentView, () => ScanRunning);
+            Presenter = new StatusBarPresenter(Window, State, () => CurrentView, () => ScanRunning, () => DrillDownScanRunning);
         }
 
         public AppState State { get; } = new();
@@ -396,6 +426,7 @@ public sealed class StatusBarPresenterTests : IDisposable
         public StatusBarPresenter Presenter { get; }
         public View? CurrentView { get; set; }
         public bool ScanRunning { get; set; }
+        public bool DrillDownScanRunning { get; set; }
 
         public IEnumerable<string> Hints() => StatusBar.SubViews.OfType<Shortcut>().Select(static s => s.HelpText);
 

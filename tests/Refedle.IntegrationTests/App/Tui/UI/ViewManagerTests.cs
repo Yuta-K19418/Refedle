@@ -407,16 +407,19 @@ public sealed partial class ViewManagerTests : IDisposable
             [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
             InitialActionStack: []);
 
-        // Act — the background scan completes; the callback is captured but NOT yet executed
-        await viewManager.FullAggregationDrillDownAsync(request);
+        // Act — the scan starts only once the loading view is shown; it completes and its callback
+        // is captured but NOT yet executed
+        Task scan = viewManager.FullAggregationDrillDownAsync(request).AsTask();
+        capturedCallbacks[0].Invoke();
+        await scan;
 
-        // Assert — phase 1: state must be untouched before the UI-thread callback runs
-        capturedCallbacks.Should().ContainSingle();
+        // Assert — phase 1: showing the loading view must not apply the result
+        capturedCallbacks.Should().HaveCount(2); // the loading view, then the result
         state.GetDrillDownOrNull().Should().BeNull();
         state.CurrentMode.Should().Be(ViewMode.FileSelection);
 
-        // Act — dispatch the captured callback (what the real UI thread would run)
-        capturedCallbacks[0].Invoke();
+        // Act — dispatch the result callback (what the real UI thread would run)
+        capturedCallbacks[1].Invoke();
 
         // Assert — phase 2: only now does the successful result reach AppState and switch the view
         state.CurrentMode.Should().Be(ViewMode.FocusedTable);
@@ -446,12 +449,14 @@ public sealed partial class ViewManagerTests : IDisposable
             InitialActionStack: []);
 
         // Act — scan completes and the callback is captured; dispose BEFORE the callback executes
-        await viewManager.FullAggregationDrillDownAsync(request);
+        Task scan = viewManager.FullAggregationDrillDownAsync(request).AsTask();
+        capturedCallbacks[0].Invoke();
+        await scan;
         viewManager.Dispose();
 
         // Assert — the fail-fast guard throws before any state mutation.
-        capturedCallbacks.Should().ContainSingle();
-        Action act = () => capturedCallbacks[0].Invoke();
+        capturedCallbacks.Should().HaveCount(2); // the loading view, then the result
+        Action act = () => capturedCallbacks[1].Invoke();
         act.Should().Throw<ObjectDisposedException>();
         state.GetDrillDownOrNull().Should().BeNull();
         state.CurrentMode.Should().Be(ViewMode.FileSelection);

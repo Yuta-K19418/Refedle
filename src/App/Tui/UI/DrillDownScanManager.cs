@@ -1,0 +1,201 @@
+using Refedle.App.Tui.UI.Views;
+using Refedle.Engine;
+using Terminal.Gui.ViewBase;
+
+namespace Refedle.App.Tui.UI;
+
+/// <summary>
+/// Owns the lifecycle of the Full Aggregation DrillDown scan: the pending session, the loading view
+/// shown for it, and how it ends by result, failure or cancellation. <see cref="ViewManager"/> drives
+/// it through <see cref="RunAsync"/>, <see cref="Cancel"/> and <see cref="Dispose"/>.
+/// </summary>
+/// <remarks>
+/// Threading contract: all state is UI-thread exclusive. <see cref="RunAsync"/> may be called off the
+/// UI thread; it changes state only inside the injected UI-thread dispatcher. It waits for the loading
+/// view to be shown before the scan starts, so every end is handled after it. That wait never
+/// completes if the dispatcher has stopped running, which is accepted.
+/// <para>
+/// Only one scan is pending at a time: the keys and the File menu cannot start another while one is
+/// pending. The accepted exception is a Load Recipe dialog opened before the startup recipe's scan;
+/// then an older scan's view or result can replace the newer scan's screen.
+/// </para>
+/// </remarks>
+internal sealed class DrillDownScanManager : IDisposable
+{
+    private readonly Action<Action> _uiThreadInvoke;
+    private readonly Action<View> _swapView;
+    private readonly Action _refreshStatusBarHints;
+    private readonly Action<string> _showError;
+    private readonly Action _restoreViewBeforeScan;
+    private DrillDownScanSession? _session;
+    private bool _disposed;
+
+    internal DrillDownScanManager(
+        Action<Action> uiThreadInvoke,
+        Action<View> swapView,
+        Action refreshStatusBarHints,
+        Action<string> showError,
+        Action restoreViewBeforeScan)
+    {
+        ArgumentNullException.ThrowIfNull(uiThreadInvoke);
+        ArgumentNullException.ThrowIfNull(swapView);
+        ArgumentNullException.ThrowIfNull(refreshStatusBarHints);
+        ArgumentNullException.ThrowIfNull(showError);
+        ArgumentNullException.ThrowIfNull(restoreViewBeforeScan);
+
+        _uiThreadInvoke = uiThreadInvoke;
+        _swapView = swapView;
+        _refreshStatusBarHints = refreshStatusBarHints;
+        _showError = showError;
+        _restoreViewBeforeScan = restoreViewBeforeScan;
+    }
+
+    /// <summary>Gets a value indicating whether a scan is pending.</summary>
+    internal bool IsScanRunning => _session is not null;
+
+    /// <summary>
+    /// Shows the loading view, then runs <paramref name="scanAsync"/> and queues how it ended to the UI
+    /// thread. Nothing runs when this was disposed before the view was shown. A thrown scan shows its error here and is not rethrown, so no caller shows it again.
+    /// A cancellation is rethrown unless the user caused it through <see cref="Cancel"/>.
+    /// </summary>
+    /// <param name="scanAsync">Runs the scan with a token that only <see cref="Cancel"/> cancels.</param>
+    /// <param name="applyResult">Applies the scan's result on the UI thread.</param>
+    internal async ValueTask RunAsync(
+        Func<CancellationToken, ValueTask<Result<DrillDownState>>> scanAsync,
+        Action<Result<DrillDownState>> applyResult)
+    {
+        DrillDownScanSession session = new();
+        TaskCompletionSource<bool> began = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _uiThreadInvoke(() => began.SetResult(Begin(session)));
+
+        if (!await began.Task.ConfigureAwait(false))
+        {
+            return;
+        }
+
+        if (await ScanAsync(scanAsync, session).ConfigureAwait(false) is not { } result)
+        {
+            return;
+        }
+
+        _uiThreadInvoke(() =>
+        {
+            End(session);
+
+            // The user can cancel after the scan finished but before this runs.
+            if (session.IsCanceledByUser)
+            {
+                return;
+            }
+
+            applyResult(result);
+        });
+    }
+
+    /// <summary>
+    /// Cancels the pending scan at the user's request and restores the view it was started from.
+    /// Does nothing when no scan is pending.
+    /// </summary>
+    internal void Cancel()
+    {
+        if (_session is not { } session)
+        {
+            return;
+        }
+
+        // Released first: canceling can resume the scan's continuation on this thread. The session
+        // is disposed once the scan has actually ended.
+        _session = null;
+        session.Cancel();
+        _restoreViewBeforeScan();
+    }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        _disposed = true;
+        _session?.Dispose();
+        _session = null;
+    }
+
+    // Returns false, with the session disposed, when the scan must not start.
+    private bool Begin(DrillDownScanSession session)
+    {
+        if (_disposed)
+        {
+            session.Dispose();
+            return false;
+        }
+
+        _session = session;
+        _swapView(LoadingView.Create("Scanning…"));
+        _refreshStatusBarHints();
+        return true;
+    }
+
+    // A newer pending session stays tracked when an older one ends.
+    private void End(DrillDownScanSession session)
+    {
+        if (ReferenceEquals(_session, session))
+        {
+            _session = null;
+        }
+
+        session.Dispose();
+    }
+
+    // Returns null when there is no result to apply.
+    private async ValueTask<Result<DrillDownState>?> ScanAsync(
+        Func<CancellationToken, ValueTask<Result<DrillDownState>>> scanAsync,
+        DrillDownScanSession session)
+    {
+        try
+        {
+            return await scanAsync(session.CancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            _uiThreadInvoke(() => EndCanceled(session));
+            if (session.IsCanceledByUser)
+            {
+                return null;
+            }
+
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _uiThreadInvoke(() => EndFailed(session, ex));
+            return null;
+        }
+    }
+
+    private void EndCanceled(DrillDownScanSession session)
+    {
+        End(session);
+
+        if (_disposed || session.IsCanceledByUser)
+        {
+            return;
+        }
+
+        // The display is left to whatever canceled the scan, but its view may have drawn the scan's hints.
+        _refreshStatusBarHints();
+    }
+
+    // Ends the session first, so input is never left blocked if showing the error fails.
+    private void EndFailed(DrillDownScanSession session, Exception exception)
+    {
+        End(session);
+
+        if (_disposed || session.IsCanceledByUser)
+        {
+            return;
+        }
+
+        _showError(string.IsNullOrEmpty(exception.Message)
+            ? $"The DrillDown scan failed ({exception.GetType().Name})."
+            : exception.Message);
+        _refreshStatusBarHints();
+    }
+}

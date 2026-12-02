@@ -148,6 +148,39 @@ using System.Diagnostics.CodeAnalysis;
     Target = "~F:Refedle.App.Tui.UI.FilterScanManager._overlayHost",
     Justification = "The overlay host is the ViewManager's content container, which outlives every scan and the manager itself, and is disposed with the Window.")]
 
+// DrillDown scan
+[assembly: SuppressMessage(
+    "Design",
+    "MA0045:Do not use blocking calls, even when the calling method must become async",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.DrillDownScanSession.Cancel",
+    Justification = "The user's cancel is handled synchronously on the UI thread, which restores the previous view right after it.")]
+[assembly: SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.DrillDownScanManager.RunAsync(System.Func{System.Threading.CancellationToken,System.Threading.Tasks.ValueTask{Refedle.Engine.Result{Refedle.App.Tui.DrillDownState}}},System.Action{Refedle.Engine.Result{Refedle.App.Tui.DrillDownState}})~System.Threading.Tasks.ValueTask",
+    Justification = "The session must stay cancellable until the UI thread handles its start or end, and disposes it there.")]
+[assembly: SuppressMessage(
+    "Design",
+    "CA1031:Do not catch general exception types",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.DrillDownScanManager.ScanAsync(System.Func{System.Threading.CancellationToken,System.Threading.Tasks.ValueTask{Refedle.Engine.Result{Refedle.App.Tui.DrillDownState}}},Refedle.App.Tui.UI.DrillDownScanSession)~System.Threading.Tasks.ValueTask{System.Nullable{Refedle.Engine.Result{Refedle.App.Tui.DrillDownState}}}",
+    Justification = "A scan fault is arbitrary and not every caller observes a faulted task: it is shown to the user here, once.")]
+[assembly: SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.DrillDownScanManager.Begin(Refedle.App.Tui.UI.DrillDownScanSession)",
+    Justification = "The loading view is owned by the container via the swap-view delegate.")]
+
+[assembly: SuppressMessage(
+    "Style",
+    "IDE0010:Populate switch",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.ViewManager.RestoreViewBeforeDrillDownScan",
+    Justification = "Only modes a JSON Lines or JSON Array DrillDown can start from are restored; the default arm throws for any other member.")]
+
 // LazyFilterScanTracker
 [assembly: SuppressMessage(
     "Reliability",

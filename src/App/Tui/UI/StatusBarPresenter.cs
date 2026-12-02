@@ -15,6 +15,7 @@ namespace Refedle.App.Tui.UI;
 /// <param name="state">The application state the hints are derived from.</param>
 /// <param name="getCurrentView">Returns the content view currently shown.</param>
 /// <param name="isFilterScanRunning">Returns whether a filter scan is running for the current view.</param>
+/// <param name="isDrillDownScanRunning">Returns whether a Full Aggregation DrillDown scan is pending.</param>
 /// <remarks>
 /// Threading contract: all state, including the item count label, is UI-thread exclusive.
 /// <see cref="Refresh"/>, <see cref="GetCurrentStatusBar"/> and <see cref="RemoveItemCountLabel"/>
@@ -24,7 +25,8 @@ internal sealed class StatusBarPresenter(
     Window container,
     AppState state,
     Func<View?> getCurrentView,
-    Func<bool> isFilterScanRunning)
+    Func<bool> isFilterScanRunning,
+    Func<bool> isDrillDownScanRunning)
 {
     private Label? _itemCountLabel;
 
@@ -45,14 +47,8 @@ internal sealed class StatusBarPresenter(
         // Clear all existing shortcuts
         statusBar.RemoveAll();
 
-        List<string> hints = ["o:Open", "s:Save", "q:Quit"];
-
-        if (!string.IsNullOrWhiteSpace(state.CurrentFilePath))
-        {
-            AddContextualHints(hints);
-        }
-
-        hints.Add("?:Help");
+        // Only these two keys work during a DrillDown scan.
+        List<string> hints = isDrillDownScanRunning() ? ["q:Quit", "bs:Back"] : CreateIdleHints();
 
         PopulateShortcuts(statusBar, hints);
         AddItemCountLabel(statusBar);
@@ -80,6 +76,19 @@ internal sealed class StatusBarPresenter(
         container.Remove(_itemCountLabel);
         _itemCountLabel.Dispose();
         _itemCountLabel = null;
+    }
+
+    private List<string> CreateIdleHints()
+    {
+        List<string> hints = ["o:Open", "s:Save", "q:Quit"];
+
+        if (!string.IsNullOrWhiteSpace(state.CurrentFilePath))
+        {
+            AddContextualHints(hints);
+        }
+
+        hints.Add("?:Help");
+        return hints;
     }
 
     private void AddContextualHints(List<string> hints)
