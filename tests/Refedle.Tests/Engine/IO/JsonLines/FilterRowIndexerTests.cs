@@ -208,6 +208,20 @@ public sealed class FilterRowIndexerTests : IDisposable
         filterIndexer.GetSourceRow(0).Should().Be(0);
     }
 
+    [Fact]
+    public async Task BuildIndexAsync_ColumnIndexOutsideColumnNames_EvaluatesAsEmptyString()
+    {
+        // Arrange
+        FilterSpec spec = new(1, ComparisonType.Text, FilterOperator.NotEquals, "a");
+
+        // Act
+        FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(["{\"value\": \"a\"}"], spec);
+
+        // Assert — a column outside the column names is not read; it is evaluated as an empty string
+        filterIndexer.TotalMatchedRows.Should().Be(1);
+        filterIndexer.GetSourceRow(0).Should().Be(0);
+    }
+
     [Theory]
     [InlineData("<null>")]
     [InlineData("<error>")]
