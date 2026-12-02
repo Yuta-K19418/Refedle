@@ -38,6 +38,8 @@
 
 ## Known Limitations
 
-- For JSON inputs, a row whose filtered cell holds the literal string `"<null>"` or `"<error>"` is also excluded, in both the TUI and batch. The exclusion compares the extracted text, which is the same as for null, missing, and unreadable cells. CSV filters do not make this check, so a CSV cell holding `<null>` is compared as ordinary text.
-- A broken JSON Lines row is still evaluated when the value of the filtered key comes before the broken part, because the rest of the row is not validated once that value has been read. This holds in both the TUI and batch.
-- In the JSON Lines Full Aggregation drill-down, a row that is broken in the part read while finding the drill-down key fails before any filter runs, so decision 2 does not apply to it. A row broken only after the drill-down value is not read that far and is processed. An empty line is skipped by the TUI, while batch fails on it. A whitespace-only line fails in both.
+- A null, missing, or unreadable cell becomes the text `"<null>"` or `"<error>"` when it is extracted, and filters exclude these rows. As a result, a row that holds the literal string `"<null>"` or `"<error>"` is also excluded. CSV filters do not make this check, so a CSV cell holding `<null>` is compared as ordinary text.
+- Reading a JSON Lines row stops once the needed value has been read, and the rest of the row is not validated. How a broken row is handled depends on where the broken part is relative to the value being read:
+  1. When the value comes before the broken part, the value can be read, so the broken part is not validated and the row is evaluated or processed as is. This is the same in filter evaluation and in a drill-down, in both the TUI and batch.
+  2. When the value comes after the broken part, the value cannot be read. In filter evaluation, the row is excluded. In a drill-down, reading fails and an error occurs before any filter runs.
+  3. In a drill-down, an empty line is skipped by the TUI and causes an error in batch. A whitespace-only line causes an error in both.
