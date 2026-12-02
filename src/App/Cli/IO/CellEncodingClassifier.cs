@@ -4,9 +4,8 @@ namespace Refedle.App.Cli.IO;
 
 /// <summary>
 ///  Shared text-to-<see cref="CellEncoding"/> heuristic used by CSV reads and by
-///  transformed-column output. Mirrors the historical <c>WriteJsonValue</c>
-///  detection order (bool → long → double → text) so CSV→JSON Lines and
-///  transformed-column output stay byte-for-byte unchanged.
+///  transformed-column output. Detection order is bool → long → double → text;
+///  double uses <c>Float | AllowThousands</c>, matching the CSV type inference.
 /// </summary>
 internal static class CellEncodingClassifier
 {
@@ -25,7 +24,7 @@ internal static class CellEncodingClassifier
             return CellEncoding.Numeric;
         }
 
-        if (double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out _))
+        if (double.TryParse(value, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out _))
         {
             return CellEncoding.Numeric;
         }

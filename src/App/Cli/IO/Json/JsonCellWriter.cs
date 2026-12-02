@@ -68,7 +68,7 @@ internal static class JsonCellWriter
                 return;
             }
 
-            if (double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out double doubleValue))
+            if (double.TryParse(value, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out double doubleValue))
             {
                 writer.WriteNumberValue(doubleValue);
                 return;

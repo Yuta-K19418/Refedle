@@ -39,7 +39,7 @@ internal static class CellDisplayFormatter
             : ParseFailureLabel;
 
     private static string FormatFloatingPoint(string rawValue) =>
-        double.TryParse(rawValue, NumberStyles.Any, CultureInfo.InvariantCulture, out double d)
+        double.TryParse(rawValue, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out double d)
             ? d.ToString(CultureInfo.InvariantCulture)
             : ParseFailureLabel;
 

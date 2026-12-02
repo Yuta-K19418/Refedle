@@ -123,13 +123,13 @@ public static class FilterEvaluator
         if (
             !double.TryParse(
                 rawValue,
-                NumberStyles.Any,
+                NumberStyles.Float | NumberStyles.AllowThousands,
                 CultureInfo.InvariantCulture,
                 out double dv
             )
             || !double.TryParse(
                 specValue,
-                NumberStyles.Any,
+                NumberStyles.Float | NumberStyles.AllowThousands,
                 CultureInfo.InvariantCulture,
                 out double ds
             )

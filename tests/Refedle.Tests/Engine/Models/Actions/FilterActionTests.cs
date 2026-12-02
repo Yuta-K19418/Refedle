@@ -40,6 +40,7 @@ public sealed class FilterActionTests
     [InlineData(FilterOperator.LessThan, ComparisonType.Number, "0")]
     [InlineData(FilterOperator.GreaterThanOrEqual, ComparisonType.Number, "3.14")]
     [InlineData(FilterOperator.LessThanOrEqual, ComparisonType.Number, "1e3")]
+    [InlineData(FilterOperator.GreaterThan, ComparisonType.Number, "1,000")]
     [InlineData(FilterOperator.Equals, ComparisonType.Timestamp, "2025-01-01T00:00:00Z")]
     [InlineData(FilterOperator.NotEquals, ComparisonType.Timestamp, "2025-01-01")]
     [InlineData(FilterOperator.GreaterThan, ComparisonType.Timestamp, "2025-01-01")]
@@ -93,6 +94,10 @@ public sealed class FilterActionTests
     [InlineData("NaN")]
     [InlineData("Infinity")]
     [InlineData("-Infinity")]
+    [InlineData("(5)")]
+    [InlineData("(5.5)")]
+    [InlineData("5-")]
+    [InlineData("¤5")]
     public void Validate_NumberWithUnparseableOrNonFiniteValue_ReturnsFailure(string value)
     {
         // Act
