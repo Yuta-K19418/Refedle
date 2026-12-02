@@ -50,4 +50,22 @@ public sealed class CellDisplayFormatterTests
         // Assert
         result.Should().Be(expected);
     }
+
+    [Theory]
+    [InlineData("1,000", "1000")]
+    [InlineData("1e5", "100000")]
+    [InlineData("(5)", "<invalid>")]
+    [InlineData("(5.5)", "<invalid>")]
+    [InlineData("5-", "<invalid>")]
+    [InlineData("¤5", "<invalid>")]
+    public void FormatCellValue_WithFloatingPointCast_ParsesOnlyFloatAndThousandsFormats(string rawValue, string expected)
+    {
+        // Arrange — the raw value and column type are the complete input
+
+        // Act
+        string result = CellDisplayFormatter.FormatCellValue(rawValue, ColumnType.FloatingPoint, formatString: null);
+
+        // Assert
+        result.Should().Be(expected);
+    }
 }

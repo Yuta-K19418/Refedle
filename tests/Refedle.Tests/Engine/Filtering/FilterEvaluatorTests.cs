@@ -544,6 +544,91 @@ public sealed class FilterEvaluatorTests
         result.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData("(5)")]
+    [InlineData("(5.5)")]
+    [InlineData("5-")]
+    [InlineData("¤5")]
+    public void EvaluateFilter_LessThan_ParenthesizedOrSignedSuffixRawValue_ReturnsFalse(string rawValue)
+    {
+        // Arrange — each raw value would satisfy "< 100" if it were read as a number
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Number,
+            Operator: FilterOperator.LessThan,
+            Value: "100"
+        );
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("(5)")]
+    [InlineData("(5.5)")]
+    [InlineData("5-")]
+    [InlineData("¤5")]
+    public void EvaluateFilter_GreaterThan_ParenthesizedOrSignedSuffixThreshold_ReturnsFalse(string threshold)
+    {
+        // Arrange — the raw value would satisfy "> threshold" if the threshold were read as a number
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Number,
+            Operator: FilterOperator.GreaterThan,
+            Value: threshold
+        );
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter("100".AsSpan(), spec);
+
+        // Assert
+        result.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("1,000", "1000.5")]
+    [InlineData("1e5", "100000.5")]
+    public void EvaluateFilter_GreaterThan_FormattedThreshold_ComparesNumerically(string threshold, string rawValue)
+    {
+        // Arrange
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Number,
+            Operator: FilterOperator.GreaterThan,
+            Value: threshold
+        );
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("1,000.5", true)]
+    [InlineData("1e5", true)]
+    [InlineData("1,000", false)]
+    public void EvaluateFilter_GreaterThan_ThousandsSeparatorAndExponent_ParsedAsNumber(string rawValue, bool expected)
+    {
+        // Arrange
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Number,
+            Operator: FilterOperator.GreaterThan,
+            Value: "1000.2"
+        );
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().Be(expected);
+    }
+
     [Fact]
     public void EvaluateFilter_GreaterThan_FloatingPoint_ScientificNotation_WorksCorrectly()
     {

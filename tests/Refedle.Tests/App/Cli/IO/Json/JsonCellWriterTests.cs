@@ -81,6 +81,25 @@ public sealed class JsonCellWriterTests
         json.Should().Be("""{"value":3.5}""");
     }
 
+    [Theory]
+    [InlineData("1,000", """{"value":1000}""")]
+    [InlineData("1e5", """{"value":100000}""")]
+    [InlineData("(5)", """{"value":"(5)"}""")]
+    [InlineData("(5.5)", """{"value":"(5.5)"}""")]
+    [InlineData("5-", """{"value":"5-"}""")]
+    [InlineData("¤5", """{"value":"¤5"}""")]
+    public void WriteCellData_ClassifiedFloatingPointLikeText_WritesExpectedJson(string value, string expected)
+    {
+        // Arrange — the encoding comes from the classifier, as in the CLI pipeline
+        CellData cell = new(value, CellPresence.Value, CellEncodingClassifier.Classify(value));
+
+        // Act
+        string json = WriteSingleCell(cell);
+
+        // Assert
+        json.Should().Be(expected);
+    }
+
     [Fact]
     public void WriteCellData_ValueBoolean_WritesJsonBoolean()
     {

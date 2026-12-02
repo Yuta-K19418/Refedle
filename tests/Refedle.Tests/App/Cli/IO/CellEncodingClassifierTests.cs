@@ -8,6 +8,12 @@ public sealed class CellEncodingClassifierTests
     [Theory]
     [InlineData("007", CellEncoding.Numeric)]
     [InlineData("1,234", CellEncoding.Numeric)]
+    [InlineData("1e5", CellEncoding.Numeric)]
+    [InlineData("-1,234.5", CellEncoding.Numeric)]
+    [InlineData("(5)", CellEncoding.PlainText)]
+    [InlineData("(5.5)", CellEncoding.PlainText)]
+    [InlineData("5-", CellEncoding.PlainText)]
+    [InlineData("¤5", CellEncoding.PlainText)]
     [InlineData("TRUE", CellEncoding.Boolean)]
     [InlineData("plain text", CellEncoding.PlainText)]
     internal void Classify_VariousText_ReturnsExpectedEncoding(string input, CellEncoding expectedEncoding)
