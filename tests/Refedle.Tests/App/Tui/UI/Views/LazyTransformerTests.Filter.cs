@@ -1,8 +1,10 @@
 using AwesomeAssertions;
 using Refedle.App.Tui.UI.Views;
+using Refedle.Engine.IO.Csv;
 using Refedle.Engine.Models;
 using Refedle.Engine.Models.Actions;
 using Refedle.Engine.Types;
+using Refedle.TestHelpers.IO;
 using static Refedle.Tests.App.Tui.UI.TestSchemas;
 
 namespace Refedle.Tests.App.Tui.UI.Views;
@@ -215,13 +217,19 @@ public sealed partial class LazyTransformerTests
     }
 
     [Fact]
-    public void Filter_NumericOperatorOnTextColumn_ExcludesAllRows()
+    public async Task Filter_NumberComparisonOnTextColumn_MatchesNumericRows()
     {
-        // Arrange — GreaterThan on a Text column always returns false, excluding all rows
+        // Arrange — the comparison follows the filter's comparison type, not the Text column type
+        using TempFile csvFile = TempFile.ReservePath(".csv");
+        await File.WriteAllLinesAsync(csvFile.Path, ["Word", "10", "abc", "50", "40.5"]);
+        DataRowIndexer rowIndexer = new(csvFile.Path);
+        rowIndexer.BuildIndex();
         StringRowsFakeTableSource source = new(
             [
-                ["hello"],
-                ["world"],
+                ["10"],
+                ["abc"],
+                ["50"],
+                ["40.5"],
             ],
             ["Word"]
         );
@@ -231,10 +239,56 @@ public sealed partial class LazyTransformerTests
             FilterAction.Create("Word", FilterOperator.GreaterThan, ComparisonType.Number, "20").Value,
         ];
 
-        // Act — numeric operators on Text columns always return false, so no rows match
-        using LazyTransformer transformer = MakeFilteredTransformer(source, schema, actions, []);
+        // Act
+        using LazyTransformer transformer = LazyTransformer.Create(
+            source,
+            schema,
+            actions,
+            specs => new FilterRowIndexer(rowIndexer, sourceColumnCount: 1, specs));
+        FilterRowIndexer indexer = transformer.FilterRowIndexer.Should().BeOfType<FilterRowIndexer>().Subject;
+        await indexer.BuildIndexAsync(CancellationToken.None);
 
-        // Assert — all rows excluded because numeric operators are unsupported on Text columns
-        transformer.TotalRows.Should().Be(0);
+        // Assert — numeric rows compare as numbers even on a Text column
+        transformer.TotalRows.Should().Be(2);
+        transformer[0, 0].Should().Be("50");
+        transformer[1, 0].Should().Be("40.5");
+    }
+
+    [Fact]
+    public async Task Filter_NumberComparisonOnWholeNumberColumn_MatchesDecimalValue()
+    {
+        // Arrange — a decimal raw value is not whole-parseable, but the column type is irrelevant
+        using TempFile csvFile = TempFile.ReservePath(".csv");
+        await File.WriteAllLinesAsync(csvFile.Path, ["Score", "40", "40.5", "41", "39"]);
+        DataRowIndexer rowIndexer = new(csvFile.Path);
+        rowIndexer.BuildIndex();
+        StringRowsFakeTableSource source = new(
+            [
+                ["40"],
+                ["40.5"],
+                ["41"],
+                ["39"],
+            ],
+            ["Score"]
+        );
+        TableSchema schema = MakeCsvSchema(("Score", ColumnType.WholeNumber));
+        IReadOnlyList<IMorphAction> actions =
+        [
+            FilterAction.Create("Score", FilterOperator.GreaterThan, ComparisonType.Number, "40").Value,
+        ];
+
+        // Act
+        using LazyTransformer transformer = LazyTransformer.Create(
+            source,
+            schema,
+            actions,
+            specs => new FilterRowIndexer(rowIndexer, sourceColumnCount: 1, specs));
+        FilterRowIndexer indexer = transformer.FilterRowIndexer.Should().BeOfType<FilterRowIndexer>().Subject;
+        await indexer.BuildIndexAsync(CancellationToken.None);
+
+        // Assert — "40.5" falls back to a double comparison and still matches
+        transformer.TotalRows.Should().Be(2);
+        transformer[0, 0].Should().Be("40.5");
+        transformer[1, 0].Should().Be("41");
     }
 }

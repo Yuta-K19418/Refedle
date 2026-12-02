@@ -1,17 +1,16 @@
 using Refedle.Engine.Models.Actions;
-using Refedle.Engine.Types;
 
 namespace Refedle.Engine.Filtering;
 
 /// <summary>
-/// Resolved filter specification used internally by <see cref="IFilterRowIndexer"/>
-/// implementations.
-/// Carries the source column index and effective column type (respecting preceding
-/// <c>CastColumnAction</c>s) alongside the operator and comparison value.
+/// A <see cref="FilterAction"/> resolved to its source column, shared by the
+/// <see cref="IFilterRowIndexer"/> implementations and the CLI batch pipeline.
+/// It carries the action's <see cref="ComparisonType"/> rather than a column type, so how a
+/// value is compared does not depend on the schema scan or on preceding casts.
 /// </summary>
 public readonly record struct FilterSpec(
     int SourceColumnIndex,
-    ColumnType ColumnType,
+    ComparisonType ComparisonType,
     FilterOperator Operator,
     string Value
 );

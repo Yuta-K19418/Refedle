@@ -100,7 +100,7 @@ internal static class DryRunner
         }
 
         await logger.WriteInfoAsync("  Filters:").ConfigureAwait(false);
-        foreach (BatchFilterSpec filter in preparation.OutputSchema.Filters)
+        foreach (FilterSpec filter in preparation.OutputSchema.Filters)
         {
             await logger.WriteInfoAsync(
                 $"    {preparation.ColumnNames[filter.SourceColumnIndex]} {_operatorSymbols[filter.Operator]} {filter.Value}").ConfigureAwait(false);

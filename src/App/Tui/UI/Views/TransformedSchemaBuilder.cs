@@ -143,11 +143,10 @@ internal static class TransformedSchemaBuilder
             return;
         }
 
-        WorkingColumn col = working[filterIdx];
         filterSpecs.Add(
             new FilterSpec(
-                SourceColumnIndex: col.SourceIndex,
-                ColumnType: col.Type,
+                SourceColumnIndex: working[filterIdx].SourceIndex,
+                ComparisonType: filter.ComparisonType,
                 Operator: filter.Operator,
                 Value: filter.Value
             )

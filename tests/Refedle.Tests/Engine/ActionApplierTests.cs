@@ -86,7 +86,7 @@ public sealed class ActionApplierTests
     }
 
     [Fact]
-    public void BuildOutputSchema_WithFilterAction_AddsBatchFilterSpec()
+    public void BuildOutputSchema_WithFilterAction_AddsFilterSpec()
     {
         // Arrange
         IMorphAction[] actions = [FilterAction.Create("A", FilterOperator.Equals, ComparisonType.Text, "test").Value];

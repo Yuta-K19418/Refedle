@@ -95,7 +95,7 @@ public sealed class CsvRecordReaderTests
     }
 
     private static BatchOutputSchema BuildOutputSchema(int filterColumnIndex, FilterOperator op, string value) =>
-        new([new BatchOutputColumn("value", "value")], [new BatchFilterSpec(filterColumnIndex, ComparisonType.Text, op, value)]);
+        new([new BatchOutputColumn("value", "value")], [new FilterSpec(filterColumnIndex, ComparisonType.Text, op, value)]);
 
     [Fact]
     public async Task EvaluateFilters_FilterColumnBeyondCurrentRowColCount_ReturnsFalse()

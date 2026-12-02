@@ -145,11 +145,19 @@ public sealed class FilterRowIndexer : IFilterRowIndexer
             int colIdx = spec.SourceColumnIndex;
             ReadOnlySpan<byte> colNameUtf8 =
                 colIdx < _columnNamesUtf8.Count ? _columnNamesUtf8[colIdx].AsSpan() : ReadOnlySpan<byte>.Empty;
-            ReadOnlySpan<char> rawValue = colNameUtf8.IsEmpty
-                ? []
-                : JsonObjectCellExtractor.ExtractCell(lineBytes, colNameUtf8).AsSpan();
+            string cellValue = colNameUtf8.IsEmpty
+                ? string.Empty
+                : JsonObjectCellExtractor.ExtractCell(lineBytes, colNameUtf8);
 
-            if (!FilterEvaluator.EvaluateFilter(rawValue, spec))
+            // Excluded whatever the operator is, as in batch evaluation. The match is textual,
+            // so a real "<null>" or "<error>" string is excluded too.
+            if (string.Equals(cellValue, JsonObjectCellExtractor.NullValue, StringComparison.Ordinal)
+                || string.Equals(cellValue, JsonObjectCellExtractor.ErrorValue, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            if (!FilterEvaluator.EvaluateFilter(cellValue, spec))
             {
                 return false;
             }

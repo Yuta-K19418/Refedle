@@ -2,7 +2,6 @@ using AwesomeAssertions;
 using Refedle.Engine.Filtering;
 using Refedle.Engine.IO.JsonLines;
 using Refedle.Engine.Models.Actions;
-using Refedle.Engine.Types;
 using Refedle.Tests.Engine.Filtering;
 
 namespace Refedle.Tests.Engine.IO.JsonLines;
@@ -28,10 +27,10 @@ public sealed class FilterRowIndexerTests : IDisposable
     }
 
     [Fact]
-    public async Task BuildIndexAsync_WholeNumberFilterGreaterThan_ExcludesRawExponentAndDecimalNotation()
+    public async Task BuildIndexAsync_NumberFilterGreaterThan_ComparesExponentNotationAsFloat()
     {
         // Arrange
-        FilterSpec spec = new(0, ColumnType.WholeNumber, FilterOperator.GreaterThan, "999");
+        FilterSpec spec = new(0, ComparisonType.Number, FilterOperator.GreaterThan, "999");
 
         // Act
         FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(
@@ -39,16 +38,18 @@ public sealed class FilterRowIndexerTests : IDisposable
             spec
         );
 
-        // Assert — raw "1e3" and "1.0" fail long parsing; only the plain "1000" row matches
-        filterIndexer.TotalMatchedRows.Should().Be(1);
-        filterIndexer.GetSourceRow(0).Should().Be(1);
+        // Assert — "1e3" falls back to a double comparison and matches, as does the plain
+        // "1000"; "1.0" parses as 1.0, which is not greater than 999
+        filterIndexer.TotalMatchedRows.Should().Be(2);
+        filterIndexer.GetSourceRow(0).Should().Be(0);
+        filterIndexer.GetSourceRow(1).Should().Be(1);
     }
 
     [Fact]
-    public async Task BuildIndexAsync_WholeNumberFilterGreaterThanOrEqual_ExcludesRawDecimalNotation()
+    public async Task BuildIndexAsync_NumberFilterGreaterThanOrEqual_ComparesDecimalNotationAsFloat()
     {
         // Arrange
-        FilterSpec spec = new(0, ColumnType.WholeNumber, FilterOperator.GreaterThanOrEqual, "1");
+        FilterSpec spec = new(0, ComparisonType.Number, FilterOperator.GreaterThanOrEqual, "1");
 
         // Act
         FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(
@@ -56,16 +57,17 @@ public sealed class FilterRowIndexerTests : IDisposable
             spec
         );
 
-        // Assert — raw "1.0" fails long parsing even though it is integral; only "1" matches
-        filterIndexer.TotalMatchedRows.Should().Be(1);
-        filterIndexer.GetSourceRow(0).Should().Be(1);
+        // Assert — "1.0" falls back to a double comparison and matches, as does the plain "1"
+        filterIndexer.TotalMatchedRows.Should().Be(2);
+        filterIndexer.GetSourceRow(0).Should().Be(0);
+        filterIndexer.GetSourceRow(1).Should().Be(1);
     }
 
     [Fact]
     public async Task BuildIndexAsync_TextEqualsFilter_MatchesRawTokenText()
     {
         // Arrange
-        FilterSpec spec = new(0, ColumnType.Text, FilterOperator.Equals, "1.50");
+        FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.Equals, "1.50");
 
         // Act
         FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(["{\"value\": 1.50}"], spec);
@@ -78,7 +80,7 @@ public sealed class FilterRowIndexerTests : IDisposable
     public async Task BuildIndexAsync_TextEqualsFilter_NormalizedText_DoesNotMatchRawToken()
     {
         // Arrange
-        FilterSpec spec = new(0, ColumnType.Text, FilterOperator.Equals, "1.5");
+        FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.Equals, "1.5");
 
         // Act
         FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(["{\"value\": 1.50}"], spec);
@@ -91,7 +93,7 @@ public sealed class FilterRowIndexerTests : IDisposable
     public async Task BuildIndexAsync_FloatingPointFilter_ComparesRawTokensNumerically()
     {
         // Arrange
-        FilterSpec spec = new(0, ColumnType.FloatingPoint, FilterOperator.GreaterThan, "1.4");
+        FilterSpec spec = new(0, ComparisonType.Number, FilterOperator.GreaterThan, "1.4");
 
         // Act
         FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(
@@ -103,6 +105,140 @@ public sealed class FilterRowIndexerTests : IDisposable
         filterIndexer.TotalMatchedRows.Should().Be(2);
         filterIndexer.GetSourceRow(0).Should().Be(0);
         filterIndexer.GetSourceRow(1).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task BuildIndexAsync_TimestampFilterGreaterThan_MatchesLaterTimestamps()
+    {
+        // Arrange
+        FilterSpec spec = new(0, ComparisonType.Timestamp, FilterOperator.GreaterThan, "2024-06-15");
+
+        // Act
+        FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(
+            [
+                "{\"value\": \"2024-06-16\"}",
+                "{\"value\": \"2024-06-14\"}",
+                "{\"value\": \"2024-06-15\"}",
+                "{\"value\": \"not-a-date\"}",
+                "{\"value\": 45}",
+                "{\"value\": \"2024-06-15T00:00:01\"}",
+            ],
+            spec
+        );
+
+        // Assert — only the strictly later timestamps match; the boundary row is excluded
+        filterIndexer.TotalMatchedRows.Should().Be(2);
+        filterIndexer.GetSourceRow(0).Should().Be(0);
+        filterIndexer.GetSourceRow(1).Should().Be(5);
+    }
+
+    [Theory]
+    [InlineData("{\"value\": null}")]
+    [InlineData("{\"other\": 1}")]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("not-json")]
+    public async Task BuildIndexAsync_RowWithoutUsableCell_IsExcluded(string line)
+    {
+        // Arrange — a row whose cell extracts to a sentinel is excluded before evaluation,
+        // whatever the operator is
+        FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.NotEquals, "a");
+
+        // Act — the second line is a valid row, so even an empty first line is provably scanned
+        FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(
+            [line, "{\"value\": \"b\"}"],
+            spec
+        );
+
+        // Assert — only the valid row remains, at its unshifted source position
+        filterIndexer.TotalMatchedRows.Should().Be(1);
+        filterIndexer.GetSourceRow(0).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(FilterOperator.NotEquals, "a")]
+    [InlineData(FilterOperator.NotContains, "a")]
+    [InlineData(FilterOperator.Equals, "<null>")]
+    [InlineData(FilterOperator.Contains, "null")]
+    [InlineData(FilterOperator.StartsWith, "<")]
+    [InlineData(FilterOperator.EndsWith, ">")]
+    public async Task BuildIndexAsync_NullCell_IsExcludedForEveryStringOperator(
+        FilterOperator op, string filterValue)
+    {
+        // Arrange — a null cell is excluded before evaluation whatever the operator is,
+        // even for operators whose text would match the "<null>" sentinel
+        FilterSpec spec = new(0, ComparisonType.Text, op, filterValue);
+
+        // Act
+        FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(["{\"value\": null}"], spec);
+
+        // Assert — the sentinel row is excluded even for operators whose text would match
+        filterIndexer.TotalMatchedRows.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task BuildIndexAsync_ExcludedRowsBetweenValidRows_KeepsSourceRowIndices()
+    {
+        // Arrange
+        FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.NotEquals, "a");
+
+        // Act
+        FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(
+            ["{\"value\": \"b\"}", "{\"value\": null}", "", "{\"value\": \"c\"}"],
+            spec
+        );
+
+        // Assert — the sentinel rows stay out of the index without shifting source rows
+        filterIndexer.TotalMatchedRows.Should().Be(2);
+        filterIndexer.GetSourceRow(0).Should().Be(0);
+        filterIndexer.GetSourceRow(1).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task BuildIndexAsync_EmptyStringCell_IsEvaluated()
+    {
+        // Arrange
+        FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.NotEquals, "a");
+
+        // Act
+        FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(["{\"value\": \"\"}"], spec);
+
+        // Assert — an empty string cell is a value, not a sentinel, so it is still evaluated
+        filterIndexer.TotalMatchedRows.Should().Be(1);
+        filterIndexer.GetSourceRow(0).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task BuildIndexAsync_ColumnIndexOutsideColumnNames_EvaluatesAsEmptyString()
+    {
+        // Arrange
+        FilterSpec spec = new(1, ComparisonType.Text, FilterOperator.NotEquals, "a");
+
+        // Act
+        FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(["{\"value\": \"a\"}"], spec);
+
+        // Assert — a column outside the column names is not read; it is evaluated as an empty string
+        filterIndexer.TotalMatchedRows.Should().Be(1);
+        filterIndexer.GetSourceRow(0).Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("<null>")]
+    [InlineData("<error>")]
+    public async Task BuildIndexAsync_LiteralSentinelString_IsExcluded(string sentinel)
+    {
+        // Arrange — the sentinel match is textual, so a cell holding the literal text is
+        // excluded the same way as a real sentinel
+        FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.NotEquals, "a");
+
+        // Act
+        FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(
+            [$"{{\"value\": \"{sentinel}\"}}"],
+            spec
+        );
+
+        // Assert
+        filterIndexer.TotalMatchedRows.Should().Be(0);
     }
 
     private async Task<FilterRowIndexer> BuildFilterIndexAsync(
@@ -144,14 +280,14 @@ public sealed class FilterRowIndexerTests : IDisposable
         CreateMatchingFilterIndexerAsync(int rowCount) =>
         CreateFilterIndexerAsync(
             [.. Enumerable.Range(0, rowCount).Select(static _ => "{\"value\": 1}")],
-            new FilterSpec(0, ColumnType.Text, FilterOperator.Equals, "1")
+            new FilterSpec(0, ComparisonType.Text, FilterOperator.Equals, "1")
         );
 
     [Fact]
     public async Task BuildIndexAsync_WithSingleBatch_FiresProgressChangedOnceWithFinalCounts()
     {
         // Arrange
-        FilterSpec spec = new(0, ColumnType.Text, FilterOperator.Equals, "1.50");
+        FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.Equals, "1.50");
         (FilterRowIndexer? filterIndexer, List<(int scannedRows, int totalRows)>? events) =
             await CreateFilterIndexerAsync(["{\"value\": 1.50}", "{\"value\": 1.4}"], spec);
 
@@ -166,7 +302,7 @@ public sealed class FilterRowIndexerTests : IDisposable
     public async Task BuildIndexAsync_WithMultipleBatches_ProgressReportsEveryBatchBoundary()
     {
         // Arrange
-        FilterSpec spec = new(0, ColumnType.Text, FilterOperator.Equals, "1");
+        FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.Equals, "1");
         string[] lines = [.. Enumerable.Range(0, 2500).Select(static _ => "{\"value\": 1}")];
         (FilterRowIndexer? filterIndexer, List<(int scannedRows, int totalRows)>? events) = await CreateFilterIndexerAsync(lines, spec);
 
@@ -200,7 +336,7 @@ public sealed class FilterRowIndexerTests : IDisposable
     public async Task BuildIndexAsync_WithEmptySource_CompletesWithoutProgress()
     {
         // Arrange
-        FilterSpec spec = new(0, ColumnType.Text, FilterOperator.Equals, "1");
+        FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.Equals, "1");
         (FilterRowIndexer? filterIndexer, List<(int scannedRows, int totalRows)>? events) = await CreateFilterIndexerAsync([], spec);
 
         // Act

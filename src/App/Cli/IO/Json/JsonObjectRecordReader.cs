@@ -16,7 +16,7 @@ internal struct JsonObjectRecordReader : IRecordReader
     private readonly IReadOnlyList<JsonRawBytes> _rows;
     private readonly Memory<byte>[] _columnNameUtf8Bytes;
     private readonly Dictionary<int, ReadOnlyMemory<byte>> _filterIndexToNameBytes;
-    private readonly IReadOnlyList<BatchFilterSpec> _filters;
+    private readonly IReadOnlyList<FilterSpec> _filters;
     private int _rowIndex;
     private JsonRawBytes _currentRowBytes;
     private bool _disposed;
@@ -65,7 +65,7 @@ internal struct JsonObjectRecordReader : IRecordReader
     {
         ThrowIfDisposed();
 
-        foreach (BatchFilterSpec filter in _filters)
+        foreach (FilterSpec filter in _filters)
         {
             if (!_filterIndexToNameBytes.TryGetValue(filter.SourceColumnIndex, out JsonRawBytes sourceColNameBytes))
             {

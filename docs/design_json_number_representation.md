@@ -21,9 +21,10 @@
 
 - **Decision:** For values such as `1e3` and `1.0`, the following behavior is the specification.
   1. Casting to WholeNumber displays `<invalid>`.
-  2. In a numeric filter compared as WholeNumber, rows whose value cannot be interpreted as an integer do not match. For example, with the filter `> 999`, a row whose cell value is `1e3` is excluded (previously it matched, because extraction converted it to `1000`).
+  2. A numeric filter compares the cell value and the filter value as WholeNumber only when both can be interpreted as integers; otherwise it falls back to comparing them as FloatingPoint. For example, with the filter `> 999`, a row whose cell value is `1e3` matches.
   3. String filter operators compare the cell value, in its written representation, against the string specified in the filter. For example, when the cell value is `1.50`, specifying `1.50` with Equals matches, but specifying `1.5` does not (the comparison checks whether the characters are the same, not whether the values are numerically equal). FloatingPoint numeric comparisons still compare raw representations as numbers.
-- **Rationale:** Both the display and the filter treat these values as "not integers", so their behavior is consistent with each other.
+- **Rationale:** Casting and filtering are separate concerns. It is acceptable for casting `1e3` to WholeNumber to display `<invalid>`, but a filter should not reject a row merely because its value cannot be interpreted as an integer.
 - **Rejected alternatives:**
-  - Make `FilterEvaluator` / `CellDisplayFormatter` accept integral values (zero fractional part, exponent notation). The impact would extend to CSV filters and casts as well.
+  - Make `CellDisplayFormatter` accept integral values (zero fractional part, exponent notation) when casting to WholeNumber. The impact would extend to casts of CSV values as well.
+  - Exclude from numeric filters on integer columns the rows whose value cannot be interpreted as an integer. Rejected for the reason given in the rationale.
   - Keep the extracted values normalized and make only the display use the raw representation.

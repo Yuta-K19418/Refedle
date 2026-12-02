@@ -8,7 +8,7 @@ namespace Refedle.Engine.Filtering;
 
 /// <summary>
 /// Provides stateless, allocation-free filter evaluation for a single cell value
-/// against a resolved <see cref="FilterSpec"/>.
+/// against a <see cref="FilterSpec"/>.
 /// All methods accept <see cref="ReadOnlySpan{T}"/> to avoid heap allocations on the
 /// hot path (invoked once per cell per row during index construction).
 /// </summary>
@@ -17,22 +17,15 @@ public static class FilterEvaluator
     /// <summary>
     /// Evaluates a single filter condition against a raw cell value represented as a
     /// <see cref="ReadOnlySpan{T}"/> of <see cref="char"/>.
-    /// Numeric and timestamp operators parse <paramref name="rawValue"/> and
-    /// <see cref="FilterSpec.Value"/>; on parse failure the row is excluded.
-    /// Applying a numeric operator to a <see cref="ColumnType.Text"/> column
-    /// falls back to returning <see langword="false"/>.
-    /// </summary>
-    public static bool EvaluateFilter(ReadOnlySpan<char> rawValue, FilterSpec spec) =>
-        Evaluate(rawValue, spec.Operator, spec.Value.AsSpan(), spec.ColumnType);
-
-    /// <summary>
-    /// Evaluates a CLI batch filter against a raw cell value, resolving the effective
-    /// <see cref="ColumnType"/> from the actual per-row value rather than the schema scan.
-    /// Numeric comparison resolves to <see cref="ColumnType.WholeNumber"/> only when both the
-    /// row value and the threshold parse as whole numbers; otherwise it falls back to
+    /// String operators compare the text as written, ignoring case. Other operators parse
+    /// <paramref name="rawValue"/> and <see cref="FilterSpec.Value"/> as directed by
+    /// <see cref="FilterSpec.ComparisonType"/>; on parse failure the row is excluded, and
+    /// they always return <see langword="false"/> for <see cref="ComparisonType.Text"/>.
+    /// Numeric comparison resolves per row to <see cref="ColumnType.WholeNumber"/> only when
+    /// both the row value and the threshold parse as whole numbers; otherwise it falls back to
     /// <see cref="ColumnType.FloatingPoint"/> so a mixed integer/decimal pair still compares.
     /// </summary>
-    public static bool EvaluateFilter(ReadOnlySpan<char> rawValue, BatchFilterSpec spec)
+    public static bool EvaluateFilter(ReadOnlySpan<char> rawValue, FilterSpec spec)
     {
         ColumnType resolvedColumnType = spec.ComparisonType switch
         {

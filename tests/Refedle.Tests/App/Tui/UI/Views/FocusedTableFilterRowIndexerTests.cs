@@ -2,7 +2,6 @@ using AwesomeAssertions;
 using Refedle.App.Tui.UI.Views;
 using Refedle.Engine.Filtering;
 using Refedle.Engine.Models.Actions;
-using Refedle.Engine.Types;
 
 namespace Refedle.Tests.App.Tui.UI.Views;
 
@@ -46,7 +45,7 @@ public sealed class FocusedTableFilterRowIndexerTests
     }
 
     private static FilterSpec MakeSpec(int sourceColumnIndex, string value) =>
-        new(sourceColumnIndex, ColumnType.Text, FilterOperator.Equals, value);
+        new(sourceColumnIndex, ComparisonType.Text, FilterOperator.Equals, value);
 
     /// <summary>
     /// Joins a gated scan's worker with a bounded wait: WhenAny observes a canceled or
@@ -137,6 +136,53 @@ public sealed class FocusedTableFilterRowIndexerTests
         // Assert
         indexer.TotalMatchedRows.Should().Be(1);
         indexer.GetSourceRow(0).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(FilterOperator.NotEquals, "a")]
+    [InlineData(FilterOperator.NotContains, "a")]
+    [InlineData(FilterOperator.Equals, "<null>")]
+    [InlineData(FilterOperator.Contains, "null")]
+    [InlineData(FilterOperator.StartsWith, "<")]
+    [InlineData(FilterOperator.EndsWith, ">")]
+    [InlineData(FilterOperator.Equals, "<error>")]
+    public async Task BuildIndexAsync_NullOrErrorCell_IsExcludedForEveryStringOperator(
+        FilterOperator op, string filterValue)
+    {
+        // Arrange — sentinel cells are excluded before evaluation whatever the operator is;
+        // spec column 0 maps to source column 1 (column 0 is the "#" pseudo column)
+        FilterSpec spec = new(0, ComparisonType.Text, op, filterValue);
+        NoColumnNamesFakeTableSource source = new([["[0]", "<null>"], ["[1]", "<error>"]]);
+        FocusedTableFilterRowIndexer indexer = new(source, [spec], RevealThreshold);
+
+        // Act
+        await indexer.BuildIndexAsync(CancellationToken.None);
+
+        // Assert — every sentinel row is excluded even for operators whose text would match
+        indexer.TotalMatchedRows.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task BuildIndexAsync_ExcludedRowsBetweenValidRows_KeepsSourceRowIndices()
+    {
+        // Arrange
+        FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.NotEquals, "a");
+        NoColumnNamesFakeTableSource source = new(
+        [
+            ["[0]", "b"],
+            ["[1]", "<null>"],
+            ["[2]", "<error>"],
+            ["[3]", ""],
+        ]);
+        FocusedTableFilterRowIndexer indexer = new(source, [spec], RevealThreshold);
+
+        // Act
+        await indexer.BuildIndexAsync(CancellationToken.None);
+
+        // Assert — the empty-string cell is still evaluated, so rows 0 and 3 match
+        indexer.TotalMatchedRows.Should().Be(2);
+        indexer.GetSourceRow(0).Should().Be(0);
+        indexer.GetSourceRow(1).Should().Be(3);
     }
 
     [Fact]
