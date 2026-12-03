@@ -44,7 +44,7 @@ public sealed partial class MainWindowTests
         Harness.SendKey(KeyCode.End | KeyCode.ShiftMask);
         Harness.SendKey(KeyCode.Delete);
         Harness.SendPaste(recipeFile);
-        await Harness.WaitForContentsAsync(recipeFile);
+        await Harness.WaitForContentsAsync("recipe.yaml");
         Harness.SendKey(KeyCode.Enter);
 
         // Assert: the recipe's rename shows in the table header
