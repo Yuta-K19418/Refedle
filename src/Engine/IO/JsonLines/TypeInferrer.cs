@@ -1,5 +1,4 @@
 using System.Buffers;
-using System.Buffers.Text;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -42,29 +41,15 @@ public static class TypeInferrer
 
     private static ColumnType InferNumberType(ReadOnlySpan<byte> valueSpan)
     {
-        // Utf8Parser.TryParse operates directly on the UTF-8 byte span,
-        // avoiding string allocation. It is equivalent to what
-        // Utf8JsonReader.TryGetInt64 does internally, but does not require
-        // passing ref Utf8JsonReader and makes the absence of side effects explicit.
-        // bytesConsumed == valueSpan.Length guards against partial matches
-        // (e.g. "123abc"), which cannot occur for valid JSON tokens but is
-        // included for correctness.
-        if (
-            Utf8Parser.TryParse(valueSpan, out long _, out int bytesConsumed)
-            && bytesConsumed == valueSpan.Length
-        )
+        if (NumericParser.TryParseWholeNumber(valueSpan, out _))
         {
             return ColumnType.WholeNumber;
         }
 
-        // Decimal point present (invariant: '.' only) → FloatingPoint.
-        // Numbers without '.' that overflow int64 (e.g. big integers) → Text.
-        if (valueSpan.Contains((byte)'.'))
-        {
-            return ColumnType.FloatingPoint;
-        }
-
-        return ColumnType.Text;
+        // Anything else that converts to double (decimals, exponents, int64 overflow).
+        return NumericParser.TryParseFloatingPoint(valueSpan, out _)
+            ? ColumnType.FloatingPoint
+            : ColumnType.Text;
     }
 
     private static ColumnType InferStringType(ReadOnlySpan<byte> valueSpan) =>

@@ -37,69 +37,6 @@ public sealed class TypeInferrerTests
     }
 
     [Theory]
-    [InlineData("123", 123L)]
-    [InlineData("456789", 456789L)]
-    [InlineData("-123", -123L)]
-    [InlineData("-456789", -456789L)]
-    [InlineData("0", 0L)]
-    [InlineData("-0", 0L)]
-    [InlineData("  789  ", 789L)]
-    [InlineData("9223372036854775807", long.MaxValue)]
-    [InlineData("-9223372036854775808", long.MinValue)]
-    public void TryParseWholeNumber_ValidValues_ReturnsTrue(string input, long expected)
-    {
-        TypeInferrer.TryParseWholeNumber(input.AsSpan(), out long result).Should().BeTrue();
-        result.Should().Be(expected);
-    }
-
-    [Theory]
-    [InlineData("12.34")]
-    [InlineData("-5.6")]
-    [InlineData("12abc")]
-    [InlineData("abc123")]
-    [InlineData("1.5e10")]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void TryParseWholeNumber_InvalidValues_ReturnsFalse(string input)
-    {
-        TypeInferrer.TryParseWholeNumber(input.AsSpan(), out _).Should().BeFalse();
-    }
-
-    [Theory]
-    [InlineData("12.34", 12.34)]
-    [InlineData("1,002.34", 1002.34)]
-    [InlineData("-0.5", -0.5)]
-    [InlineData("123", 123.0)]
-    [InlineData("-456", -456.0)]
-    [InlineData("1.5e10", 1.5e10)]
-    [InlineData("-2.3E-5", -2.3e-5)]
-    [InlineData("  3.14  ", 3.14)]
-    public void TryParseFloatingPoint_ValidValues_ReturnsTrue(string input, double expected)
-    {
-        TypeInferrer.TryParseFloatingPoint(input.AsSpan(), out double result).Should().BeTrue();
-        result.Should().Be(expected);
-    }
-
-    [Theory]
-    [InlineData("12.34abc")]
-    [InlineData("abc")]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void TryParseFloatingPoint_InvalidValues_ReturnsFalse(string input)
-    {
-        TypeInferrer.TryParseFloatingPoint(input.AsSpan(), out _).Should().BeFalse();
-    }
-
-    [Theory]
-    [InlineData("NaN")]
-    [InlineData("Infinity")]
-    [InlineData("-Infinity")]
-    public void TryParseFloatingPoint_SpecialValues_ReturnsTrue(string input)
-    {
-        TypeInferrer.TryParseFloatingPoint(input.AsSpan(), out _).Should().BeTrue();
-    }
-
-    [Theory]
     [InlineData("2024-01-15", 2024, 1, 15, 0, 0, 0, DateTimeKind.Unspecified)]
     [InlineData("2024-01-15T10:30:00", 2024, 1, 15, 10, 30, 0, DateTimeKind.Unspecified)]
     [InlineData("2024-01-15T10:30:00Z", 2024, 1, 15, 10, 30, 0, DateTimeKind.Utc)]
@@ -191,5 +128,31 @@ public sealed class TypeInferrerTests
     public void InferType_FallbackToText(string input, ColumnType expected)
     {
         TypeInferrer.InferType(input.AsSpan()).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(" 123 ", ColumnType.WholeNumber)]
+    [InlineData(" 3.14 ", ColumnType.FloatingPoint)]
+    [InlineData("\u3000123", ColumnType.Text)]
+    [InlineData("123\u3000", ColumnType.Text)]
+    [InlineData("\u00A0123", ColumnType.Text)]
+    [InlineData("123\u00A0", ColumnType.Text)]
+    [InlineData("\u3000" + "3.75", ColumnType.Text)]
+    [InlineData("3.75\u00A0", ColumnType.Text)]
+    [InlineData("\u00A0" + "3.75", ColumnType.Text)]
+    [InlineData("3.75\u3000", ColumnType.Text)]
+    [InlineData("\u00A0" + "3.75\u3000", ColumnType.Text)]
+    [InlineData("\u3000" + "3.75\u00A0", ColumnType.Text)]
+    [InlineData("\u00A0123\u3000", ColumnType.Text)]
+    public void InferType_NumberWithSurroundingWhitespace_FollowsNumericParser(string input, ColumnType expected)
+    {
+        // Arrange
+        ReadOnlySpan<char> value = input.AsSpan();
+
+        // Act
+        ColumnType result = TypeInferrer.InferType(value);
+
+        // Assert
+        result.Should().Be(expected);
     }
 }

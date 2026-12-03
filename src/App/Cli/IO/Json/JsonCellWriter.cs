@@ -1,7 +1,7 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.Text.Json;
 using Refedle.Engine;
+using Refedle.Engine.IO;
 
 namespace Refedle.App.Cli.IO.Json;
 
@@ -62,13 +62,13 @@ internal static class JsonCellWriter
 
         static void writeNumericValue(Utf8JsonWriter writer, ReadOnlySpan<char> value)
         {
-            if (long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long longValue))
+            if (NumericParser.TryParseWholeNumber(value, out long longValue))
             {
                 writer.WriteNumberValue(longValue);
                 return;
             }
 
-            if (double.TryParse(value, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out double doubleValue))
+            if (NumericParser.TryParseFloatingPoint(value, out double doubleValue))
             {
                 writer.WriteNumberValue(doubleValue);
                 return;

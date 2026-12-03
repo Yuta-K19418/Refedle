@@ -1,11 +1,11 @@
-using System.Globalization;
+using Refedle.Engine.IO;
 
 namespace Refedle.App.Cli.IO;
 
 /// <summary>
 ///  Shared text-to-<see cref="CellEncoding"/> heuristic used by CSV reads and by
 ///  transformed-column output. Detection order is bool → long → double → text;
-///  double uses <c>Float | AllowThousands</c>, matching the CSV type inference.
+///  numeric detection is shared via <see cref="NumericParser"/>.
 /// </summary>
 internal static class CellEncodingClassifier
 {
@@ -19,12 +19,7 @@ internal static class CellEncodingClassifier
             return CellEncoding.Boolean;
         }
 
-        if (long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
-        {
-            return CellEncoding.Numeric;
-        }
-
-        if (double.TryParse(value, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out _))
+        if (NumericParser.IsNumeric(value))
         {
             return CellEncoding.Numeric;
         }

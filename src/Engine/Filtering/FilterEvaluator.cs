@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
-using Refedle.Engine.IO.Csv;
+using Refedle.Engine.IO;
 using Refedle.Engine.Models.Actions;
 using Refedle.Engine.Types;
 
@@ -32,8 +32,8 @@ public static class FilterEvaluator
             ComparisonType.Text => ColumnType.Text,
             // WholeNumber only when both sides are integers; otherwise a decimal threshold
             // (e.g. "40.5") would fail long parsing and wrongly exclude an integer row.
-            ComparisonType.Number => TypeInferrer.TryParseWholeNumber(rawValue, out _)
-                && TypeInferrer.TryParseWholeNumber(spec.Value.AsSpan(), out _)
+            ComparisonType.Number => NumericParser.TryParseWholeNumber(rawValue, out _)
+                && NumericParser.TryParseWholeNumber(spec.Value.AsSpan(), out _)
                 ? ColumnType.WholeNumber
                 : ColumnType.FloatingPoint,
             ComparisonType.Timestamp => ColumnType.Timestamp,
@@ -97,8 +97,8 @@ public static class FilterEvaluator
     )
     {
         if (
-            !long.TryParse(rawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out long lv)
-            || !long.TryParse(specValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out long ls)
+            !NumericParser.TryParseWholeNumber(rawValue, out long lv)
+            || !NumericParser.TryParseWholeNumber(specValue, out long ls)
         )
         {
             return false;
@@ -121,18 +121,8 @@ public static class FilterEvaluator
     )
     {
         if (
-            !double.TryParse(
-                rawValue,
-                NumberStyles.Float | NumberStyles.AllowThousands,
-                CultureInfo.InvariantCulture,
-                out double dv
-            )
-            || !double.TryParse(
-                specValue,
-                NumberStyles.Float | NumberStyles.AllowThousands,
-                CultureInfo.InvariantCulture,
-                out double ds
-            )
+            !NumericParser.TryParseFloatingPoint(rawValue, out double dv)
+            || !NumericParser.TryParseFloatingPoint(specValue, out double ds)
         )
         {
             return false;

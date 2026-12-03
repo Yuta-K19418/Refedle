@@ -23,12 +23,12 @@ public static class TypeInferrer
             return ColumnType.Boolean;
         }
 
-        if (TryParseWholeNumber(value, out _))
+        if (NumericParser.TryParseWholeNumber(value, out _))
         {
             return ColumnType.WholeNumber;
         }
 
-        if (TryParseFloatingPoint(value, out _))
+        if (NumericParser.TryParseFloatingPoint(value, out _))
         {
             return ColumnType.FloatingPoint;
         }
@@ -52,35 +52,6 @@ public static class TypeInferrer
     {
         ReadOnlySpan<char> trimmed = value.Trim();
         return bool.TryParse(trimmed, out result);
-    }
-
-    /// <summary>
-    /// Tries to parse value as WholeNumber (int64).
-    /// </summary>
-    /// <param name="value">The char span to parse.</param>
-    /// <param name="result">The parsed long value if successful.</param>
-    /// <returns>True if parsing succeeded and consumed entire value, false otherwise.</returns>
-    public static bool TryParseWholeNumber(ReadOnlySpan<char> value, out long result)
-    {
-        ReadOnlySpan<char> trimmed = value.Trim();
-        return long.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out result);
-    }
-
-    /// <summary>
-    /// Tries to parse value as FloatingPoint (double).
-    /// </summary>
-    /// <param name="value">The char span to parse.</param>
-    /// <param name="result">The parsed double value if successful.</param>
-    /// <returns>True if parsing succeeded and consumed entire value, false otherwise.</returns>
-    public static bool TryParseFloatingPoint(ReadOnlySpan<char> value, out double result)
-    {
-        ReadOnlySpan<char> trimmed = value.Trim();
-        return double.TryParse(
-            trimmed,
-            NumberStyles.Float | NumberStyles.AllowThousands,
-            CultureInfo.InvariantCulture,
-            out result
-        );
     }
 
     /// <summary>
