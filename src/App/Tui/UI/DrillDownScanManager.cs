@@ -16,7 +16,7 @@ namespace Refedle.App.Tui.UI;
 /// completes if the dispatcher has stopped running, which is accepted.
 /// <para>
 /// Only one scan is pending at a time: the keys cannot start another while one is
-/// pending. The accepted exception is a Load Recipe dialog opened before the startup recipe's scan;
+/// pending. The accepted exception is an Open dialog set to Recipe, opened before the startup recipe's scan;
 /// then an older scan's view or result can replace the newer scan's screen.
 /// </para>
 /// </remarks>

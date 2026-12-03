@@ -25,11 +25,11 @@ public sealed partial class RecipeCommandHandlerTests
     /// <summary>
     /// On every loop iteration, accepts whichever modal is currently on top of <paramref name="mainWindow"/>:
     /// a <see cref="FileDialog"/> gets <paramref name="path"/> set before <see cref="Command.Accept"/>,
-    /// any other modal (e.g. the success/error <c>MessageBox</c> that follows Save/Load) just gets
+    /// any other modal (e.g. the success/error <c>MessageBox</c> that follows Save) just gets
     /// <see cref="Command.Accept"/> — the same command a real "OK"/Enter acceptance raises. This drives
-    /// the real modal sequence opened by <see cref="RecipeCommandHandler.SaveAsync"/>/
-    /// <see cref="RecipeCommandHandler.LoadAsync"/> instead of calling past it, so any dialog left
-    /// unattended (which would otherwise hang the nested loop for the rest of the test) is closed.
+    /// the real modal sequence opened by <see cref="RecipeCommandHandler.SaveAsync"/> instead of
+    /// calling past it, so any dialog left unattended (which would otherwise hang the nested loop
+    /// for the rest of the test) is closed.
     /// </summary>
     private static void AcceptModalDialogs(IApplication app, View mainWindow, string path)
     {
@@ -375,33 +375,5 @@ public sealed partial class RecipeCommandHandlerTests
         // Assert — the write failed (error placeholder shown), so the flag must stay set
         isPlaceholder.Should().BeTrue();
         hasUnsavedChanges.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task LoadAsync_WithAcceptedDialog_LoadsRecipeFromSelectedPath()
-    {
-        // Arrange
-        RenameColumnAction action = new() { OldName = "old", NewName = "new" };
-        await SaveRecipeAsync(new Recipe { Name = "test", Actions = [action] }, _recipeFile);
-
-        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
-        {
-            AcceptModalDialogs(app, window, _recipeFile);
-
-            AppState state = new();
-            state.StartNewFile(_jsonLinesFile);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
-            RecipeCommandHandler handler = new(app, state, viewManager);
-            return new LiveTestContext<RecipeCommandHandler>(state, viewManager, handler);
-        });
-
-        // Act — drive the real Load dialog to acceptance, exercising the LoadAsync continuation
-        // that reads dialog.Canceled/dialog.Path before delegating to LoadFromPathAsync.
-        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadAsync());
-        IMorphAction[] actionStack = await session.InvokeAsync((_, ctx) => Task.FromResult(ctx.State.ActionStack.ToArray()));
-
-        // Assert
-        actionStack.Should().Equal(action);
     }
 }

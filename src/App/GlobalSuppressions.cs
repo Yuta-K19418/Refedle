@@ -248,12 +248,6 @@ using System.Diagnostics.CodeAnalysis;
     Scope = "member",
     Target = "~M:Refedle.App.Tui.UI.RecipeCommandHandler.SaveAsync",
     Justification = "The OpenDialog is managed by Terminal.Gui's IApplication.Run() and will be disposed automatically.")]
-[assembly: SuppressMessage(
-    "Reliability",
-    "CA2000:Dispose objects before losing scope",
-    Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.RecipeCommandHandler.LoadAsync",
-    Justification = "The OpenDialog is managed by Terminal.Gui's IApplication.Run() and will be disposed automatically.")]
 
 // FileDialogHandler
 [assembly: SuppressMessage(

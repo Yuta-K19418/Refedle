@@ -95,22 +95,4 @@ public sealed partial class RecipeCommandHandlerTests
         recipe.DrillDownKeyPath.Should().BeNull();
         recipe.Actions.Should().Equal(baseAction);
     }
-
-    [Fact]
-    public async Task LoadAsync_WithNoFilePath_DoesNothing()
-    {
-        // Arrange
-        using IApplication app = TestAppFactory.Create();
-        using AppState state = new();
-        using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
-        RecipeCommandHandler handler = new(app, state, viewManager);
-
-        // Act
-        Func<Task> act = async () => await handler.LoadAsync();
-
-        // Assert
-        await act.Should().NotThrowAsync();
-    }
 }
