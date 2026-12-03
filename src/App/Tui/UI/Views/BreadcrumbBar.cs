@@ -4,7 +4,7 @@ using Terminal.Gui.ViewBase;
 namespace Refedle.App.Tui.UI.Views;
 
 /// <summary>
-/// A single-row bar directly below the <c>MenuBar</c> that renders the current JSON hierarchy
+/// A single-row bar directly below the file path bar that renders the current JSON hierarchy
 /// location as a breadcrumb. Display-only; <see cref="SetPath"/> updates the displayed text.
 /// </summary>
 internal sealed class BreadcrumbBar : View
@@ -12,7 +12,7 @@ internal sealed class BreadcrumbBar : View
     internal BreadcrumbBar()
     {
         X = 0;
-        Y = 1; // Directly below the MenuBar (row 0)
+        Y = 1; // Directly below the file path bar (row 0)
         Width = Dim.Fill();
         Height = 1;
     }

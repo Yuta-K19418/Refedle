@@ -469,7 +469,9 @@ internal sealed class TuiTestHarness : IAsyncDisposable
         Cell[,] contents = driver.Contents ?? throw new InvalidOperationException("IDriver.Contents was not initialized.");
         int rows = contents.GetLength(0);
         int cols = contents.GetLength(1);
-        for (int row = 0; row < rows; row++)
+        // Screen row 1 (inside the window border) is the file path bar, which is also
+        // black-on-white across the whole row, so it is not a selection.
+        for (int row = 2; row < rows; row++)
         {
             int spanCount = 0;
             int firstSpanCol = -1;

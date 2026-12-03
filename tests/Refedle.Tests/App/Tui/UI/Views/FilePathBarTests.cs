@@ -7,9 +7,9 @@ namespace Refedle.Tests.App.Tui.UI.Views;
 
 public sealed partial class FilePathBarTests
 {
-    // The bar starts at column 7 and fills the rest of the parent, so a parent
-    // of width 30 gives the bar a visible width of 23 columns.
-    private const int ParentWidth = 30;
+    // The bar starts at column 0 and fills the parent, so a parent of width 23
+    // gives the bar a visible width of 23 columns.
+    private const int ParentWidth = 23;
     private const int BarWidth = 23;
 
     private static View CreateParentOfWidth(int width) => new() { Width = width, Height = 3 };
@@ -37,7 +37,7 @@ public sealed partial class FilePathBarTests
     }
 
     [Fact]
-    public void Layout_WhenAdded_StartsAfterFileMenuLabelOnFirstRow()
+    public void Layout_WhenAdded_FillsFirstRowFromColumnZero()
     {
         // Arrange
         using View parent = CreateParentOfWidth(ParentWidth);
@@ -46,7 +46,7 @@ public sealed partial class FilePathBarTests
         using FilePathBar bar = AddBar(parent);
 
         // Assert
-        bar.Frame.X.Should().Be(7);
+        bar.Frame.X.Should().Be(0);
         bar.Frame.Y.Should().Be(0);
         bar.Frame.Height.Should().Be(1);
         bar.Viewport.Width.Should().Be(BarWidth);
@@ -177,7 +177,7 @@ public sealed partial class FilePathBarTests
         bar.SetFilePath("/data/orders_2026.csv");
 
         // Act
-        parent.Width = 20;
+        parent.Width = 13;
         parent.Layout();
 
         // Assert
@@ -188,7 +188,7 @@ public sealed partial class FilePathBarTests
     public void Width_WhenParentIsWidened_ShowsPreviouslyElidedPathInFull()
     {
         // Arrange
-        using View parent = CreateParentOfWidth(20);
+        using View parent = CreateParentOfWidth(13);
         using FilePathBar bar = AddBar(parent);
         bar.SetFilePath("/data/orders_2026.csv");
 
@@ -270,7 +270,7 @@ public sealed partial class FilePathBarTests
     public void SetFilePath_WithWidePathWiderThanBarByColumns_ShowsEllipsisAndFileNameSide()
     {
         // Arrange
-        using View parent = CreateParentOfWidth(18); // bar viewport width: 11 columns
+        using View parent = CreateParentOfWidth(11); // bar viewport width: 11 columns
         using FilePathBar bar = AddBar(parent);
 
         // Act
@@ -298,7 +298,7 @@ public sealed partial class FilePathBarTests
     public void SetFilePath_WithOverlongPathAndOneColumnBar_ShowsOnlyEllipsis()
     {
         // Arrange
-        using View parent = CreateParentOfWidth(8); // bar viewport width: 1 column
+        using View parent = CreateParentOfWidth(1); // bar viewport width: 1 column
         using FilePathBar bar = AddBar(parent);
 
         // Act

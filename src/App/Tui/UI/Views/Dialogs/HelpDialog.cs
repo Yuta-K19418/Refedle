@@ -41,7 +41,7 @@ internal sealed class HelpDialog : Dialog
     private const string HelpText = """
         Global / File Operations
         -------------------------
-        o         : Open File
+        o         : Open File / Load Recipe
         s         : Save Recipe
         q         : Quit
         t         : Toggle Tree/Table View (JSON Lines)

@@ -8,7 +8,6 @@ using Refedle.Engine.IO.DrillDown;
 using Refedle.Engine.Models;
 using Refedle.Engine.Models.Actions;
 using Refedle.Engine.Recipes;
-using Refedle.TestHelpers.App.Tui.UI;
 using Refedle.TestHelpers.App.Tui.Workers.Schema;
 using Refedle.TestHelpers.IO;
 using Terminal.Gui.App;
@@ -243,59 +242,6 @@ public sealed partial class AppKeyHandlerTests
     }
 
     [Theory]
-    [InlineData(KeyCode.Esc)]
-    [InlineData(KeyCode.F10)]
-    [InlineData(KeyCode.F | KeyCode.AltMask)]
-    [InlineData(KeyCode.F | KeyCode.AltMask | KeyCode.ShiftMask)]
-    public async Task KeyDown_WithQuitOrMenuKeyDuringDrillDownScan_DoesNotReachWindow(KeyCode keyCode)
-    {
-        // Arrange
-        using TempFileCollection tempFiles = new();
-        using PendingDrillDownScanFixture fixture = new(tempFiles);
-        using AppKeyHandler handler = CreateSubscribedHandler(fixture);
-        fixture.App.StopAfterFirstIteration = true;
-        SessionToken? session = fixture.App.Begin(fixture.Window);
-        int receivedKeys = 0;
-        fixture.Window.KeyDown += (_, _) => receivedKeys++;
-        Task scan = fixture.StartScanAsync("user");
-
-        // Act
-        bool handled = fixture.App.Keyboard.RaiseKeyDownEvent(new Key(keyCode));
-
-        // Assert
-        handled.Should().BeTrue();
-        receivedKeys.Should().Be(0);
-
-        // The result is applied from this thread, so the session ends first
-        fixture.App.End(session ?? throw new InvalidOperationException("The session did not begin."));
-        fixture.ResumeScan();
-        await scan;
-    }
-
-    [Theory]
-    [InlineData(KeyCode.Esc)]
-    [InlineData(KeyCode.F10)]
-    [InlineData(KeyCode.F | KeyCode.AltMask)]
-    public void KeyDown_WithQuitOrMenuKeyWithoutDrillDownScan_ReachesWindow(KeyCode keyCode)
-    {
-        // Arrange
-        using TempFileCollection tempFiles = new();
-        using PendingDrillDownScanFixture fixture = new(tempFiles);
-        using AppKeyHandler handler = CreateSubscribedHandler(fixture);
-        fixture.App.StopAfterFirstIteration = true;
-        fixture.App.Begin(fixture.Window);
-        int receivedKeys = 0;
-        fixture.Window.KeyDown += (_, _) => receivedKeys++;
-
-        // Act
-        fixture.App.Keyboard.RaiseKeyDownEvent(new Key(keyCode));
-
-        // Assert
-        receivedKeys.Should().Be(1);
-    }
-
-    [Theory]
-    [InlineData(KeyCode.Esc)]
     [InlineData(KeyCode.X)]
     [InlineData(KeyCode.T)]
     public async Task KeyDown_WithDialogOpenDuringDrillDownScan_IsLeftForDialog(KeyCode keyCode)
@@ -324,70 +270,11 @@ public sealed partial class AppKeyHandlerTests
         await scan;
     }
 
-    // File dialogs do not derive from the non-generic Dialog, so they are checked separately
-    [Fact]
-    public async Task KeyDown_WithEscInFileDialogDuringDrillDownScan_IsLeftForDialog()
-    {
-        // Arrange
-        using TempFileCollection tempFiles = new();
-        using PendingDrillDownScanFixture fixture = new(tempFiles);
-        using AppKeyHandler handler = CreateSubscribedHandler(fixture);
-        using OpenDialog dialog = new();
-        fixture.App.StopAfterFirstIteration = true;
-        SessionToken? session = fixture.App.Begin(dialog);
-        // Subscribed after the handler, so it sees whether the handler consumed the key
-        bool? consumedByHandler = null;
-        fixture.App.Keyboard.KeyDown += (_, key) => consumedByHandler = key.Handled;
-        Task scan = fixture.StartScanAsync("user");
-
-        // Act
-        fixture.App.Keyboard.RaiseKeyDownEvent(Key.Esc);
-
-        // Assert
-        consumedByHandler.Should().BeFalse();
-
-        // The result is applied from this thread, so the session ends first
-        fixture.App.End(session ?? throw new InvalidOperationException("The session did not begin."));
-        fixture.ResumeScan();
-        await scan;
-    }
-
-    [Fact]
-    public void KeyDown_WithMenuKeyDuringFilterScan_IsNotBlocked()
-    {
-        // Arrange — a filtered FocusedTable shows its own loading view while its scan stays pending
-        using TempFileCollection tempFiles = new();
-        PendingFilterScanRunner filterScanRunner = new();
-        using PendingDrillDownScanFixture fixture = new(tempFiles, filterScanRunner);
-        using AppKeyHandler handler = CreateSubscribedHandler(fixture);
-        fixture.App.StopAfterFirstIteration = true;
-        fixture.App.Begin(fixture.Window);
-        int receivedKeys = 0;
-        fixture.Window.KeyDown += (_, _) => receivedKeys++;
-        (DrillDownState drillDown, GatedDrillDownRows rows) = GatedDrillDownData.CreateGatedDrillDown(1, 1, 2);
-        using GatedDrillDownRows disposableRows = rows;
-        DrillDownState filtered = drillDown with
-        {
-            ActionStack = [FilterAction.Create("name", FilterOperator.Contains, ComparisonType.Text, "Match").Value],
-        };
-        fixture.State.EnterFocusedTable(filtered);
-        fixture.ViewManager.SwitchToFocusedTable(filtered);
-
-        // Act
-        fixture.App.Keyboard.RaiseKeyDownEvent(Key.F10);
-
-        // Assert
-        filterScanRunner.Tokens.Should().ContainSingle();
-        fixture.ViewManager.GetCurrentView().Should().BeOfType<LoadingView>();
-        fixture.ViewManager.IsDrillDownScanRunning.Should().BeFalse();
-        receivedKeys.Should().Be(1);
-    }
-
     private static AppKeyHandler CreateSubscribedHandler(PendingDrillDownScanFixture fixture)
     {
-        FileDialogHandler fileDialogHandler = new(
-            fixture.App, fixture.State, fixture.ViewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { });
         RecipeCommandHandler recipeCommandHandler = new(fixture.App, fixture.State, fixture.ViewManager);
+        FileDialogHandler fileDialogHandler = new(
+            fixture.App, fixture.State, fixture.ViewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
         AppKeyHandler handler = new(
             fixture.App, fixture.State, fixture.ViewManager, fileDialogHandler, recipeCommandHandler);
         handler.Subscribe();

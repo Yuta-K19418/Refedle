@@ -12,7 +12,7 @@ internal sealed class PlaceholderView : View
     private PlaceholderView(AppState state)
     {
         X = 0;
-        Y = 1; // Below menu bar
+        Y = 1; // Below the file path bar
         Width = Dim.Fill();
         Height = Dim.Fill() - 1; // Above status bar
 

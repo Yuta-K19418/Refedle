@@ -1,9 +1,7 @@
-using System.Diagnostics;
 using Refedle.App.Tui.UI.Views;
 using Refedle.App.Tui.Workers;
 using Refedle.Engine.IO;
 using Terminal.Gui.App;
-using Terminal.Gui.Drawing;
 using Terminal.Gui.ViewBase;
 using Terminal.Gui.Views;
 
@@ -11,7 +9,7 @@ namespace Refedle.App.Tui.UI;
 
 /// <summary>
 /// Main application window for Refedle TUI.
-/// Owns the menu and status bar; orchestrates file loading
+/// Owns the file path bar and status bar; orchestrates file loading
 /// and content view management via <see cref="ViewManager"/>.
 /// Members must be called on the UI thread, except <see cref="ScheduleStartupLoad"/>,
 /// which defers its work through <c>_app.Invoke</c>.
@@ -45,12 +43,13 @@ internal sealed class MainWindow : Window
 
         _viewManager = new ViewManager(this, state, modeController, new FilterIndexingRunner(), app.Invoke);
 
+        _recipeCommandHandler = new RecipeCommandHandler(app, state, _viewManager);
         _fileDialogHandler = new FileDialogHandler(
             app, state, _viewManager, StartIndexing, StopCurrentIndexing,
-            static path => new Workers.Schema.Csv.IncrementalSchemaScanner(path), _filePathBar.SetFilePath);
-        _recipeCommandHandler = new RecipeCommandHandler(app, state, _viewManager);
+            static path => new Workers.Schema.Csv.IncrementalSchemaScanner(path), _filePathBar.SetFilePath,
+            _recipeCommandHandler);
 
-        InitializeMenu();
+        InitializeFilePathBar();
         InitializeStatusBar();
         _keyHandler = new AppKeyHandler(app, state, _viewManager, _fileDialogHandler, _recipeCommandHandler);
         _viewManager.SwitchToFileSelection();
@@ -65,49 +64,7 @@ internal sealed class MainWindow : Window
         _keyHandler.Subscribe();
     }
 
-    private void InitializeMenu()
-    {
-        MenuItem openMenuItem = new(
-            "_Open", "", UnlessDrillDownScanRunning(
-                async () => await _fileDialogHandler.ShowAsync().ConfigureAwait(false)));
-        MenuItem saveRecipeMenuItem = new(
-            "_Save Recipe", "", UnlessDrillDownScanRunning(
-                async () => await _recipeCommandHandler.SaveAsync().ConfigureAwait(false)));
-        MenuItem loadRecipeMenuItem = new(
-            "_Load Recipe", "", UnlessDrillDownScanRunning(
-                async () => await _recipeCommandHandler.LoadAsync().ConfigureAwait(false)));
-        MenuItem exitMenuItem = new("_Exit", "", UnlessDrillDownScanRunning(() => _app.RequestStop()));
-        MenuBarItem fileMenuBarItem = new("_File", [openMenuItem, saveRecipeMenuItem, loadRecipeMenuItem, exitMenuItem]);
-        MenuBar menuBar = new() { Menus = [fileMenuBarItem] };
-        PreventOpeningDuringDrillDownScan(fileMenuBarItem.PopoverMenu
-            ?? throw new UnreachableException("A MenuBarItem created with menu items has a popover menu."));
-
-        // Paint the path with the File item's own colors so the label and the path read as one bar.
-        _filePathBar.SetMenuAttribute(() => fileMenuBarItem.GetAttributeForRole(VisualRole.Normal));
-
-        Add(menuBar);
-        // Added after the MenuBar so the path, left-aligned right after the "File" label, renders on top of the same row.
-        Add(_filePathBar);
-    }
-
-    // Vetoing the popover covers every way of opening it; cancelling the menu bar's Activating does not.
-    private void PreventOpeningDuringDrillDownScan(PopoverMenu menu) =>
-        menu.VisibleChanging += (_, args) =>
-        {
-            // Closing stays allowed: only the hidden-to-visible change is cancelled.
-            args.Cancel |= !menu.Visible && _viewManager.IsDrillDownScanRunning;
-        };
-
-    // A menu opened before a DrillDown scan started stays open, so each item checks for one.
-    private Action UnlessDrillDownScanRunning(Action action) => () =>
-    {
-        if (_viewManager.IsDrillDownScanRunning)
-        {
-            return;
-        }
-
-        action();
-    };
+    private void InitializeFilePathBar() => Add(_filePathBar);
 
     private void InitializeStatusBar()
     {
