@@ -84,6 +84,10 @@ public sealed class TypeInferrerTests
     [InlineData("true", ColumnType.Boolean)]
     [InlineData("false", ColumnType.Boolean)]
     [InlineData("TRUE", ColumnType.Boolean)]
+    [InlineData("\u00A0true", ColumnType.Boolean)]
+    [InlineData("true\u00A0", ColumnType.Boolean)]
+    [InlineData("\u3000true", ColumnType.Boolean)]
+    [InlineData("true\u3000", ColumnType.Boolean)]
     public void InferType_PrioritizesBoolean(string input, ColumnType expected)
     {
         TypeInferrer.InferType(input.AsSpan()).Should().Be(expected);
@@ -154,5 +158,63 @@ public sealed class TypeInferrerTests
 
         // Assert
         result.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(" true ")]
+    [InlineData("\ttrue\t")]
+    [InlineData("\u00A0true")]
+    [InlineData("true\u00A0")]
+    [InlineData("\u3000true")]
+    [InlineData("true\u3000")]
+    public void TryParseBoolean_SurroundingUnicodeWhitespace_ReturnsTrue(string input)
+    {
+        // Arrange
+        ReadOnlySpan<char> value = input.AsSpan();
+
+        // Act
+        bool success = TypeInferrer.TryParseBoolean(value, out bool result);
+
+        // Assert
+        success.Should().BeTrue();
+        result.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(" 2024-01-15 ")]
+    [InlineData("\t2024-01-15\t")]
+    [InlineData("\u00A0" + "2024-01-15")]
+    [InlineData("2024-01-15\u00A0")]
+    [InlineData("\u3000" + "2024-01-15")]
+    [InlineData("2024-01-15\u3000")]
+    public void TryParseTimestamp_SurroundingUnicodeWhitespace_ReturnsTrue(string input)
+    {
+        // Arrange
+        ReadOnlySpan<char> value = input.AsSpan();
+
+        // Act
+        bool success = TypeInferrer.TryParseTimestamp(value, out DateTime result);
+
+        // Assert
+        success.Should().BeTrue();
+        result.Should().Be(new DateTime(2024, 1, 15));
+    }
+
+    [Theory]
+    [InlineData("\u00A0" + "3.14")]
+    [InlineData("3.14\u00A0")]
+    [InlineData("\u3000" + "3.14")]
+    [InlineData("3.14\u3000")]
+    [InlineData("\u00A0" + "3.14\u3000")]
+    public void InferType_DecimalLookingDateWithUnicodeWhitespace_ReturnsTimestamp(string input)
+    {
+        // Arrange
+        ReadOnlySpan<char> value = input.AsSpan();
+
+        // Act
+        ColumnType result = TypeInferrer.InferType(value);
+
+        // Assert
+        result.Should().Be(ColumnType.Timestamp);
     }
 }

@@ -50,8 +50,7 @@ public static class TypeInferrer
     /// <returns>True if parsing succeeded, false otherwise.</returns>
     public static bool TryParseBoolean(ReadOnlySpan<char> value, out bool result)
     {
-        ReadOnlySpan<char> trimmed = value.Trim();
-        return bool.TryParse(trimmed, out result);
+        return bool.TryParse(value, out result);
     }
 
     /// <summary>
@@ -63,9 +62,8 @@ public static class TypeInferrer
     /// <returns>True if parsing succeeded, false otherwise.</returns>
     public static bool TryParseTimestamp(ReadOnlySpan<char> value, out DateTime result)
     {
-        ReadOnlySpan<char> trimmed = value.Trim();
         return DateTime.TryParse(
-            trimmed,
+            value,
             CultureInfo.InvariantCulture,
             DateTimeStyles.None,
             out result
