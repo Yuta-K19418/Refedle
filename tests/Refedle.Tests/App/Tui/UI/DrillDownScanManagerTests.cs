@@ -1,0 +1,469 @@
+using System.Collections.Concurrent;
+using AwesomeAssertions;
+using Refedle.App.Tui;
+using Refedle.App.Tui.UI;
+using Refedle.App.Tui.UI.Views;
+using Refedle.Engine;
+using Terminal.Gui.ViewBase;
+
+namespace Refedle.Tests.App.Tui.UI;
+
+public sealed class DrillDownScanManagerTests
+{
+    [Fact]
+    public async Task RunAsync_BeforeScanEnds_ShowsLoadingViewAndTracksScan()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+
+        // Act
+        Task run = await harness.StartAsync(scan);
+
+        // Assert
+        harness.SwappedViews.Should().ContainSingle().Which.Should().BeOfType<LoadingView>();
+        harness.Manager.IsScanRunning.Should().BeTrue();
+
+        scan.SetResult(Results.Failure<DrillDownState>("none"));
+        await run;
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenScanReturns_EndsScanAndAppliesResult()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+        scan.SetResult(Results.Failure<DrillDownState>("none"));
+        await run;
+
+        // Act
+        harness.RunQueued();
+
+        // Assert
+        harness.Manager.IsScanRunning.Should().BeFalse();
+        harness.AppliedResults.Should().ContainSingle().Which.Error.Should().Be("none");
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenScanThrowsAndUiQueueStopsAfterShowing_CompletesWithoutRethrowing()
+    {
+        // Arrange — the application loop stops after showing the loading view: the end is never handled
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+
+        // Act
+        scan.SetException(new InvalidOperationException("scan broke"));
+        Func<Task> act = () => run;
+
+        // Assert
+        await act.Should().NotThrowAsync();
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenCanceledElsewhereAndUiQueueStopsAfterShowing_CompletesWithCancellation()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+
+        // Act
+        scan.SetException(new OperationCanceledException());
+        Func<Task> act = () => run;
+
+        // Assert
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenUserCanceledAndUiQueueStopsAfterShowing_CompletesWithoutError()
+    {
+        // Arrange — the loop stops after showing the loading view
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+        harness.Manager.Cancel();
+
+        // Act
+        scan.SetException(new OperationCanceledException(harness.ScanTokens.Single()));
+        Func<Task> act = () => run;
+
+        // Assert
+        await act.Should().NotThrowAsync();
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenScanThrows_ShowsErrorOnceAndRefreshesHintsAfterEndingScan()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+        scan.SetException(new InvalidOperationException("scan broke"));
+        await run;
+
+        // Act
+        harness.RunQueued();
+
+        // Assert
+        harness.Errors.Should().Equal("scan broke");
+        harness.RunningAtEachHintRefresh.Should().Equal(true, false);
+        harness.AppliedResults.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenExceptionMessageIsEmpty_ShowsFallbackMessage()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+        scan.SetException(new InvalidOperationException(string.Empty));
+        await run;
+
+        // Act
+        harness.RunQueued();
+
+        // Assert
+        harness.Errors.Should().Equal("The DrillDown scan failed (InvalidOperationException).");
+        harness.Manager.IsScanRunning.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenShowingErrorThrows_HasAlreadyEndedScan()
+    {
+        // Arrange
+        using Harness harness = new() { ShowErrorFailure = new NotSupportedException("cannot show") };
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+        scan.SetException(new InvalidOperationException("scan broke"));
+        await run;
+
+        // Act
+        Action act = harness.RunQueued;
+
+        // Assert
+        act.Should().Throw<NotSupportedException>();
+        harness.Manager.IsScanRunning.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenCanceledElsewhere_RefreshesHintsWithoutErrorAndRethrows()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+        scan.SetException(new OperationCanceledException());
+        Func<Task> act = () => run;
+        await act.Should().ThrowAsync<OperationCanceledException>();
+
+        // Act
+        harness.RunQueued();
+
+        // Assert
+        harness.Errors.Should().BeEmpty();
+        harness.RunningAtEachHintRefresh.Should().Equal(true, false);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cancel_BeforeQueuedEndOfScanRuns_ShowsAndAppliesNothing(bool scanThrew)
+    {
+        // Arrange — the scan has ended; only the callback handling it is still queued
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+        Harness.End(scan, scanThrew);
+        await run;
+        harness.Manager.Cancel();
+
+        // Act
+        harness.RunQueued();
+
+        // Assert
+        harness.Errors.Should().BeEmpty();
+        harness.AppliedResults.Should().BeEmpty();
+        harness.RestoreCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Cancel_WhenCancellationResumesScanInline_EndsWithoutError()
+    {
+        // Arrange — the UI dispatcher runs inline on the UI thread, so canceling re-enters the manager
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        harness.RunsInline = true;
+        Task run = harness.Manager.RunAsync(
+            async token =>
+            {
+                await using CancellationTokenRegistration registration =
+                    token.Register(() => scan.TrySetCanceled(token));
+                return await scan.Task;
+            },
+            harness.AppliedResults.Add).AsTask();
+
+        // Act
+        harness.Manager.Cancel();
+        Func<Task> act = () => run;
+
+        // Assert
+        await act.Should().NotThrowAsync();
+        harness.Errors.Should().BeEmpty();
+        harness.RestoreCount.Should().Be(1);
+        harness.Manager.IsScanRunning.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Cancel_WithoutPendingScan_DoesNotRestoreView()
+    {
+        // Arrange
+        using Harness harness = new();
+
+        // Act
+        harness.Manager.Cancel();
+
+        // Assert
+        harness.RestoreCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenOlderScanEndsWhileNewerIsPending_KeepsTrackingNewer()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> older = new();
+        TaskCompletionSource<Result<DrillDownState>> newer = new();
+        Task olderRun = await harness.StartAsync(older);
+        Task newerRun = await harness.StartAsync(newer);
+        older.SetResult(Results.Failure<DrillDownState>("older"));
+        await olderRun;
+
+        // Act
+        harness.RunQueued();
+
+        // Assert
+        harness.Manager.IsScanRunning.Should().BeTrue();
+
+        newer.SetResult(Results.Failure<DrillDownState>("newer"));
+        await newerRun;
+    }
+
+    [Fact]
+    public async Task Dispose_BeforeQueuedEndRuns_ShowsNoError()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+        scan.SetException(new InvalidOperationException("scan broke"));
+        await run;
+        harness.Manager.Dispose();
+
+        // Act
+        harness.RunQueued();
+
+        // Assert
+        harness.SwappedViews.Should().ContainSingle();
+        harness.Errors.Should().BeEmpty();
+        harness.Manager.IsScanRunning.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RunAsync_BeforeUiQueueRuns_DoesNotStartScanUntilLoadingViewIsShown()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        (Task run, Task started) = harness.StartQueued(scan);
+
+        // Act
+        bool startedBeforeQueueRuns = started.IsCompleted;
+        harness.RunQueued();
+        await started;
+
+        // Assert
+        startedBeforeQueueRuns.Should().BeFalse();
+        harness.SwappedViews.Should().ContainSingle().Which.Should().BeOfType<LoadingView>();
+
+        scan.SetResult(Results.Failure<DrillDownState>("none"));
+        await run;
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenScanEndsAtOnce_HandlesEndAfterLoadingViewIsShown()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        scan.SetResult(Results.Failure<DrillDownState>("none"));
+        (Task run, _) = harness.StartQueued(scan);
+        int queuedBeforeShown = harness.QueuedCount;
+        harness.RunNext();
+        await run;
+        int queuedAfterScan = harness.QueuedCount;
+
+        // Act
+        harness.RunNext();
+
+        // Assert
+        queuedBeforeShown.Should().Be(1);
+        queuedAfterScan.Should().Be(1);
+        harness.Events.Should().Equal("shown", "applied");
+        harness.Manager.IsScanRunning.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenDisposedBeforeLoadingViewIsShown_CompletesWithoutStartingScan()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        (Task run, _) = harness.StartQueued(scan);
+        harness.Manager.Dispose();
+
+        // Act
+        harness.RunQueued();
+        await run;
+
+        // Assert
+        harness.ScanTokens.Should().BeEmpty();
+        harness.SwappedViews.Should().BeEmpty();
+        harness.Manager.IsScanRunning.Should().BeFalse();
+    }
+
+    // The manager with a UI queue that runs only when the test says so, unless set to run inline.
+    private sealed class Harness : IDisposable
+    {
+        // A scan resumed on a worker thread queues its end while the test thread runs the queue.
+        private readonly ConcurrentQueue<Action> _queued = new();
+
+        public Harness()
+        {
+            Manager = new DrillDownScanManager(
+                Dispatch,
+                view =>
+                {
+                    SwappedViews.Add(view);
+                    Events.Add("shown");
+                },
+                () => RunningAtEachHintRefresh.Add(Manager?.IsScanRunning ?? false),
+                ShowError,
+                () => RestoreCount++);
+        }
+
+        public DrillDownScanManager Manager { get; }
+
+        public List<View> SwappedViews { get; } = [];
+
+        public List<bool> RunningAtEachHintRefresh { get; } = [];
+
+        public List<string> Errors { get; } = [];
+
+        public List<Result<DrillDownState>> AppliedResults { get; } = [];
+
+        public List<CancellationToken> ScanTokens { get; } = [];
+
+        public List<string> Events { get; } = [];
+
+        public int QueuedCount => _queued.Count;
+
+        public int RestoreCount { get; private set; }
+
+        public bool RunsInline { get; set; }
+
+        public Exception? ShowErrorFailure { get; init; }
+
+        // Starts the scan and runs the UI queue, so the loading view is shown and the scan has begun.
+        public async Task<Task> StartAsync(TaskCompletionSource<Result<DrillDownState>> scan)
+        {
+            (Task run, Task started) = StartQueued(scan);
+            RunNext();
+            await started;
+            return run;
+        }
+
+        // Starts the scan without running the UI queue. The second task completes when the scan is called.
+        public (Task run, Task started) StartQueued(TaskCompletionSource<Result<DrillDownState>> scan)
+        {
+            TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Task run = Manager.RunAsync(
+                token =>
+                {
+                    ScanTokens.Add(token);
+                    started.SetResult();
+                    return new ValueTask<Result<DrillDownState>>(scan.Task);
+                },
+                result =>
+                {
+                    Events.Add("applied");
+                    AppliedResults.Add(result);
+                }).AsTask();
+            return (run, started.Task);
+        }
+
+        public static void End(TaskCompletionSource<Result<DrillDownState>> scan, bool throwing)
+        {
+            if (throwing)
+            {
+                scan.SetException(new InvalidOperationException("scan broke"));
+                return;
+            }
+
+            scan.SetResult(Results.Failure<DrillDownState>("none"));
+        }
+
+        // Runs exactly the oldest queued callback, so a test decides when each step happens.
+        public void RunNext()
+        {
+            if (!_queued.TryDequeue(out Action? callback))
+            {
+                throw new InvalidOperationException("No UI callback is queued.");
+            }
+
+            callback();
+        }
+
+        public void RunQueued()
+        {
+            while (_queued.TryDequeue(out Action? callback))
+            {
+                callback();
+            }
+        }
+
+        public void Dispose()
+        {
+            Manager.Dispose();
+            foreach (View view in SwappedViews)
+            {
+                view.Dispose();
+            }
+        }
+
+        private void Dispatch(Action callback)
+        {
+            if (RunsInline)
+            {
+                callback();
+                return;
+            }
+
+            _queued.Enqueue(callback);
+        }
+
+        private void ShowError(string message)
+        {
+            if (ShowErrorFailure is not null)
+            {
+                throw ShowErrorFailure;
+            }
+
+            Errors.Add(message);
+        }
+    }
+}

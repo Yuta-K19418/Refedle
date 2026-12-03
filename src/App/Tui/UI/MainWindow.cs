@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Refedle.App.Tui.UI.Views;
 using Refedle.App.Tui.Workers;
 using Refedle.Engine.IO;
@@ -67,14 +68,19 @@ internal sealed class MainWindow : Window
     private void InitializeMenu()
     {
         MenuItem openMenuItem = new(
-            "_Open", "", async () => await _fileDialogHandler.ShowAsync().ConfigureAwait(false));
+            "_Open", "", UnlessDrillDownScanRunning(
+                async () => await _fileDialogHandler.ShowAsync().ConfigureAwait(false)));
         MenuItem saveRecipeMenuItem = new(
-            "_Save Recipe", "", async () => await _recipeCommandHandler.SaveAsync().ConfigureAwait(false));
+            "_Save Recipe", "", UnlessDrillDownScanRunning(
+                async () => await _recipeCommandHandler.SaveAsync().ConfigureAwait(false)));
         MenuItem loadRecipeMenuItem = new(
-            "_Load Recipe", "", async () => await _recipeCommandHandler.LoadAsync().ConfigureAwait(false));
-        MenuItem exitMenuItem = new("_Exit", "", () => _app.RequestStop());
+            "_Load Recipe", "", UnlessDrillDownScanRunning(
+                async () => await _recipeCommandHandler.LoadAsync().ConfigureAwait(false)));
+        MenuItem exitMenuItem = new("_Exit", "", UnlessDrillDownScanRunning(() => _app.RequestStop()));
         MenuBarItem fileMenuBarItem = new("_File", [openMenuItem, saveRecipeMenuItem, loadRecipeMenuItem, exitMenuItem]);
         MenuBar menuBar = new() { Menus = [fileMenuBarItem] };
+        PreventOpeningDuringDrillDownScan(fileMenuBarItem.PopoverMenu
+            ?? throw new UnreachableException("A MenuBarItem created with menu items has a popover menu."));
 
         // Paint the path with the File item's own colors so the label and the path read as one bar.
         _filePathBar.SetMenuAttribute(() => fileMenuBarItem.GetAttributeForRole(VisualRole.Normal));
@@ -83,6 +89,25 @@ internal sealed class MainWindow : Window
         // Added after the MenuBar so the path, left-aligned right after the "File" label, renders on top of the same row.
         Add(_filePathBar);
     }
+
+    // Vetoing the popover covers every way of opening it; cancelling the menu bar's Activating does not.
+    private void PreventOpeningDuringDrillDownScan(PopoverMenu menu) =>
+        menu.VisibleChanging += (_, args) =>
+        {
+            // Closing stays allowed: only the hidden-to-visible change is cancelled.
+            args.Cancel |= !menu.Visible && _viewManager.IsDrillDownScanRunning;
+        };
+
+    // A menu opened before a DrillDown scan started stays open, so each item checks for one.
+    private Action UnlessDrillDownScanRunning(Action action) => () =>
+    {
+        if (_viewManager.IsDrillDownScanRunning)
+        {
+            return;
+        }
+
+        action();
+    };
 
     private void InitializeStatusBar()
     {

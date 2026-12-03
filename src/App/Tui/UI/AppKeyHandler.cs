@@ -333,6 +333,26 @@ internal sealed class AppKeyHandler(
         return true;
     }
 
+    private bool HandleBackspace()
+    {
+        if (!_viewManager.IsDrillDownScanRunning)
+        {
+            return HandleDrillDownBack();
+        }
+
+        // A dialog on top keeps the key, so editing in it never cancels the scan.
+        if (IsDialogOnTop())
+        {
+            return false;
+        }
+
+        _viewManager.CancelDrillDownScan();
+        return true;
+    }
+
+    // File dialogs derive from Dialog<TResult>, not from Dialog.
+    private bool IsDialogOnTop() => _app.TopRunnableView is Dialog or FileDialog;
+
     /// <summary>
     /// Handles back navigation from DrillDown (FocusedTable) via the Backspace key.
     /// </summary>
@@ -355,6 +375,12 @@ internal sealed class AppKeyHandler(
             return;
         }
 
+        if (IsBlockedDefaultKey(key.KeyCode))
+        {
+            key.Handled = true;
+            return;
+        }
+
         if (IsTextFieldFocused())
         {
             return;
@@ -369,15 +395,29 @@ internal sealed class AppKeyHandler(
         key.Handled = DispatchShortcut(key.KeyCode & ~KeyCode.ShiftMask);
     }
 
+    // Terminal.Gui's own keys that quit the app (Esc) or open the menu bar (F10, Alt+F) during a
+    // DrillDown scan. A dialog keeps them: it needs Esc to close.
+    private bool IsBlockedDefaultKey(KeyCode keyCode) =>
+        (keyCode & ~KeyCode.ShiftMask) is KeyCode.Esc or KeyCode.F10 or (KeyCode.F | KeyCode.AltMask)
+        && _viewManager.IsDrillDownScanRunning
+        && !IsDialogOnTop();
+
+    // During a DrillDown scan the other shortcuts are skipped but left unhandled, so a dialog
+    // that is already open still receives the key.
     private bool DispatchShortcut(KeyCode baseKey) => baseKey switch
+    {
+        KeyCode.Q => HandleQuit(),
+        KeyCode.Backspace => HandleBackspace(),
+        _ => !_viewManager.IsDrillDownScanRunning && DispatchIdleShortcut(baseKey),
+    };
+
+    private bool DispatchIdleShortcut(KeyCode baseKey) => baseKey switch
     {
         KeyCode.O => HandleOpen(),
         KeyCode.S => HandleSave(),
-        KeyCode.Q => HandleQuit(),
         KeyCode.T => HandleViewToggle(),
         KeyCode.X => HandleActionMenu(),
         KeyCode.C => HandleClearActions(),
-        KeyCode.Backspace => HandleDrillDownBack(),
         (KeyCode)'?' => HandleHelp(),
         _ => false,
     };

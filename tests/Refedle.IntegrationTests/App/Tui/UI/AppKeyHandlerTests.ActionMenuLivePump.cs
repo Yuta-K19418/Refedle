@@ -24,7 +24,7 @@ using JsonLinesRowIndexer = Refedle.Engine.IO.JsonLines.RowIndexer;
 
 namespace Refedle.IntegrationTests.App.Tui.UI;
 
-public sealed class AppKeyHandlerTests
+public sealed partial class AppKeyHandlerTests
 {
     [Fact]
     public async Task HandleActionMenu_WhenTableActionSelected_ClosesMenuBeforeActionDialogOpens()

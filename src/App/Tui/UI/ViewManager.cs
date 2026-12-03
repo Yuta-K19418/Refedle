@@ -43,6 +43,7 @@ internal sealed class ViewManager : IDisposable
     private readonly TableViewFactory _tableViewFactory;
     private readonly FilterScanManager _filterScanManager;
     private readonly LazyFilterScanTracker _lazyFilterScanTracker;
+    private readonly DrillDownScanManager _drillDownScanManager;
     private bool _disposed;
 
     internal ViewManager(
@@ -63,7 +64,8 @@ internal sealed class ViewManager : IDisposable
         _breadcrumb = new BreadcrumbPresenter(state);
         _contentHost = new ContentViewHost(_breadcrumb.View);
         container.Add(_breadcrumb.View, _contentHost.Container);
-        _statusBar = new StatusBarPresenter(container, state, GetCurrentView, IsFilterScanRunning);
+        _statusBar = new StatusBarPresenter(
+            container, state, GetCurrentView, IsFilterScanRunning, () => IsDrillDownScanRunning);
         _tableViewFactory = new TableViewFactory(
             state,
             uiThreadInvoke,
@@ -94,6 +96,12 @@ internal sealed class ViewManager : IDisposable
             ShowError,
             _contentHost.Container,
             GetCurrentView);
+        _drillDownScanManager = new DrillDownScanManager(
+            uiThreadInvoke,
+            SwapView,
+            RefreshStatusBarHints,
+            ShowError,
+            RestoreViewBeforeDrillDownScan);
     }
 
     /// <summary>
@@ -101,6 +109,12 @@ internal sealed class ViewManager : IDisposable
     /// When indexing is complete, also shows an item count label at the right edge.
     /// </summary>
     internal void RefreshStatusBarHints() => _statusBar.Refresh();
+
+    /// <summary>
+    /// Gets whether a Full Aggregation DrillDown scan is pending. Input that would leave the scan's
+    /// loading view is ignored meanwhile. Must be read on the UI thread.
+    /// </summary>
+    internal bool IsDrillDownScanRunning => _drillDownScanManager.IsScanRunning;
 
     private bool IsFilterScanRunning() =>
         _filterScanManager.IsScanRunning || _lazyFilterScanTracker.IsRunningForCurrentView;
@@ -424,28 +438,81 @@ internal sealed class ViewManager : IDisposable
     /// <summary>
     /// Orchestrates the Full Aggregation DrillDown transition: offloads file scan to a background thread
     /// via ModeController, then applies state and switches to FocusedTable view on the UI thread.
+    /// A loading view replaces the content while the scan runs. A scan that throws shows the error and
+    /// is not rethrown. A canceled scan rethrows, unless the user canceled it through
+    /// <see cref="CancelDrillDownScan"/>.
     /// </summary>
-    internal async ValueTask FullAggregationDrillDownAsync(FullAggregationDrillDownRequest request)
+    internal ValueTask FullAggregationDrillDownAsync(FullAggregationDrillDownRequest request) =>
+        _drillDownScanManager.RunAsync(
+            scanToken => _modeController.FullAggregationDrillDownAsync(request, scanToken),
+            result => ApplyFullAggregationDrillDown(request.KeyPath, result));
+
+    /// <summary>
+    /// Cancels the pending DrillDown scan at the user's request and rebuilds the view it was started
+    /// from. Does nothing when no scan is pending. Must be called on the UI thread.
+    /// </summary>
+    internal void CancelDrillDownScan()
     {
-        Result<DrillDownState> result = await _modeController.FullAggregationDrillDownAsync(request).ConfigureAwait(false);
-        _uiThreadInvoke(() =>
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _drillDownScanManager.Cancel();
+    }
+
+    private void ApplyFullAggregationDrillDown(IReadOnlyList<KeyPathSegment> keyPath, Result<DrillDownState> result)
+    {
+        // Fail fast before any state mutation: if the ViewManager was disposed between the
+        // background scan completing and this callback running, leave AppState untouched.
+        // SwitchToFocusedTable has its own guard, but state is written here first, so without
+        // this check a dispose race would corrupt AppState before the view-side throw.
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (result.IsFailure)
         {
-            // Fail fast before any state mutation: if the ViewManager was disposed between the
-            // background scan completing and this callback running, leave AppState untouched.
-            // SwitchToFocusedTable has its own guard, but state is written here first, so without
-            // this check a dispose race would corrupt AppState before the view-side throw.
-            ObjectDisposedException.ThrowIf(_disposed, this);
+            ShowError(result.Error);
+            // ShowError alone would leave the scan's status bar hints behind.
+            RefreshStatusBarHints();
+            return;
+        }
 
-            if (result.IsFailure)
-            {
-                ShowError(result.Error);
-                return;
-            }
+        _state.EnterFocusedTable(result.Value);
+        UpdateBreadcrumb(keyPath, collapseIndices: true);
+        SwitchToFocusedTable(result.Value);
+    }
 
-            _state.EnterFocusedTable(result.Value);
-            UpdateBreadcrumb(request.KeyPath, collapseIndices: true);
-            SwitchToFocusedTable(result.Value);
-        });
+    // CurrentMode is unchanged by the loading view, so it names the view the scan was started from.
+    private void RestoreViewBeforeDrillDownScan()
+    {
+        IReadOnlyList<KeyPathSegment> keyPath = _state.CurrentKeyPath;
+
+        switch (_state.CurrentMode)
+        {
+            case ViewMode.JsonLinesTree when _state.RowIndexer is not null:
+                SwitchToJsonLinesTree(_state.RowIndexer);
+                // Rebuilding a tree resets the breadcrumb, which a canceled scan must not change.
+                UpdateBreadcrumb(keyPath, collapseIndices: false);
+                break;
+
+            case ViewMode.JsonArrayTree when _state.RowIndexer is not null:
+                SwitchToJsonArrayTree(_state.RowIndexer);
+                UpdateBreadcrumb(keyPath, collapseIndices: false);
+                break;
+
+            case ViewMode.JsonLinesTable or ViewMode.FocusedTable:
+                RefreshCurrentTableView();
+                break;
+
+            // A recipe can be loaded while an error is shown; its message is not kept anywhere.
+            case ViewMode.PlaceholderView:
+                SwapView(Views.PlaceholderView.Create(_state));
+                RefreshStatusBarHints();
+                break;
+
+            case ViewMode.FileSelection:
+                SwitchToFileSelection();
+                break;
+
+            default:
+                throw new UnreachableException("A DrillDown scan cannot be started from this view mode.");
+        }
     }
 
     /// <summary>
@@ -527,6 +594,7 @@ internal sealed class ViewManager : IDisposable
         }
 
         _disposed = true;
+        _drillDownScanManager.Dispose();
         _filterScanManager.Dispose();
         _lazyFilterScanTracker.Dispose();
         _statusBar.RemoveItemCountLabel();
