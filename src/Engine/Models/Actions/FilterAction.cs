@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Globalization;
+using Refedle.Engine.IO;
 
 namespace Refedle.Engine.Models.Actions;
 
@@ -111,8 +112,7 @@ public sealed record FilterAction : IMorphAction
         {
             ComparisonType.Text => true,
             // TryParse accepts NaN/Infinity; comparisons against them are never meaningful.
-            ComparisonType.Number => double.TryParse(
-                value, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out double parsed)
+            ComparisonType.Number => NumericParser.TryParseFloatingPoint(value, out double parsed)
                 && double.IsFinite(parsed),
             ComparisonType.Timestamp => DateTime.TryParse(
                 value, CultureInfo.InvariantCulture, DateTimeStyles.None, out _),

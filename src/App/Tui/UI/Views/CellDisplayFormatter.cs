@@ -1,4 +1,5 @@
 using System.Globalization;
+using Refedle.Engine.IO;
 using Refedle.Engine.Types;
 
 namespace Refedle.App.Tui.UI.Views;
@@ -34,12 +35,12 @@ internal static class CellDisplayFormatter
         };
 
     private static string FormatWholeNumber(string rawValue) =>
-        long.TryParse(rawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out long l)
+        NumericParser.TryParseWholeNumber(rawValue, out long l)
             ? l.ToString(CultureInfo.InvariantCulture)
             : ParseFailureLabel;
 
     private static string FormatFloatingPoint(string rawValue) =>
-        double.TryParse(rawValue, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out double d)
+        NumericParser.TryParseFloatingPoint(rawValue, out double d)
             ? d.ToString(CultureInfo.InvariantCulture)
             : ParseFailureLabel;
 
