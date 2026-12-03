@@ -8,7 +8,7 @@ Key bindings:
 
 | Key | Action |
 |---|---|
-| `o` | Open file |
+| `o` | Open a data file or load a recipe |
 | `s` | Save recipe |
 | `t` | Toggle Tree/Table view (JSON Lines only) |
 | `x` | Action menu (Column/Row Actions, Drill-down) |
@@ -16,6 +16,8 @@ Key bindings:
 | `Backspace` | Back from drill-down |
 | `?` | Help |
 | `q` | Quit (confirms if there are unsaved actions) |
+
+To load a recipe, open a data file first, press `o`, and choose **Recipe** below the file list (the default is **Data**). The list then shows only `.yaml` files, and the selected recipe's actions are applied to the open file. Before a data file is open, the dialog has no **Data**/**Recipe** choice and opens data files only.
 
 ## Column/Row Actions
 
