@@ -18,7 +18,7 @@ public sealed partial class MainWindowTests
         initialLines.Should().Contain(line => line.Contains("[0]:", StringComparison.Ordinal));
 
         // The initially selected node is "[0]:", rendered at screen row 3 (below the window
-        // border, menu bar, and "root" line) and column 1 (the tree line's own prefix character,
+        // border, file path bar, and "root" line) and column 1 (the tree line's own prefix character,
         // e.g. "├" or "└").
         (int Row, int Col)? initialCell = await Harness.WaitForSelectedCellAsync(cell => cell == (3, 1));
         initialCell.Should().Be((3, 1));

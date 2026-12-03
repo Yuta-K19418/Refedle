@@ -8,26 +8,21 @@ using Attribute = Terminal.Gui.Drawing.Attribute;
 namespace Refedle.App.Tui.UI.Views;
 
 /// <summary>
-/// A single-row overlay on the MenuBar row (row 0) that shows the path of the currently
-/// opened file right after the "File" menu label. Starts to the right of the label so the
-/// MenuBar itself stays visible and clickable. When the path does not fit, its leading part
-/// is elided so the file name stays visible. Display-only.
+/// A single-row bar on the first row (row 0) that shows the path of the currently opened
+/// file. When the path does not fit, its leading part is elided so the file name stays
+/// visible. Display-only.
 /// </summary>
 internal sealed class FilePathBar : View
 {
-    // Fixed width matching the MenuBar's "File" label (" File " plus a separating column).
-    // Starting the overlay past it keeps the label uncovered. If the label text or the
-    // MenuBar layout changes, this value must be updated to match.
-    private const int MenuBarMenuWidth = 7;
     private const string Ellipsis = "…";
+    private static readonly Attribute PathAttribute = new(Color.Black, Color.White);
 
     private string _path = string.Empty;
-    private Func<Attribute>? _menuAttribute;
 
     internal FilePathBar()
     {
-        X = MenuBarMenuWidth;
-        Y = 0; // Same row as the MenuBar
+        X = 0;
+        Y = 0;
         Width = Dim.Fill();
         Height = 1;
         HotKeySpecifier = new Rune('\uffff'); // Paths contain '_', which must not act as a hotkey marker.
@@ -35,18 +30,7 @@ internal sealed class FilePathBar : View
     }
 
     /// <summary>
-    /// Supplies the colors the path is painted with, so the path reads as one bar with the
-    /// File menu item; callers typically pass the menu item's attribute for
-    /// <see cref="VisualRole.Normal"/>.
-    /// </summary>
-    internal void SetMenuAttribute(Func<Attribute> menuAttribute)
-    {
-        _menuAttribute = menuAttribute;
-        SetNeedsDraw();
-    }
-
-    /// <summary>
-    /// Shows <paramref name="path"/> after the File menu label.
+    /// Shows <paramref name="path"/>.
     /// Pass an empty string to clear the display.
     /// </summary>
     /// <param name="path">The full path of the opened file, or empty when none is open.</param>
@@ -70,17 +54,16 @@ internal sealed class FilePathBar : View
             : Ellipsis + TakeTailThatFits(_path, width - Ellipsis.GetColumns());
     }
 
-    // Returning true skips the default Text draw, which would repaint the text with the view's
-    // Normal role. Padding with spaces extends the menu colors over the slack so the label and
-    // the path read as one bar to the viewport's right edge.
+    // Returning true skips the default Text draw, which would use the view's own colors. Padding
+    // with spaces extends the white background to the right edge; an empty path draws nothing.
     protected override bool OnDrawingText(DrawContext? context)
     {
-        if (Text.Length == 0 || _menuAttribute is null)
+        if (Text.Length == 0)
         {
             return true;
         }
 
-        SetAttribute(_menuAttribute());
+        SetAttribute(PathAttribute);
         int width = Viewport.Width;
         int col = 0;
         foreach (Rune rune in Text.EnumerateRunes())

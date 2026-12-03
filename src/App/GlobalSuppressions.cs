@@ -194,18 +194,6 @@ using System.Diagnostics.CodeAnalysis;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.MainWindow.InitializeMenu",
-    Justification = "Child views added to the Window will be disposed automatically when the Window is disposed.")]
-[assembly: SuppressMessage(
-    "Design",
-    "MA0147:Avoid async void method for delegate",
-    Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.MainWindow.InitializeMenu",
-    Justification = "Terminal.Gui menu callbacks require Action, so asynchronous commands must use async void.")]
-[assembly: SuppressMessage(
-    "Reliability",
-    "CA2000:Dispose objects before losing scope",
-    Scope = "member",
     Target = "~M:Refedle.App.Tui.UI.MainWindow.InitializeStatusBar",
     Justification = "Child views added to the Window will be disposed automatically when the Window is disposed.")]
 
@@ -259,12 +247,6 @@ using System.Diagnostics.CodeAnalysis;
     "CA2000:Dispose objects before losing scope",
     Scope = "member",
     Target = "~M:Refedle.App.Tui.UI.RecipeCommandHandler.SaveAsync",
-    Justification = "The OpenDialog is managed by Terminal.Gui's IApplication.Run() and will be disposed automatically.")]
-[assembly: SuppressMessage(
-    "Reliability",
-    "CA2000:Dispose objects before losing scope",
-    Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.RecipeCommandHandler.LoadAsync",
     Justification = "The OpenDialog is managed by Terminal.Gui's IApplication.Run() and will be disposed automatically.")]
 
 // FileDialogHandler

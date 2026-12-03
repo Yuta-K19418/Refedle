@@ -11,7 +11,7 @@ namespace Refedle.Tests.App.Tui.UI;
 public sealed partial class MainWindowTests
 {
     [Fact]
-    public void Constructor_WithNoFileOpen_ShowsFileMenuAndEmptyPathBarAfterItOnFirstRow()
+    public void Constructor_WithNoFileOpen_ShowsNoMenuBarAndEmptyPathBarOnFirstRow()
     {
         // Arrange
         using IApplication app = TestAppFactory.Create();
@@ -24,11 +24,10 @@ public sealed partial class MainWindowTests
         app.LayoutAndDraw();
 
         // Assert
-        MenuBar menuBar = mainWindow.SubViews.OfType<MenuBar>().Should().ContainSingle().Which;
-        menuBar.SubViews.OfType<MenuBarItem>().Should().ContainSingle().Which.Title.Should().Be("_File");
+        mainWindow.SubViews.OfType<MenuBar>().Should().BeEmpty();
         FilePathBar pathBar = mainWindow.SubViews.OfType<FilePathBar>().Should().ContainSingle().Which;
-        pathBar.Frame.X.Should().Be(7);
-        pathBar.Frame.Y.Should().Be(menuBar.Frame.Y);
+        pathBar.Frame.X.Should().Be(0);
+        pathBar.Frame.Y.Should().Be(0);
         pathBar.Text.Should().BeEmpty();
     }
 }

@@ -375,12 +375,6 @@ internal sealed class AppKeyHandler(
             return;
         }
 
-        if (IsBlockedDefaultKey(key.KeyCode))
-        {
-            key.Handled = true;
-            return;
-        }
-
         if (IsTextFieldFocused())
         {
             return;
@@ -394,13 +388,6 @@ internal sealed class AppKeyHandler(
 
         key.Handled = DispatchShortcut(key.KeyCode & ~KeyCode.ShiftMask);
     }
-
-    // Terminal.Gui's own keys that quit the app (Esc) or open the menu bar (F10, Alt+F) during a
-    // DrillDown scan. A dialog keeps them: it needs Esc to close.
-    private bool IsBlockedDefaultKey(KeyCode keyCode) =>
-        (keyCode & ~KeyCode.ShiftMask) is KeyCode.Esc or KeyCode.F10 or (KeyCode.F | KeyCode.AltMask)
-        && _viewManager.IsDrillDownScanRunning
-        && !IsDialogOnTop();
 
     // During a DrillDown scan the other shortcuts are skipped but left unhandled, so a dialog
     // that is already open still receives the key.

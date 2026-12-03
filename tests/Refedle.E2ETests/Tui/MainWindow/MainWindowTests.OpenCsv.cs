@@ -31,7 +31,7 @@ public sealed partial class MainWindowTests
         string[] lines = await Harness.WaitForContentsAsync("Charlie", "35");
 
         // Assert
-        // Rows 0-3 are the window border, "File" menu bar, and blank spacer above the table's
+        // Rows 0-3 are the window border, file path bar, and blank spacer above the table's
         // own top border; row 5 is the table's header separator. Rows 4/6/7/8 are the header
         // and data rows.
         lines[4].Should().Contain("name").And.Contain("age");

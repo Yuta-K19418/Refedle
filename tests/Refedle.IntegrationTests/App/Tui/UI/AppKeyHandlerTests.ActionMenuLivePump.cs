@@ -123,7 +123,7 @@ public sealed partial class AppKeyHandlerTests
         viewManager.SwitchToCsvTable(indexer, schema);
         CsvTableView view = viewManager.GetCurrentView().Should().BeOfType<CsvTableView>().Which;
         view.Value = new TableSelection(new Point(0, 0));
-        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { });
+        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
         AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
         return new LiveTestContext<AppKeyHandler>(state, viewManager, handler);
@@ -145,7 +145,7 @@ public sealed partial class AppKeyHandlerTests
             viewManager.SwitchToJsonObjectTree([new JsonObjectEntry("orders", "[{\"id\":1},{\"id\":2}]"u8.ToArray())]);
             MorphTreeView treeView = (MorphTreeView)viewManager.GetCurrentView()!;
             treeView.SelectedObject = JsonObjectRangeTreeNode.CreateKeyNode("orders", "[{\"id\":1},{\"id\":2}]"u8.ToArray());
-            FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { });
+            FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
             AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
             ModalKeys.SendOnceOnTop(app, window, Key.Enter);
@@ -187,7 +187,7 @@ public sealed partial class AppKeyHandlerTests
             viewManager.SwitchToJsonLinesTree(indexer);
             MorphTreeView treeView = GetCurrentTreeViewOrThrow(viewManager, "SwitchToJsonLinesTree");
             treeView.SelectedObject = new JsonLinesRangeTreeNode(indexer, reader, 0L, 2L);
-            FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { });
+            FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
             AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
             ModalKeys.SendOnceOnTop(app, window, Key.Enter);
@@ -222,7 +222,7 @@ public sealed partial class AppKeyHandlerTests
             viewManager.SwitchToJsonArrayTree(indexer);
             MorphTreeView treeView = GetCurrentTreeViewOrThrow(viewManager, "SwitchToJsonArrayTree");
             treeView.SelectedObject = new JsonArrayRangeTreeNode(indexer, reader, 0L, 2L);
-            FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { });
+            FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
             AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
             ModalKeys.SendOnceOnTop(app, window, Key.Enter);

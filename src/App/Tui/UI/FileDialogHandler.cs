@@ -6,15 +6,19 @@ using Refedle.Engine.IO.JsonObject;
 using Refedle.Engine.Models;
 using Refedle.Engine.Types;
 using Terminal.Gui.App;
+using Terminal.Gui.ViewBase;
 using Terminal.Gui.Views;
 
 namespace Refedle.App.Tui.UI;
 
 /// <summary>
-/// Handles file dialog operations for opening data files.
+/// Handles the Open dialog, which loads the chosen path as a data file or as a recipe.
 /// </summary>
 internal sealed class FileDialogHandler
 {
+    // Id Terminal.Gui gives the container of the file list inside FileDialog.
+    private const string FileListContainerId = "_tableViewContainer";
+
     private readonly IApplication _app;
     private readonly AppState _state;
     private readonly ViewManager _viewManager;
@@ -22,6 +26,7 @@ internal sealed class FileDialogHandler
     private readonly Action _stopIndexing;
     private readonly Func<string, ISchemaScanner> _scannerFactory;
     private readonly Action<string> _onFilePathChanged;
+    private readonly RecipeCommandHandler _recipeCommandHandler;
 
     internal FileDialogHandler(
         IApplication app,
@@ -30,7 +35,8 @@ internal sealed class FileDialogHandler
         Action<IRowIndexer> onIndexerStart,
         Action stopIndexing,
         Func<string, ISchemaScanner> scannerFactory,
-        Action<string> onFilePathChanged)
+        Action<string> onFilePathChanged,
+        RecipeCommandHandler recipeCommandHandler)
     {
         ArgumentNullException.ThrowIfNull(scannerFactory);
         ArgumentNullException.ThrowIfNull(onFilePathChanged);
@@ -42,14 +48,33 @@ internal sealed class FileDialogHandler
         _stopIndexing = stopIndexing;
         _scannerFactory = scannerFactory;
         _onFilePathChanged = onFilePathChanged;
+        _recipeCommandHandler = recipeCommandHandler;
     }
 
     internal async Task ShowAsync()
     {
+        OpenDialogTargetFilter targetFilter = new();
         OpenDialog dialog = new() { Title = "Open File" };
-        dialog.AllowedTypes.Add(new AllowedType("CSV file", ".csv"));
-        dialog.AllowedTypes.Add(new AllowedType("JSON file", ".json"));
-        dialog.AllowedTypes.Add(new AllowedType("JSON Lines file", ".jsonl"));
+        targetFilter.Attach(dialog);
+
+        // A recipe applies to an open data file, so the choice is offered only while one is open.
+        OptionSelector? targetSelector = string.IsNullOrWhiteSpace(_state.CurrentFilePath)
+            ? null
+            : new()
+            {
+                Labels = ["Data", "Recipe"],
+                Value = (int)OpenTarget.DataFile,
+                Orientation = Orientation.Horizontal,
+                X = 1,
+                Y = Pos.AnchorEnd(1),
+            };
+        if (targetSelector is not null)
+        {
+            // The dialog's file list fills the whole content area; leave the bottom row to the selector.
+            dialog.SubViews.Single(static v => v.Id == FileListContainerId).Height = Dim.Fill(1);
+            dialog.Add(targetSelector);
+            targetSelector.ValueChanged += (_, e) => targetFilter.Apply(dialog, (OpenTarget)(e.NewValue ?? (int)OpenTarget.DataFile));
+        }
 
         // Modal dialog: the continuation feeds dialog.Path into HandleFileSelectedAsync, whose
         // prologue mutates AppState without app.Invoke, so it must stay on the UI thread.
@@ -60,7 +85,18 @@ internal sealed class FileDialogHandler
             return;
         }
 
-        await HandleFileSelectedAsync(dialog.Path).ConfigureAwait(false);
+        await HandleSelectedAsync(dialog.Path, (OpenTarget)(targetSelector?.Value ?? (int)OpenTarget.DataFile)).ConfigureAwait(false);
+    }
+
+    internal async Task HandleSelectedAsync(string path, OpenTarget target)
+    {
+        if (target == OpenTarget.Recipe)
+        {
+            await _recipeCommandHandler.LoadFromPathAsync(path).ConfigureAwait(false);
+            return;
+        }
+
+        await HandleFileSelectedAsync(path).ConfigureAwait(false);
     }
 
     internal async Task HandleFileSelectedAsync(string path)

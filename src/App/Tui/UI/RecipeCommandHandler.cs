@@ -131,27 +131,6 @@ internal sealed class RecipeCommandHandler
                 LastModified = System.DateTimeOffset.UtcNow,
             };
 
-    internal async Task LoadAsync()
-    {
-        if (string.IsNullOrWhiteSpace(_state.CurrentFilePath))
-        {
-            return;
-        }
-
-        OpenDialog dialog = new() { Title = "Load Recipe" };
-        dialog.AllowedTypes.Add(new AllowedType("YAML file", ".yaml"));
-
-        // Modal dialog: the continuation reads dialog result and AppState (LoadFromPathAsync prologue) on the UI thread.
-        await _app.RunAsync(dialog, _state.Cts.Token, errorHandler: null).ConfigureAwait(true);
-
-        if (dialog.Canceled || string.IsNullOrEmpty(dialog.Path))
-        {
-            return;
-        }
-
-        await LoadFromPathAsync(dialog.Path).ConfigureAwait(false);
-    }
-
     internal async ValueTask LoadFromPathAsync(string path)
     {
         if (string.IsNullOrWhiteSpace(_state.CurrentFilePath))
