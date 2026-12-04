@@ -40,7 +40,7 @@ done
 
 # Per-GIF gifsicle budget knobs. Terminal UIs compress well; --lossy trades a
 # little dithering noise for a big size win. Keep hero <= 800KB, the rest small.
-declare -A LOSSY=( [hero]=60 [apply]=80 )
+declare -A LOSSY=( [hero]=60 [apply]=80 [filter]=180 )
 declare -A COLORS=( [hero]=96 [apply]=96 [filter]=48 )
 default_lossy=100
 default_colors=64
@@ -80,6 +80,18 @@ for name in "${tapes[@]}"; do
 
     echo "==> $name"
     ( cd "$work" && vhs "$tape" )
+
+    # A recording can leave its `refedle` behind: the tape ends with Ctrl+C,
+    # which the app does not always act on before the session is torn down,
+    # and the orphaned process then spins on a dead terminal. A few of those
+    # starve later recordings of CPU, which is what made the capture frame
+    # count (and thus the playback speed) vary between runs. Kill any app
+    # whose working directory is this tape's staging directory.
+    for pid in $(pgrep -x refedle || true); do
+        if [[ "$(readlink "/proc/$pid/cwd" 2>/dev/null || true)" == "$work" ]]; then
+            kill "$pid" 2>/dev/null || true
+        fi
+    done
 
     raw="$work/$name.gif"
     lossy=${LOSSY[$name]:-$default_lossy}
