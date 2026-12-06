@@ -21,20 +21,17 @@ internal readonly struct JsonLinesRecordReaderFactory : IRecordReaderFactory<Jso
         IAppLogger logger,
         CancellationToken ct)
     {
-        RowIndexer rowIndexer = new(inputFile);
-        rowIndexer.BuildIndex(ct);
-
         if (drillDownKeyPath is null)
         {
             // Runner rejects zero-byte input before dispatch, so RowReader (which MmapService
             // cannot open on an empty file) is always constructible on either arm.
             RowReader bareRowReader = new(inputFile);
             return new(new JsonLinesRecordReader(
-                new BareJsonLinesRecordReader(rowIndexer, bareRowReader, inputColumnNames, outputSchema)));
+                new BareJsonLinesRecordReader(bareRowReader, inputColumnNames, outputSchema)));
         }
 
         return new(new JsonLinesRecordReader(
             new FullAggregationRecordReader<JsonLinesBatchSourceReader>(
-                rowIndexer, new JsonLinesBatchSourceReader(new RowReader(inputFile)), drillDownKeyPath, inputColumnNames, outputSchema)));
+                new JsonLinesBatchSourceReader(new RowReader(inputFile)), drillDownKeyPath, inputColumnNames, outputSchema)));
     }
 }

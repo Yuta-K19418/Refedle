@@ -9,14 +9,12 @@ namespace Refedle.Engine.IO.DrillDown;
 
 /// <summary>
 /// Streaming Full Aggregation DrillDown schema scan: traverses a KeyPath for every record via
-/// the batch-oriented RowIndexer/ElementReader primitives and folds schema accumulators only —
-/// extracted rows are counted and discarded per batch, never retained (unlike
+/// the forward-only RowReader/ElementReader enumerations and folds schema accumulators only —
+/// extracted rows are counted and discarded per record, never retained (unlike
 /// <see cref="FullAggregationScanner"/>, which materializes every row; ADR-3).
 /// </summary>
 public static class FullAggregationSchemaScanner
 {
-    private const int BatchSize = 1000;
-
     /// <summary>
     /// Scans <paramref name="filePath"/> for all records and traverses <paramref name="keyPath"/>
     /// to fold the union <see cref="TableSchema"/> of every matching leaf row. Returns
@@ -50,11 +48,8 @@ public static class FullAggregationSchemaScanner
         IReadOnlyList<KeyPathSegment> keyPath,
         CancellationToken ct)
     {
-        RowIndexer rowIndexer = new(filePath);
-        rowIndexer.BuildIndex(ct);
-
         using ElementReader elementReader = new(filePath);
-        return ScanBatches(rowIndexer, elementReader.ReadElements, format, keyPath, ct);
+        return ScanRecords(elementReader.EnumerateElements(), format, keyPath, ct);
     }
 
     private static Result<TableSchema> ScanJsonLines(
@@ -63,19 +58,15 @@ public static class FullAggregationSchemaScanner
         IReadOnlyList<KeyPathSegment> keyPath,
         CancellationToken ct)
     {
-        JsonLines.RowIndexer rowIndexer = new(filePath);
-        rowIndexer.BuildIndex(ct);
-
         using JsonLines.RowReader rowReader = new(filePath);
-        return ScanBatches(rowIndexer, rowReader.ReadLines, format, keyPath, ct);
+        return ScanRecords(rowReader.EnumerateLines(0), format, keyPath, ct);
     }
 
-    // The shared accumulation loop: reads bounded batches through the format's batch reader,
-    // applies KeyPathTraverser per record into scratch rows, and keeps only the schema
-    // accumulators plus the total row count (needed for nullability accounting).
-    private static Result<TableSchema> ScanBatches(
-        RowIndexerBase rowIndexer,
-        Func<long, int, int, IReadOnlyList<JsonRawBytes>> readBatch,
+    // The shared accumulation loop: applies KeyPathTraverser per record into scratch rows and
+    // keeps only the schema accumulators plus the total row count (needed for nullability
+    // accounting).
+    private static Result<TableSchema> ScanRecords(
+        IEnumerable<JsonRawBytes> records,
         DataFormat format,
         IReadOnlyList<KeyPathSegment> keyPath,
         CancellationToken ct)
@@ -90,25 +81,21 @@ public static class FullAggregationSchemaScanner
         Dictionary<string, int> keyObservedCount = new(StringComparer.Ordinal);
 
         int totalRows = 0;
-        long batchStart = 0L;
-        while (batchStart < rowIndexer.TotalRows)
+        long recordNumber = 0L;
+
+        // The token is checked before every MoveNext, including the first, so cancellation is
+        // observed even when the input has no records.
+        using IEnumerator<JsonRawBytes> enumerator = records.GetEnumerator();
+        ct.ThrowIfCancellationRequested();
+        while (enumerator.MoveNext())
         {
-            ct.ThrowIfCancellationRequested();
-
-            (long byteOffset, int rowOffset) = rowIndexer.GetCheckPoint(batchStart);
-            int recordsToRead = (int)Math.Min(BatchSize, rowIndexer.TotalRows - batchStart);
-            IReadOnlyList<JsonRawBytes> batch = readBatch(byteOffset, rowOffset, recordsToRead);
-
             scratchRows.Clear();
-            for (int i = 0; i < batch.Count; i++)
-            {
-                KeyPathTraverser.ExtractRows(
-                    batch[i], keyPath, (i + 1).ToString(CultureInfo.InvariantCulture),
-                    colName, colNameUtf8, scratchRows, keyOrder, keySet, columnTypes, keyObservedCount);
-            }
-
+            recordNumber++;
+            KeyPathTraverser.ExtractRows(
+                enumerator.Current, keyPath, recordNumber.ToString(CultureInfo.InvariantCulture),
+                colName, colNameUtf8, scratchRows, keyOrder, keySet, columnTypes, keyObservedCount);
             totalRows += scratchRows.Count;
-            batchStart += recordsToRead;
+            ct.ThrowIfCancellationRequested();
         }
 
         if (totalRows == 0)

@@ -64,6 +64,39 @@ public sealed class FullAggregationSchemaScannerTests : IDisposable
     }
 
     [Fact]
+    public void Scan_JsonArrayWithUtf8Bom_FoldsSchemaFromAllRecords()
+    {
+        // Arrange — a UTF-8 BOM prefixes the root array and must not break element scanning.
+        // GetTempFileName would leave its 0-byte tmp file behind, so build the path from a Guid instead.
+        string file = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.json");
+        File.WriteAllBytes(
+            file,
+            [0xEF, 0xBB, 0xBF, .. System.Text.Encoding.UTF8.GetBytes("""[{"orders":[{"id":1}]},{"orders":[{"id":2,"note":"x"}]}]""")]);
+        _tempFiles.Add(file);
+
+        // Act
+        Result<TableSchema> result = FullAggregationSchemaScanner.Scan(file, DataFormat.JsonArray, KeyPath("orders"), CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Columns.Select(c => c.Name).Should().Equal(["id", "note"]);
+    }
+
+    [Fact]
+    public void Scan_JsonArrayWithLeadingWhitespaceAndNewlines_FoldsSchema()
+    {
+        // Arrange — whitespace before the opening bracket must not break the index build.
+        string file = CreateRawFile("\n  [\n {\"orders\":[{\"id\":1}]} ,\n {\"orders\":[{\"id\":2}]}\n]\n");
+
+        // Act
+        Result<TableSchema> result = FullAggregationSchemaScanner.Scan(file, DataFormat.JsonArray, KeyPath("orders"), CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Columns.Select(c => c.Name).Should().Equal(["id"]);
+    }
+
+    [Fact]
     public void Scan_PrimitiveArrayLeaf_SynthesizesValueColumn()
     {
         // Arrange
@@ -278,6 +311,39 @@ public sealed class FullAggregationSchemaScannerTests : IDisposable
 
         // Act
         Func<Result<TableSchema>> act = () => FullAggregationSchemaScanner.Scan(file, DataFormat.JsonArray, KeyPath("orders"), cts.Token);
+
+        // Assert
+        act.Should().Throw<OperationCanceledException>();
+    }
+
+    [Fact]
+    public void Scan_EmptyJsonArrayWithCancelledToken_ThrowsOperationCanceledException()
+    {
+        // Arrange — an empty root array yields no rows, but the token is checked before that conclusion,
+        // so cancellation must win over the "No matching records found" failure result.
+        string file = CreateJsonArray();
+        using CancellationTokenSource cts = new();
+        cts.Cancel();
+
+        // Act
+        Func<Result<TableSchema>> act = () => FullAggregationSchemaScanner.Scan(file, DataFormat.JsonArray, KeyPath("orders"), cts.Token);
+
+        // Assert
+        act.Should().Throw<OperationCanceledException>();
+    }
+
+    [Fact]
+    public void Scan_JsonLinesWithOnlyUtf8BomAndCancelledToken_ThrowsOperationCanceledException()
+    {
+        // Arrange — a BOM-only file yields no rows, but the token is checked before that conclusion.
+        string file = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.jsonl");
+        File.WriteAllBytes(file, [0xEF, 0xBB, 0xBF]);
+        _tempFiles.Add(file);
+        using CancellationTokenSource cts = new();
+        cts.Cancel();
+
+        // Act
+        Func<Result<TableSchema>> act = () => FullAggregationSchemaScanner.Scan(file, DataFormat.JsonLines, KeyPath("orders"), cts.Token);
 
         // Assert
         act.Should().Throw<OperationCanceledException>();

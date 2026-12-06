@@ -10,19 +10,19 @@ namespace Refedle.Engine.IO.JsonLines;
 public static class PropertyNameScanner
 {
     /// <summary>
-    /// Scans one batch of raw lines, adding any newly-seen property names to
-    /// <paramref name="seen"/>/<paramref name="order"/>. Intended to be called once per batch
-    /// by a caller reading a JSON Lines file in bounded-size chunks (see Phase 2), so the same
-    /// pair of accumulator collections is shared and grown across repeated calls rather than
+    /// Scans raw lines, adding any newly-seen property names to
+    /// <paramref name="seen"/>/<paramref name="order"/>. The sequence is consumed lazily, so a
+    /// caller can pass a forward-only line enumeration of a whole file; the same pair of
+    /// accumulator collections can also be shared and grown across repeated calls rather than
     /// each call allocating and returning its own list.
     /// </summary>
-    public static void ScanPropertyNames(IReadOnlyList<JsonRawBytes> rawLines, ISet<string> seen, IList<string> order)
+    public static void ScanPropertyNames(IEnumerable<JsonRawBytes> rawLines, ISet<string> seen, IList<string> order)
     {
         ArgumentNullException.ThrowIfNull(rawLines);
         ArgumentNullException.ThrowIfNull(seen);
         ArgumentNullException.ThrowIfNull(order);
 
-        // One scratch list per batch, cleared per line, keeps the full-file scan allocation-light
+        // One scratch list per call, cleared per line, keeps the full-file scan allocation-light
         // while names still merge only after a line parses completely (transactional per line).
         List<string> lineNames = [];
         foreach (JsonRawBytes line in rawLines)

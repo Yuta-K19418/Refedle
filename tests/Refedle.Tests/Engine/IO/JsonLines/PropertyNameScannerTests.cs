@@ -101,6 +101,29 @@ public sealed class PropertyNameScannerTests
         seen.Should().HaveCount(2);
     }
 
+    [Fact]
+    public void ScanPropertyNames_WithLazyNonListSequence_AppendsKeysInFirstAppearanceOrder()
+    {
+        // Arrange
+        HashSet<string> seen = [];
+        List<string> order = [];
+
+        // Act
+        PropertyNameScanner.ScanPropertyNames(LazyLines(), seen, order);
+
+        // Assert
+        order.Should().Equal(["a", "b", "c", "d"]);
+        seen.Should().Contain(["a", "b", "c", "d"]);
+        seen.Should().HaveCount(4);
+    }
+
+    private static IEnumerable<JsonRawBytes> LazyLines()
+    {
+        yield return Encoding.UTF8.GetBytes("""{"a":1,"b":2}""");
+        yield return Encoding.UTF8.GetBytes("""{"b":3,"c":4}""");
+        yield return Encoding.UTF8.GetBytes("""{"d":5}""");
+    }
+
     [Theory]
     [InlineData("""{"a":1,"b":2""")]      // ends after a complete value, object never closed
     [InlineData("""{"a":1,"b":""")]       // breaks mid-value after "b"

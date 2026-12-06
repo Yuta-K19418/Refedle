@@ -76,6 +76,91 @@ public sealed class ElementReader : IDisposable
         return result;
     }
 
+    /// <summary>
+    /// Lazily enumerates raw JSON element bytes from the start of the file in a single forward pass.
+    /// </summary>
+    /// <returns>A deferred sequence of raw element bytes; the reader must stay undisposed while it is enumerated.</returns>
+    /// <exception cref="ObjectDisposedException">The reader has been disposed.</exception>
+    /// <exception cref="NotSupportedException">A JSON element exceeds the supported size limit.</exception>
+    public IEnumerable<JsonRawBytes> EnumerateElements()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+        try
+        {
+            JsonReaderState state = default(JsonReaderState);
+            long bufferOriginFileOffset = _mmap.GetOffsetAfterUtf8Bom();
+            long fileReadOffset = bufferOriginFileOffset;
+            int remainingLen = 0;
+            long currentElementStartFile = -1L;
+            List<JsonRawBytes> found = [];
+
+            while (true)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+
+                if (remainingLen == BufferSize)
+                {
+                    throw new NotSupportedException("JSON element exceeds maximum supported size.");
+                }
+
+                (int dataEnd, long newFileReadOffset) = FillBuffer(buffer, fileReadOffset, remainingLen, firstFill: false);
+                fileReadOffset = newFileReadOffset;
+                if (dataEnd == 0)
+                {
+                    yield break;
+                }
+
+                // Utf8JsonReader is a ref struct and cannot live in an iterator, so the scan runs in a helper.
+                bool isFinalBlock = fileReadOffset >= _mmap.Length;
+                found.Clear();
+                (bool rootDone, int consumed) = ScanBufferWithState(
+                    buffer.AsSpan(0, dataEnd), isFinalBlock, ref state, bufferOriginFileOffset,
+                    ref currentElementStartFile, found);
+
+                foreach (JsonRawBytes element in found)
+                {
+                    ObjectDisposedException.ThrowIf(_disposed, this);
+
+                    yield return element;
+                }
+
+                if (rootDone || isFinalBlock)
+                {
+                    yield break;
+                }
+
+                bufferOriginFileOffset += consumed;
+                remainingLen = dataEnd - consumed;
+                if (remainingLen > 0 && consumed > 0)
+                {
+                    buffer.AsSpan(consumed, remainingLen).CopyTo(buffer);
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    private (bool rootDone, int consumed) ScanBufferWithState(
+        ReadOnlySpan<byte> data,
+        bool isFinalBlock,
+        ref JsonReaderState state,
+        long bufferOriginFileOffset,
+        ref long currentElementStartFile,
+        List<JsonRawBytes> result)
+    {
+        Utf8JsonReader reader = new(data, isFinalBlock, state);
+        (bool rootDone, long nextElementStartFile, int _) = ScanBufferForElements(
+            ref reader, bufferOriginFileOffset, currentElementStartFile, 0, 0, int.MaxValue, result);
+        currentElementStartFile = nextElementStartFile;
+        state = reader.CurrentState;
+        return (rootDone, (int)reader.BytesConsumed);
+    }
+
     private void FetchElements(
         byte[] buffer,
         long byteOffset,

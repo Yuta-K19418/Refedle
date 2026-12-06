@@ -171,10 +171,8 @@ public sealed class FilterRowSelectionParityTests
     {
         string[] inputColumnNames = ["id", "v"];
         BatchOutputSchema outputSchema = ActionApplier.BuildOutputSchema(inputColumnNames, actions).Value;
-        RowIndexer rowIndexer = new(filePath);
-        rowIndexer.BuildIndex();
         using RowReader rowReader = new(filePath);
-        using BareJsonLinesRecordReader reader = new(rowIndexer, rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
         return await DrainSelectedIdsAsync(reader);
     }
 
@@ -183,13 +181,10 @@ public sealed class FilterRowSelectionParityTests
     {
         string[] inputColumnNames = ["id", "v"];
         BatchOutputSchema outputSchema = ActionApplier.BuildOutputSchema(inputColumnNames, actions).Value;
-        RowIndexer rowIndexer = new(filePath);
-        rowIndexer.BuildIndex();
         // The batch source reader disposes its RowReader; the separate using keeps CA2000
         // satisfied and the guarded double dispose is a no-op.
         using RowReader rowReader = new(filePath);
         using FullAggregationRecordReader<JsonLinesBatchSourceReader> reader = new(
-            rowIndexer,
             new JsonLinesBatchSourceReader(rowReader),
             keyPath,
             inputColumnNames,

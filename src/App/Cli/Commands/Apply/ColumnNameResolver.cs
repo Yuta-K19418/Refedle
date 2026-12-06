@@ -10,8 +10,6 @@ namespace Refedle.App.Cli.Commands.Apply;
 
 internal static class ColumnNameResolver
 {
-    private const int BatchSize = 1000;
-
     public static async Task<Result<IReadOnlyList<string>>> ResolveColumnNamesAsync(
         DataFormat inputFormat,
         string inputFile,
@@ -88,30 +86,33 @@ internal static class ColumnNameResolver
 
     private static List<string> ResolveJsonLinesColumnNames(string inputFile, CancellationToken ct)
     {
-        RowIndexer rowIndexer = new(inputFile);
-        rowIndexer.BuildIndex(ct);
-
         using RowReader rowReader = new(inputFile);
 
         HashSet<string> seen = new(StringComparer.Ordinal);
         List<string> order = [];
-        long lineIndex = 0L;
+        PropertyNameScanner.ScanPropertyNames(
+            ThrowIfCancelledBeforeEachLine(rowReader.EnumerateLines(0), ct), seen, order);
 
-        while (lineIndex < rowIndexer.TotalRows)
+        return order;
+    }
+
+    // The token is checked before every MoveNext, including the first, so cancellation is
+    // observed even when the file has no lines.
+    private static IEnumerable<JsonRawBytes> ThrowIfCancelledBeforeEachLine(
+        IEnumerable<JsonRawBytes> lines,
+        CancellationToken ct)
+    {
+        using IEnumerator<JsonRawBytes> enumerator = lines.GetEnumerator();
+        while (true)
         {
             ct.ThrowIfCancellationRequested();
 
-            (long byteOffset, int rowOffset) = rowIndexer.GetCheckPoint(lineIndex);
-            IReadOnlyList<JsonRawBytes> lines = rowReader.ReadLines(byteOffset, rowOffset, BatchSize);
-            if (lines.Count == 0)
+            if (!enumerator.MoveNext())
             {
-                break;
+                yield break;
             }
 
-            PropertyNameScanner.ScanPropertyNames(lines, seen, order);
-            lineIndex += lines.Count;
+            yield return enumerator.Current;
         }
-
-        return order;
     }
 }
