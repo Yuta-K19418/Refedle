@@ -22,8 +22,8 @@ internal struct BareJsonLinesRecordReader : IRecordReader
     private bool _disposed;
     private readonly PooledValueBuffer _valueBuffer;
 
-    // _rowReader is non-null on construction; it becomes null only after Dispose, matching
-    // the post-dispose fail-fast idiom of the sibling Csv/JsonLines readers and writers.
+    // This reader owns rowReader and must dispose it: disposing _lines only ends the
+    // enumeration and leaves the RowReader's file mapping open.
     public BareJsonLinesRecordReader(RowReader rowReader, IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema)
     {
         _rowReader = rowReader;
