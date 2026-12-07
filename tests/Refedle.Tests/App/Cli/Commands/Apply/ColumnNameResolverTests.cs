@@ -69,6 +69,45 @@ public sealed class ColumnNameResolverTests : IDisposable
     }
 
     [Fact]
+    public async Task ResolveColumnNames_WithJsonLinesBomAndBlankLines_ReturnsNamesInFirstAppearanceOrder()
+    {
+        // Arrange — a UTF-8 BOM plus blank and whitespace-only lines must not break the scan.
+        string inputFile = Path.Combine(_testDir, "input.jsonl");
+        File.WriteAllBytes(
+            inputFile,
+            [0xEF, 0xBB, 0xBF, .. System.Text.Encoding.UTF8.GetBytes("{\"a\":1}\n\n   \n{\"b\":2,\"a\":3}\n")]);
+
+        // Act
+        Result<IReadOnlyList<string>> namesResult = await ColumnNameResolver.ResolveColumnNamesAsync(
+            DataFormat.JsonLines, inputFile, drillDownKeyPath: null, CancellationToken.None);
+
+        // Assert
+        namesResult.IsSuccess.Should().BeTrue();
+        namesResult.Value.Should().Equal(["a", "b"]);
+    }
+
+    [Fact]
+    public async Task ResolveColumnNames_WithJsonLinesSpanningMultipleBatches_ReturnsAllColumnsInFirstAppearanceOrder()
+    {
+        // Arrange — 1,500 lines span two batches; "b" and "c" first appear in the second batch.
+        // Line 1,200 adds "b" and line 1,400 adds "c" while other lines only carry "a".
+        IEnumerable<string> lines = Enumerable.Range(0, 1_200).Select(_ => """{"a":1}""")
+            .Append("""{"a":1,"b":2}""")
+            .Concat(Enumerable.Range(0, 199).Select(_ => """{"a":1}"""))
+            .Append("""{"c":3,"a":1}""")
+            .Concat(Enumerable.Range(0, 99).Select(_ => """{"a":1}"""));
+        string inputFile = CreateTestFile("input.jsonl", $"{string.Join("\n", lines)}\n");
+
+        // Act
+        Result<IReadOnlyList<string>> namesResult = await ColumnNameResolver.ResolveColumnNamesAsync(
+            DataFormat.JsonLines, inputFile, drillDownKeyPath: null, CancellationToken.None);
+
+        // Assert
+        namesResult.IsSuccess.Should().BeTrue();
+        namesResult.Value.Should().Equal(["a", "b", "c"]);
+    }
+
+    [Fact]
     public async Task ResolveColumnNames_WithCancelledToken_ThrowsOperationCanceledException()
     {
         // Arrange
@@ -78,6 +117,58 @@ public sealed class ColumnNameResolverTests : IDisposable
 
         // Act
         Func<Task<Result<IReadOnlyList<string>>>> act = () => ColumnNameResolver.ResolveColumnNamesAsync(DataFormat.JsonLines, inputFile, drillDownKeyPath: null, cts.Token);
+
+        // Assert
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task ResolveColumnNames_WithJsonLinesBomOnlyFileAndCancelledToken_ThrowsOperationCanceledException()
+    {
+        // Arrange — a BOM-only file yields no rows, but the token is checked before that conclusion.
+        string inputFile = Path.Combine(_testDir, "empty-bom.jsonl");
+        File.WriteAllBytes(inputFile, [0xEF, 0xBB, 0xBF]);
+        using CancellationTokenSource cts = new();
+        cts.Cancel();
+
+        // Act
+        Func<Task<Result<IReadOnlyList<string>>>> act = () => ColumnNameResolver.ResolveColumnNamesAsync(
+            DataFormat.JsonLines, inputFile, drillDownKeyPath: null, cts.Token);
+
+        // Assert
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task ResolveColumnNames_WithJsonLinesDrillDownBomOnlyFileAndCancelledToken_ThrowsOperationCanceledException()
+    {
+        // Arrange — a BOM-only file yields no rows, but the token is checked before that conclusion.
+        string inputFile = Path.Combine(_testDir, "empty-bom.jsonl");
+        File.WriteAllBytes(inputFile, [0xEF, 0xBB, 0xBF]);
+        KeyPathSegment[] keyPath = [new("orders", KeyPathSegmentKind.Key)];
+        using CancellationTokenSource cts = new();
+        cts.Cancel();
+
+        // Act
+        Func<Task<Result<IReadOnlyList<string>>>> act = () => ColumnNameResolver.ResolveColumnNamesAsync(
+            DataFormat.JsonLines, inputFile, drillDownKeyPath: keyPath, cts.Token);
+
+        // Assert
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task ResolveColumnNames_WithEmptyJsonArrayAndCancelledToken_ThrowsOperationCanceledException()
+    {
+        // Arrange — an empty root array yields no rows, but the token is checked before that conclusion.
+        string inputFile = CreateTestFile("empty.json", "[]");
+        KeyPathSegment[] keyPath = [new("orders", KeyPathSegmentKind.Key)];
+        using CancellationTokenSource cts = new();
+        cts.Cancel();
+
+        // Act
+        Func<Task<Result<IReadOnlyList<string>>>> act = () => ColumnNameResolver.ResolveColumnNamesAsync(
+            DataFormat.JsonArray, inputFile, drillDownKeyPath: keyPath, cts.Token);
 
         // Assert
         await act.Should().ThrowAsync<OperationCanceledException>();

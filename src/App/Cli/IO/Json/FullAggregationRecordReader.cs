@@ -1,7 +1,6 @@
 using System.Text;
 using Refedle.Engine;
 using Refedle.Engine.Filtering;
-using Refedle.Engine.IO;
 using Refedle.Engine.IO.DrillDown;
 using Refedle.Engine.IO.Json;
 
@@ -20,27 +19,23 @@ internal struct FullAggregationRecordReader<TBatchSourceReader> : IRecordReader
 {
     private const int BatchSize = 1000;
 
-    private readonly RowIndexerBase _rowIndexer;
-    private readonly TBatchSourceReader _batchSource;
+    private TBatchSourceReader _batchSource;
     private readonly IReadOnlyList<KeyPathSegment> _keyPath;
     private readonly Memory<byte>[] _columnNameUtf8Bytes;
     private readonly Dictionary<int, ReadOnlyMemory<byte>> _filterIndexToNameBytes;
     private readonly IReadOnlyList<FilterSpec> _filters;
     private IReadOnlyList<FocusedTableRow> _currentRows;
-    private long _batchStart;
     private int _rowIndex;
     private JsonRawBytes _currentRowBytes;
     private bool _disposed;
     private readonly PooledValueBuffer _valueBuffer;
 
     public FullAggregationRecordReader(
-        RowIndexerBase rowIndexer,
         TBatchSourceReader batchSource,
         IReadOnlyList<KeyPathSegment> keyPath,
         IReadOnlyList<string> inputColumnNames,
         BatchOutputSchema outputSchema)
     {
-        _rowIndexer = rowIndexer;
         _batchSource = batchSource;
         _keyPath = keyPath;
 
@@ -56,7 +51,6 @@ internal struct FullAggregationRecordReader<TBatchSourceReader> : IRecordReader
         _filters = outputSchema.Filters;
 
         _currentRows = [];
-        _batchStart = 0;
         _rowIndex = -1;
         _currentRowBytes = default;
         _disposed = false;
@@ -76,18 +70,15 @@ internal struct FullAggregationRecordReader<TBatchSourceReader> : IRecordReader
                 return new ValueTask<bool>(true);
             }
 
-            if (_batchStart >= _rowIndexer.TotalRows)
+            ct.ThrowIfCancellationRequested();
+
+            IReadOnlyList<JsonRawBytes> recordBatch = _batchSource.ReadNextBatch(BatchSize);
+            if (recordBatch.Count == 0)
             {
                 return new ValueTask<bool>(false);
             }
 
-            ct.ThrowIfCancellationRequested();
-
-            (long byteOffset, int rowOffset) = _rowIndexer.GetCheckPoint(_batchStart);
-            int recordsToFetch = (int)Math.Min(BatchSize, _rowIndexer.TotalRows - _batchStart);
-            IReadOnlyList<JsonRawBytes> recordBatch = _batchSource.ReadBatch(byteOffset, rowOffset, recordsToFetch);
             _currentRows = FullAggregationRowExtractor.ExtractRows(recordBatch, _keyPath);
-            _batchStart += recordsToFetch;
             _rowIndex = -1;
         }
     }

@@ -27,6 +27,58 @@ public sealed partial class FullAggregationRecordReaderTests
     }
 
     [Fact]
+    public async Task JsonLines_MoveNextAsync_DrillDownAcrossBatchBoundaries_ReturnsEveryRowOnceInOrder()
+    {
+        // Arrange — 2,500 records span three batches (1000 + 1000 + 500); each expands to two rows.
+        const int recordCount = 2_500;
+        string[] records = [.. Enumerable.Range(0, recordCount).Select(DrillDownRecord)];
+        using IRecordReader reader = BuildJsonLinesReader(records, KeyPath("orders"), ["orderId", "item"]);
+
+        // Act
+        List<string> rows = await DrainColumnsAsync(reader, 2);
+
+        // Assert
+        rows.Should().Equal(ExpectedDrillDownRows(recordCount));
+    }
+
+    [Fact]
+    public async Task JsonLines_MoveNextAsync_AfterExhaustion_KeepsReturningFalse()
+    {
+        // Arrange — a single child row: the first call consumes it and every later call returns false.
+        using FullAggregationRecordReader<JsonLinesBatchSourceReader> reader = BuildJsonLinesReader(
+            ["""{"orders":[{"id":1}]}"""], KeyPath("orders"), ["id"]);
+
+        // Act
+        bool[] results =
+        [
+            await reader.MoveNextAsync(default),
+            await reader.MoveNextAsync(default),
+            await reader.MoveNextAsync(default),
+        ];
+
+        // Assert
+        results.Should().Equal([true, false, false]);
+    }
+
+    [Fact]
+    public async Task JsonLines_MoveNextAsync_FirstBatchYieldsNoRows_ContinuesToLaterBatches()
+    {
+        // Arrange — the first 1000 lines have no "orders" key, so the reader must not stop at the empty batch.
+        string[] lines =
+        [
+            .. Enumerable.Range(0, 1000).Select(i => $$"""{"other":{{i}}}"""),
+            """{"orders":[{"id":1},{"id":2}]}""",
+        ];
+        using IRecordReader reader = BuildJsonLinesReader(lines, KeyPath("orders"), ["id"]);
+
+        // Act
+        List<string> rows = await DrainColumnsAsync(reader, 1);
+
+        // Assert
+        rows.Should().Equal(["1", "2"]);
+    }
+
+    [Fact]
     public async Task JsonLines_GetCellData_DelegatesToTypedCellReaderByOutputColumn()
     {
         // Arrange
@@ -85,6 +137,32 @@ public sealed partial class FullAggregationRecordReaderTests
         await act.Should().ThrowAsync<ObjectDisposedException>();
     }
 
+    [Fact]
+    public async Task JsonLines_MoveNextAsync_CancelledCallThenRetryWithLiveToken_ReturnsRowsFromTheFirst()
+    {
+        // Arrange — the cancelled call must consume no row, so the retry resumes at the first row.
+        using FullAggregationRecordReader<JsonLinesBatchSourceReader> reader = BuildJsonLinesReader(
+            ["""{"orders":[{"id":1}]}""", """{"orders":[{"id":2}]}"""], KeyPath("orders"), ["id"]);
+        using CancellationTokenSource cts = new();
+        cts.Cancel();
+
+        // Act & Assert: the cancelled call must happen before either retry.
+        Func<Task<bool>> cancelled = async () => await reader.MoveNextAsync(cts.Token);
+        await cancelled.Should().ThrowAsync<OperationCanceledException>();
+        bool second = await reader.MoveNextAsync(default);
+        string firstValue = reader.GetCellData(0).Value.ToString();
+        bool third = await reader.MoveNextAsync(default);
+        string secondValue = reader.GetCellData(0).Value.ToString();
+        bool fourth = await reader.MoveNextAsync(default);
+
+        // Assert
+        second.Should().BeTrue();
+        firstValue.Should().Be("1");
+        third.Should().BeTrue();
+        secondValue.Should().Be("2");
+        fourth.Should().BeFalse();
+    }
+
     private FullAggregationRecordReader<JsonLinesBatchSourceReader> BuildJsonLinesReader(
         IReadOnlyList<string> lines,
         IReadOnlyList<KeyPathSegment> keyPath,
@@ -101,12 +179,10 @@ public sealed partial class FullAggregationRecordReaderTests
         File.WriteAllText(path, string.Join("\n", lines) + "\n");
         _tempFiles.Add(path);
 
-        RowIndexer rowIndexer = new(path);
-        rowIndexer.BuildIndex(CancellationToken.None);
         RowReader rowReader = new(path);
 
         BatchOutputSchema outputSchema = new([.. columns.Select(c => new BatchOutputColumn(c, c))], filters);
         return new FullAggregationRecordReader<JsonLinesBatchSourceReader>(
-            rowIndexer, new JsonLinesBatchSourceReader(rowReader), keyPath, columns, outputSchema);
+            new JsonLinesBatchSourceReader(rowReader), keyPath, columns, outputSchema);
     }
 }

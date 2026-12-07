@@ -1,19 +1,17 @@
 namespace Refedle.App.Cli.IO;
 
 /// <summary>
-/// Batch-oriented record source for the DrillDown record readers. ReadBatch mirrors the
-/// (byteOffset, skip, fetch) shape of ElementReader.ReadElements and RowReader.ReadLines,
-/// driven from a RowIndexer checkpoint. Implemented by thin structs so the generic
+/// Batch-oriented record source for the DrillDown record readers. ReadNextBatch continues
+/// where the previous call stopped, so the input is read once, front to end, with no
+/// RowIndexer checkpoints. Implemented by thin structs so the generic
 /// FullAggregationRecordReader&lt;TBatchSourceReader&gt; specializes without boxing.
 /// </summary>
 internal interface IBatchSourceReader : IDisposable
 {
     /// <summary>
-    /// Reads raw record bytes starting at the checkpoint <paramref name="byteOffset"/>.
+    /// Reads the next batch of raw record bytes, continuing where the previous call stopped.
     /// </summary>
-    /// <param name="byteOffset">A checkpoint byte offset from RowIndexer.GetCheckPoint.</param>
-    /// <param name="skip">Number of records to skip before collecting (non-negative).</param>
-    /// <param name="fetch">Maximum records to collect after skipping (non-negative).</param>
-    /// <returns>Raw JSON bytes per record.</returns>
-    IReadOnlyList<JsonRawBytes> ReadBatch(long byteOffset, int skip, int fetch);
+    /// <param name="fetch">Maximum records to collect (non-negative).</param>
+    /// <returns>Raw JSON bytes per record; empty once the source is exhausted.</returns>
+    IReadOnlyList<JsonRawBytes> ReadNextBatch(int fetch);
 }

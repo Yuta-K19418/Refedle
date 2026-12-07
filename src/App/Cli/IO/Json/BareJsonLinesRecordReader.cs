@@ -13,24 +13,21 @@ namespace Refedle.App.Cli.IO.Json;
 /// </summary>
 internal struct BareJsonLinesRecordReader : IRecordReader
 {
-    private readonly RowIndexer _rowIndexer;
     private readonly Memory<byte>[] _columnNameUtf8Bytes;
     private readonly Dictionary<int, ReadOnlyMemory<byte>> _filterIndexToNameBytes;
     private readonly IReadOnlyList<FilterSpec> _filters;
     private RowReader? _rowReader;
-    private long _batchStart;
-    private IReadOnlyList<JsonRawBytes> _currentBatch;
-    private int _batchIndex;
+    private IEnumerator<JsonRawBytes>? _lines;
     private JsonRawBytes _currentLineBytes;
     private bool _disposed;
     private readonly PooledValueBuffer _valueBuffer;
 
-    // _rowReader is non-null on construction; it becomes null only after Dispose, matching
-    // the post-dispose fail-fast idiom of the sibling Csv/JsonLines readers and writers.
-    public BareJsonLinesRecordReader(RowIndexer rowIndexer, RowReader rowReader, IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema)
+    // This reader owns rowReader and must dispose it: disposing _lines only ends the
+    // enumeration and leaves the RowReader's file mapping open.
+    public BareJsonLinesRecordReader(RowReader rowReader, IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema)
     {
-        _rowIndexer = rowIndexer;
         _rowReader = rowReader;
+        _lines = rowReader.EnumerateLines(0).GetEnumerator();
 
         _columnNameUtf8Bytes = [.. outputSchema.Columns
             .Select(static c => Encoding.UTF8.GetBytes(c.SourceName).AsMemory())];
@@ -43,9 +40,6 @@ internal struct BareJsonLinesRecordReader : IRecordReader
 
         _filters = outputSchema.Filters;
 
-        _batchStart = 0;
-        _currentBatch = [];
-        _batchIndex = -1;
         _currentLineBytes = default;
         _disposed = false;
         _valueBuffer = new PooledValueBuffer();
@@ -54,38 +48,28 @@ internal struct BareJsonLinesRecordReader : IRecordReader
     public ValueTask<bool> MoveNextAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
-        if (_rowReader is null)
+        if (_lines is null)
         {
             return new ValueTask<bool>(false);
         }
 
         while (true)
         {
-            _batchIndex++;
-            if (_batchIndex < _currentBatch.Count)
-            {
-                _currentLineBytes = _currentBatch[_batchIndex];
-                if (_currentLineBytes.IsEmpty || StringUtility.IsWhiteSpace(_currentLineBytes.Span))
-                {
-                    continue;
-                }
+            // Checked before advancing, so a cancelled call consumes no line and a retry resumes at it.
+            ct.ThrowIfCancellationRequested();
 
-                return new ValueTask<bool>(true);
-            }
-
-            if (_batchStart >= _rowIndexer.TotalRows)
+            if (!_lines.MoveNext())
             {
                 return new ValueTask<bool>(false);
             }
 
-            ct.ThrowIfCancellationRequested();
+            _currentLineBytes = _lines.Current;
+            if (_currentLineBytes.IsEmpty || StringUtility.IsWhiteSpace(_currentLineBytes.Span))
+            {
+                continue;
+            }
 
-            (long byteOffset, int rowOffset) = _rowIndexer.GetCheckPoint(_batchStart);
-            int linesToRead = (int)Math.Min(1000, _rowIndexer.TotalRows - _batchStart);
-
-            _currentBatch = _rowReader.ReadLines(byteOffset, rowOffset, linesToRead);
-            _batchStart += linesToRead;
-            _batchIndex = -1;
+            return new ValueTask<bool>(true);
         }
     }
 
@@ -135,6 +119,9 @@ internal struct BareJsonLinesRecordReader : IRecordReader
         {
             return;
         }
+
+        _lines?.Dispose();
+        _lines = null;
 
         _rowReader?.Dispose();
         _rowReader = null;

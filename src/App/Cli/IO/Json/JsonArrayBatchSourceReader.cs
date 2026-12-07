@@ -3,16 +3,39 @@ using Refedle.Engine.IO.JsonArray;
 namespace Refedle.App.Cli.IO.Json;
 
 /// <summary>
-/// Adapts <see cref="ElementReader"/> to <see cref="IBatchSourceReader"/> for JSON Array input.
-/// Disposal delegates to ElementReader's own idempotent guard, so a ReadBatch after Dispose
-/// throws the reader's ObjectDisposedException.
+/// Adapts <see cref="ElementReader"/> to <see cref="IBatchSourceReader"/> for JSON Array input,
+/// reading forward through <see cref="ElementReader.EnumerateElements"/>. A ReadNextBatch after
+/// Dispose throws <see cref="ObjectDisposedException"/>.
 /// </summary>
-internal readonly struct JsonArrayBatchSourceReader(ElementReader reader) : IBatchSourceReader
+internal struct JsonArrayBatchSourceReader : IBatchSourceReader
 {
-    private readonly ElementReader _reader = reader;
+    private readonly ElementReader _reader;
+    private readonly IEnumerator<JsonRawBytes> _elements;
+    private bool _disposed;
 
-    public readonly IReadOnlyList<JsonRawBytes> ReadBatch(long byteOffset, int skip, int fetch) =>
-        _reader.ReadElements(byteOffset, skip, fetch);
+    public JsonArrayBatchSourceReader(ElementReader reader)
+    {
+        _reader = reader;
+        _elements = reader.EnumerateElements().GetEnumerator();
+        _disposed = false;
+    }
 
-    public readonly void Dispose() => _reader.Dispose();
+    public readonly IReadOnlyList<JsonRawBytes> ReadNextBatch(int fetch)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, typeof(JsonArrayBatchSourceReader));
+
+        return EnumeratorBatchReader.ReadNext(_elements, fetch);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _elements.Dispose();
+        _reader.Dispose();
+        _disposed = true;
+    }
 }

@@ -7,8 +7,8 @@ using Refedle.Engine.Types;
 namespace Refedle.App.Cli.IO.Factories;
 
 /// <summary>
-/// Creates the Full Aggregation DrillDown record reader for JSON Array input: builds the
-/// element index, wraps an <see cref="ElementReader"/> in <see cref="JsonArrayBatchSourceReader"/>,
+/// Creates the Full Aggregation DrillDown record reader for JSON Array input: wraps an
+/// <see cref="ElementReader"/> in <see cref="JsonArrayBatchSourceReader"/>,
 /// and streams through <see cref="FullAggregationRecordReader{TBatchSourceReader}"/> (ADR-3).
 /// A null KeyPath throws <see cref="InvalidOperationException"/>: DrillDownRecipeValidator and
 /// ColumnNameResolver have already validated the same input before dispatch, so reaching this
@@ -34,11 +34,8 @@ internal readonly struct JsonArrayRecordReaderFactory
         }
 
         // A zero-element array ("[]") still memory-maps, so ElementReader is always constructible.
-        RowIndexer rowIndexer = new(inputFile);
-        rowIndexer.BuildIndex(ct);
-
         ElementReader elementReader = new(inputFile);
         return new(new FullAggregationRecordReader<JsonArrayBatchSourceReader>(
-            rowIndexer, new JsonArrayBatchSourceReader(elementReader), drillDownKeyPath, inputColumnNames, outputSchema));
+            new JsonArrayBatchSourceReader(elementReader), drillDownKeyPath, inputColumnNames, outputSchema));
     }
 }

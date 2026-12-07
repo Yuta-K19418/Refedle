@@ -36,11 +36,9 @@ public class JsonLinesRecordReaderBenchmarks
         _tempFilePath = Path.Combine(Path.GetTempPath(), $"jsonlines_record_reader_benchmark_{Guid.NewGuid()}.jsonl");
         File.WriteAllText(_tempFilePath, JsonLine);
 
-        RowIndexer rowIndexer = new(_tempFilePath);
-        rowIndexer.BuildIndex();
         RowReader rowReader = new(_tempFilePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        _reader = new BareJsonLinesRecordReader(rowIndexer, rowReader, inputColumnNames, outputSchema);
+        _reader = new BareJsonLinesRecordReader(rowReader, inputColumnNames, outputSchema);
         _ = _reader.MoveNextAsync(default).AsTask().GetAwaiter().GetResult();
 
         _ = _reader.GetCellData(0).Value.Length;

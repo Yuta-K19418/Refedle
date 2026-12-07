@@ -66,23 +66,6 @@ public sealed class JsonLinesRecordReaderFactoryTests : IDisposable
         (await reader.MoveNextAsync(default)).Should().BeFalse();
     }
 
-    [Fact]
-    public async Task CreateAsync_WithCancelledToken_ThrowsOperationCanceledException()
-    {
-        // Arrange — the factory forwards its token to RowIndexer.BuildIndex.
-        string inputFile = CreateTestFile("input.jsonl", "{\"id\":1}\n");
-        JsonLinesRecordReaderFactory factory = new();
-        using CancellationTokenSource cts = new();
-        cts.Cancel();
-
-        // Act
-        Func<Task<JsonLinesRecordReader>> act = async () => await factory.CreateAsync(
-            inputFile, drillDownKeyPath: null, ["id"], BuildOutputSchema("id"), new TestAppLogger(), cts.Token);
-
-        // Assert
-        await act.Should().ThrowAsync<OperationCanceledException>();
-    }
-
     private static BatchOutputSchema BuildOutputSchema(params string[] columnNames) =>
         new([.. columnNames.Select(name => new BatchOutputColumn(name, name))], []);
 

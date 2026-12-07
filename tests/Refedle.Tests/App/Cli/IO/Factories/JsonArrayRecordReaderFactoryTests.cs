@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AwesomeAssertions;
 using Refedle.App.Cli.IO.Factories;
 using Refedle.App.Cli.IO.Json;
@@ -96,38 +95,6 @@ public sealed class JsonArrayRecordReaderFactoryTests : IDisposable
 
         // Assert
         (await reader.MoveNextAsync(default)).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task CreateAsync_WithCancelledToken_ThrowsOperationCanceledException()
-    {
-        // Arrange — the factory forwards its token to RowIndexer.BuildIndex.
-        string inputFile = CreateTestFile("input.json", """[{"id":1}]""");
-        JsonArrayRecordReaderFactory factory = new();
-        using CancellationTokenSource cts = new();
-        cts.Cancel();
-
-        // Act
-        Func<Task<FullAggregationRecordReader<JsonArrayBatchSourceReader>>> act = async () => await factory.CreateAsync(
-            inputFile, [], ["id"], BuildOutputSchema("id"), new TestAppLogger(), cts.Token);
-
-        // Assert
-        await act.Should().ThrowAsync<OperationCanceledException>();
-    }
-
-    [Fact]
-    public async Task CreateAsync_WithTruncatedJsonArray_ThrowsJsonException()
-    {
-        // Arrange — the index build rejects an unterminated root array.
-        string inputFile = CreateTestFile("input.json", """[{"id":1}""");
-        JsonArrayRecordReaderFactory factory = new();
-
-        // Act
-        Func<Task<FullAggregationRecordReader<JsonArrayBatchSourceReader>>> act = async () => await factory.CreateAsync(
-            inputFile, [], ["id"], BuildOutputSchema("id"), new TestAppLogger(), CancellationToken.None);
-
-        // Assert
-        await act.Should().ThrowAsync<JsonException>();
     }
 
     private static BatchOutputSchema BuildOutputSchema(params string[] columnNames) =>

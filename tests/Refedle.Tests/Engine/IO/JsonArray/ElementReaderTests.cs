@@ -4,7 +4,7 @@ using Refedle.Engine.IO.JsonArray;
 
 namespace Refedle.Tests.Engine.IO.JsonArray;
 
-public sealed class ElementReaderTests : IDisposable
+public sealed partial class ElementReaderTests : IDisposable
 {
     private readonly string _testFilePath;
     private bool _disposed;
