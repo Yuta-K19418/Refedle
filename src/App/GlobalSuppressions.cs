@@ -568,3 +568,149 @@ using System.Diagnostics.CodeAnalysis;
     Scope = "member",
     Target = "~M:Refedle.App.Tui.UI.Views.ColumnActionHandler.HandleFormatTimestamp",
     Justification = "Terminal.Gui modal dialogs run synchronously from action handlers.")]
+
+// AppKeyHandler (Terminal.Gui IApplication.Invoke)
+[assembly: SuppressMessage(
+    "Design",
+    "MA0045:Do not use blocking calls, even when the calling method must become async",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.AppKeyHandler.HandleActionMenuForTree(Refedle.App.Tui.UI.Views.MorphTreeView)",
+    Justification = "Fire-and-forget UI-thread dispatch is intended; making this method async to await InvokeAsync would change its behavior.")]
+[assembly: SuppressMessage(
+    "Design",
+    "MA0045:Do not use blocking calls, even when the calling method must become async",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.AppKeyHandler.HandleOpen",
+    Justification = "Fire-and-forget UI-thread dispatch is intended; making this method async to await InvokeAsync would change its behavior.")]
+[assembly: SuppressMessage(
+    "Design",
+    "MA0045:Do not use blocking calls, even when the calling method must become async",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.AppKeyHandler.HandleSave",
+    Justification = "Fire-and-forget UI-thread dispatch is intended; making this method async to await InvokeAsync would change its behavior.")]
+[assembly: SuppressMessage(
+    "Design",
+    "MA0045:Do not use blocking calls, even when the calling method must become async",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.AppKeyHandler.HandleTaskError(System.Threading.Tasks.Task)",
+    Justification = "Fire-and-forget UI-thread dispatch is intended; making this method async to await InvokeAsync would change its behavior.")]
+[assembly: SuppressMessage(
+    "Design",
+    "MA0045:Do not use blocking calls, even when the calling method must become async",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.AppKeyHandler.HandleViewToggle",
+    Justification = "Fire-and-forget UI-thread dispatch is intended; making this method async to await InvokeAsync would change its behavior.")]
+
+// FileDialogHandler (Terminal.Gui IApplication.Invoke)
+[assembly: SuppressMessage(
+    "Reliability",
+    "CA1849:Call async methods when in an async method",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.HandleFileSelectedAsync(System.String)",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
+[assembly: SuppressMessage(
+    "Design",
+    "MA0042:Use the async version of a method",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.HandleFileSelectedAsync(System.String)",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
+[assembly: SuppressMessage(
+    "Reliability",
+    "CA1849:Call async methods when in an async method",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.LoadCsvAsync(System.String,Refedle.Engine.IO.IRowIndexer)",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
+[assembly: SuppressMessage(
+    "Design",
+    "MA0042:Use the async version of a method",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.LoadCsvAsync(System.String,Refedle.Engine.IO.IRowIndexer)",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
+[assembly: SuppressMessage(
+    "Reliability",
+    "CA1849:Call async methods when in an async method",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.LoadJsonArrayAsync(Refedle.Engine.IO.IRowIndexer)",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
+[assembly: SuppressMessage(
+    "Design",
+    "MA0042:Use the async version of a method",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.LoadJsonArrayAsync(Refedle.Engine.IO.IRowIndexer)",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
+[assembly: SuppressMessage(
+    "Reliability",
+    "CA1849:Call async methods when in an async method",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.LoadJsonLinesAsync(Refedle.Engine.IO.IRowIndexer)",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
+[assembly: SuppressMessage(
+    "Design",
+    "MA0042:Use the async version of a method",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.LoadJsonLinesAsync(Refedle.Engine.IO.IRowIndexer)",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
+[assembly: SuppressMessage(
+    "Reliability",
+    "CA1849:Call async methods when in an async method",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.LoadJsonObjectAsync(System.String)",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
+[assembly: SuppressMessage(
+    "Design",
+    "MA0042:Use the async version of a method",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.LoadJsonObjectAsync(System.String)",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
+
+// MainWindow (Terminal.Gui IApplication.Invoke)
+[assembly: SuppressMessage(
+    "Design",
+    "MA0045:Do not use blocking calls, even when the calling method must become async",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.MainWindow.ScheduleStartupLoad(Refedle.App.Tui.UI.TuiStartupOptions)",
+    Justification = "Fire-and-forget UI-thread dispatch is intended; making this method async to await InvokeAsync would change its behavior.")]
+[assembly: SuppressMessage(
+    "Design",
+    "MA0045:Do not use blocking calls, even when the calling method must become async",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.MainWindow.WireIndexerProgress(Refedle.Engine.IO.IRowIndexer)",
+    Justification = "Fire-and-forget UI-thread dispatch is intended; making this method async to await InvokeAsync would change its behavior.")]
+
+// RecipeCommandHandler (Terminal.Gui IApplication.Invoke)
+[assembly: SuppressMessage(
+    "Reliability",
+    "CA1849:Call async methods when in an async method",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.RecipeCommandHandler.LoadDrillDownRecipeAsync(Refedle.Engine.Models.Recipe,System.Collections.Generic.IReadOnlyList{Refedle.Engine.IO.DrillDown.KeyPathSegment},System.String)",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
+[assembly: SuppressMessage(
+    "Design",
+    "MA0042:Use the async version of a method",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.RecipeCommandHandler.LoadDrillDownRecipeAsync(Refedle.Engine.Models.Recipe,System.Collections.Generic.IReadOnlyList{Refedle.Engine.IO.DrillDown.KeyPathSegment},System.String)",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
+[assembly: SuppressMessage(
+    "Reliability",
+    "CA1849:Call async methods when in an async method",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.RecipeCommandHandler.LoadFromPathAsync(System.String)",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
+[assembly: SuppressMessage(
+    "Design",
+    "MA0042:Use the async version of a method",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.RecipeCommandHandler.LoadFromPathAsync(System.String)",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
+[assembly: SuppressMessage(
+    "Reliability",
+    "CA1849:Call async methods when in an async method",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.RecipeCommandHandler.SaveAsync",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
+[assembly: SuppressMessage(
+    "Design",
+    "MA0042:Use the async version of a method",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.RecipeCommandHandler.SaveAsync",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
