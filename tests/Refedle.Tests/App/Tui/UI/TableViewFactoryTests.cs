@@ -378,6 +378,7 @@ public sealed class TableViewFactoryTests : IDisposable
         public long BytesRead => 0;
         public long TotalRows => _totalRows;
         public bool IsIndexingCompleted => false;
+        public IndexingStatus IndexingStatus => new IndexingRunning();
 
 #pragma warning disable CS0067
         public event Action? FirstCheckpointReached;

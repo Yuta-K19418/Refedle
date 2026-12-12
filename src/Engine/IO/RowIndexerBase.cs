@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace Refedle.Engine.IO;
 
 /// <summary>
@@ -52,15 +54,23 @@ public closed class RowIndexerBase : IRowIndexer
     /// </summary>
     private bool _firstCheckpointReached;
 
-    private volatile bool _isIndexingCompleted;
-
     private long _lastNotifiedBytesRead;
+
+    private IndexingStatus _indexingStatus = new IndexingRunning();
 
     /// <inheritdoc />
     public long FileSize { get; protected set; }
 
     /// <inheritdoc />
-    public bool IsIndexingCompleted => _isIndexingCompleted;
+    public bool IsIndexingCompleted => IndexingStatus switch
+    {
+        IndexingRunning => false,
+        IndexingSucceeded => true,
+        IndexingFailed => true,
+    };
+
+    /// <inheritdoc />
+    public IndexingStatus IndexingStatus => Volatile.Read(ref _indexingStatus);
 
     /// <inheritdoc />
     public abstract long BytesRead { get; }
@@ -121,11 +131,28 @@ public closed class RowIndexerBase : IRowIndexer
     }
 
     /// <summary>
-    /// Helper method to invoke the BuildIndexCompleted event.
+    /// Ends <see cref="BuildIndex"/>: publishes its final state, then raises the completion
+    /// notifications. Call exactly once, from the finally block of the build.
     /// </summary>
-    protected void OnBuildIndexCompleted()
+    /// <remarks>
+    /// The state is published first so that subscribers can read it. The buffer is returned and
+    /// <see cref="BuildIndexCompleted"/> is raised even if a checkpoint subscriber throws.
+    /// </remarks>
+    /// <param name="status">How the build ended.</param>
+    /// <param name="buffer">The read buffer rented from <see cref="ArrayPool{T}.Shared"/>.</param>
+    protected void FinishIndexing(IndexingStatus status, byte[] buffer)
     {
-        _isIndexingCompleted = true;
-        BuildIndexCompleted?.Invoke();
+        Volatile.Write(ref _indexingStatus, status);
+
+        try
+        {
+            // Raised even on cancellation or error, so a caller awaiting it never hangs.
+            OnFirstCheckpointReached();
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+            BuildIndexCompleted?.Invoke();
+        }
     }
 }

@@ -46,6 +46,11 @@ public interface IRowIndexer
     bool IsIndexingCompleted { get; }
 
     /// <summary>
+    /// Gets the state of <see cref="BuildIndex"/>. Safe to read from any thread.
+    /// </summary>
+    IndexingStatus IndexingStatus { get; }
+
+    /// <summary>
     /// Gets the path to the file being indexed.
     /// </summary>
     string FilePath { get; }

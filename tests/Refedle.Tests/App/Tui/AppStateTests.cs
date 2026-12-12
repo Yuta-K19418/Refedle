@@ -73,6 +73,7 @@ public sealed partial class AppStateTests
         public long BytesRead => 1000;
         public long TotalRows => 10;
         public bool IsIndexingCompleted => true;
+        public IndexingStatus IndexingStatus => new IndexingSucceeded();
 
 #pragma warning disable CS0067
         public event Action? FirstCheckpointReached;

@@ -28,6 +28,7 @@ internal sealed class StubRowIndexer : IRowIndexer
     public long BytesRead => _inner.BytesRead;
     public long TotalRows => _fakeTotalRows;
     public bool IsIndexingCompleted => _fakeIsCompleted ?? _inner.IsIndexingCompleted;
+    public IndexingStatus IndexingStatus { get; set; } = new IndexingRunning();
 
     public void UpdateTotalRows(long totalRows) => _fakeTotalRows = totalRows;
 
@@ -76,6 +77,7 @@ internal sealed class ToctouStubRowIndexer : IRowIndexer
     public long BytesRead => _inner.BytesRead;
     public long TotalRows => _fakeTotalRows;
     public bool IsIndexingCompleted => Interlocked.Increment(ref _isCompletedCalls) > _incompleteCallCount;
+    public IndexingStatus IndexingStatus { get; set; } = new IndexingRunning();
 
     /// <summary>
     /// The number of times <see cref="IsIndexingCompleted"/> has been read. Exposed so tests can
