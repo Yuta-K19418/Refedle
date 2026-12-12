@@ -48,10 +48,4 @@ public static class NumericParser
     public static bool TryParseFloatingPoint(ReadOnlySpan<byte> value, out double result) =>
         Utf8Parser.TryParse(value, out result, out int bytesConsumed)
         && bytesConsumed == value.Length;
-
-    /// <summary>
-    /// Returns true when chars parse as either a whole number or a floating point number.
-    /// </summary>
-    public static bool IsNumeric(ReadOnlySpan<char> value) =>
-        TryParseWholeNumber(value, out _) || TryParseFloatingPoint(value, out _);
 }
