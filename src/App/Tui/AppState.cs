@@ -248,8 +248,8 @@ internal sealed class AppState : IDisposable
     }
 
     /// <summary>
-    /// Leaves FocusedTable mode: clears the DrillDown session and restores the mode the session
-    /// was entered from.
+    /// Leaves FocusedTable mode: clears the DrillDown session and enters the tree mode recorded
+    /// as the session's previous mode.
     /// </summary>
     /// <param name="modeToRestore">The tree mode recorded as the DrillDown's previous mode.</param>
     internal void ExitFocusedTable(ViewMode modeToRestore)

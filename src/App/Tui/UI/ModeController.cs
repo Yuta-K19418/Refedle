@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Refedle.App.Tui.Workers;
 using Refedle.App.Tui.Workers.Schema;
@@ -5,6 +6,7 @@ using Refedle.Engine;
 using Refedle.Engine.IO;
 using Refedle.Engine.IO.DrillDown;
 using Refedle.Engine.Models;
+using Refedle.Engine.Types;
 
 namespace Refedle.App.Tui.UI;
 
@@ -139,7 +141,8 @@ internal sealed class ModeController
             rows[i] = new FocusedTableRow(children[i], string.Create(CultureInfo.InvariantCulture, $"[{i}]"));
         }
 
-        _state.EnterFocusedTable(new DrillDownState(rows, result.Value.schema, _state.CurrentMode, request.KeyPath, ActionStack: request.InitialActionStack));
+        ViewMode previousMode = ResolvePreviousMode(_state.CurrentMode, request.Format);
+        _state.EnterFocusedTable(new DrillDownState(rows, result.Value.schema, previousMode, request.KeyPath, ActionStack: request.InitialActionStack));
 
         return Results.Success();
     }
@@ -159,11 +162,11 @@ internal sealed class ModeController
 
         // The caller may be off the UI thread (recipe replay), so _state is read on the UI thread
         // and captured by value before the background scan.
-        TaskCompletionSource<(string filePath, CancellationToken ct, ViewMode previousMode)> captured = new(
+        TaskCompletionSource<(string filePath, CancellationToken ct, ViewMode currentMode)> captured = new(
             TaskCreationOptions.RunContinuationsAsynchronously);
         _uiThreadInvoke(() =>
             captured.SetResult((_state.CurrentFilePath, _state.Cts.Token, _state.CurrentMode)));
-        (string? filePath, CancellationToken ct, ViewMode previousMode) = await captured.Task.ConfigureAwait(false);
+        (string? filePath, CancellationToken ct, ViewMode currentMode) = await captured.Task.ConfigureAwait(false);
 
         using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct, scanToken);
         Result<(TableSchema schema, IReadOnlyList<FocusedTableRow> rows)> result = await FullAggregationScanRunner.RunAsync(filePath, request.Format, request.KeyPath, linked.Token)
@@ -174,6 +177,30 @@ internal sealed class ModeController
             return Results.Failure<DrillDownState>(result.Error);
         }
 
+        ViewMode previousMode = ResolvePreviousMode(currentMode, request.Format);
         return Results.Success(new DrillDownState(result.Value.rows, result.Value.schema, previousMode, request.KeyPath, ActionStack: request.InitialActionStack));
+    }
+
+    /// <summary>
+    /// Resolves the tree mode a DrillDown returns to: the current mode when it is a tree, otherwise
+    /// the tree of the file's format. A recipe can start a DrillDown from a non-tree view.
+    /// </summary>
+    /// <param name="currentMode">The view mode the DrillDown is started from.</param>
+    /// <param name="format">The source file format.</param>
+    /// <returns>The tree mode to record as the DrillDown's previous mode.</returns>
+    private static ViewMode ResolvePreviousMode(ViewMode currentMode, DataFormat format)
+    {
+        if (currentMode is ViewMode.JsonLinesTree or ViewMode.JsonArrayTree or ViewMode.JsonObjectTree)
+        {
+            return currentMode;
+        }
+
+        return format switch
+        {
+            DataFormat.JsonLines => ViewMode.JsonLinesTree,
+            DataFormat.JsonArray => ViewMode.JsonArrayTree,
+            DataFormat.JsonObject => ViewMode.JsonObjectTree,
+            _ => throw new UnreachableException($"DrillDown is not supported for {format}."),
+        };
     }
 }

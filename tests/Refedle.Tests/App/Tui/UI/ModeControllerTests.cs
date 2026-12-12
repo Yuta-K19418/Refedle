@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using AwesomeAssertions;
 using Refedle.App.Tui;
@@ -561,5 +562,145 @@ public sealed class ModeControllerTests : IDisposable
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.KeyPath.Should().Equal(keyPath);
+    }
+
+    [Theory]
+    [InlineData(nameof(ViewMode.JsonLinesTable))]
+    [InlineData(nameof(ViewMode.FocusedTable))]
+    [InlineData(nameof(ViewMode.PlaceholderView))]
+    public async Task FullAggregationDrillDownAsync_FromNonTreeModeWithJsonLines_RecordsJsonLinesTreeAsPreviousMode(
+        string startModeName)
+    {
+        // Arrange
+        await File.WriteAllTextAsync(_jsonlFilePath, "{\"user\":{\"name\":\"Alice\"}}");
+        ViewMode startMode = Enum.Parse<ViewMode>(startModeName);
+        using AppState state = new();
+        state.StartNewFile(_jsonlFilePath);
+        EnterNonTreeMode(state, startMode);
+        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        FullAggregationDrillDownRequest request = new(
+            Format: Refedle.Engine.Types.DataFormat.JsonLines,
+            KeyPath: [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
+            InitialActionStack: []);
+
+        // Act
+        Result<DrillDownState> result = await controller.FullAggregationDrillDownAsync(request);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.PreviousMode.Should().Be(ViewMode.JsonLinesTree);
+    }
+
+    [Theory]
+    [InlineData(nameof(ViewMode.FocusedTable))]
+    [InlineData(nameof(ViewMode.PlaceholderView))]
+    public async Task FullAggregationDrillDownAsync_FromNonTreeModeWithJsonArray_RecordsJsonArrayTreeAsPreviousMode(
+        string startModeName)
+    {
+        // Arrange
+        using TempFile jsonArrayFile = TempFile.ReservePath(".json");
+        await File.WriteAllTextAsync(jsonArrayFile.Path, "[{\"user\":{\"name\":\"Alice\"}}]");
+        ViewMode startMode = Enum.Parse<ViewMode>(startModeName);
+        using AppState state = new();
+        state.StartNewFile(jsonArrayFile.Path);
+        EnterNonTreeMode(state, startMode);
+        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        FullAggregationDrillDownRequest request = new(
+            Format: Refedle.Engine.Types.DataFormat.JsonArray,
+            KeyPath: [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
+            InitialActionStack: []);
+
+        // Act
+        Result<DrillDownState> result = await controller.FullAggregationDrillDownAsync(request);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.PreviousMode.Should().Be(ViewMode.JsonArrayTree);
+    }
+
+    [Theory]
+    [InlineData(nameof(ViewMode.FocusedTable))]
+    [InlineData(nameof(ViewMode.PlaceholderView))]
+    public void DrillDown_FromNonTreeModeWithJsonObject_RecordsJsonObjectTreeAsPreviousMode(string startModeName)
+    {
+        // Arrange
+        ViewMode startMode = Enum.Parse<ViewMode>(startModeName);
+        JsonRawBytes nodeBytes = Encoding.UTF8.GetBytes("""[{"id":1}]""");
+        SingleDrillDownRequest request = new(
+            Format: Refedle.Engine.Types.DataFormat.JsonObject,
+            NodeBytes: nodeBytes,
+            KeyPath: [],
+            InitialActionStack: []);
+        using AppState state = new();
+        EnterNonTreeMode(state, startMode);
+        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+
+        // Act
+        Result result = controller.DrillDown(request);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        state.GetDrillDownOrNull().Should().BeOfType<DrillDownState>()
+            .Which.PreviousMode.Should().Be(ViewMode.JsonObjectTree);
+    }
+
+    [Fact]
+    public void DrillDown_FromTreeModeWithDifferentFormat_RecordsCurrentTreeModeAsPreviousMode()
+    {
+        // Arrange
+        JsonRawBytes nodeBytes = Encoding.UTF8.GetBytes("""[{"id":1}]""");
+        SingleDrillDownRequest request = new(
+            Format: Refedle.Engine.Types.DataFormat.JsonObject,
+            NodeBytes: nodeBytes,
+            KeyPath: [],
+            InitialActionStack: []);
+        using AppState state = new();
+        state.EnterJsonLinesTree();
+        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+
+        // Act
+        Result result = controller.DrillDown(request);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        state.GetDrillDownOrNull().Should().BeOfType<DrillDownState>()
+            .Which.PreviousMode.Should().Be(ViewMode.JsonLinesTree);
+    }
+
+    [Fact]
+    public async Task FullAggregationDrillDownAsync_FromTreeModeWithDifferentFormat_RecordsCurrentTreeModeAsPreviousMode()
+    {
+        // Arrange
+        await File.WriteAllTextAsync(_jsonlFilePath, "{\"user\":{\"name\":\"Alice\"}}");
+        using AppState state = new();
+        state.StartNewFile(_jsonlFilePath);
+        state.EnterJsonObjectTree([]);
+        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        FullAggregationDrillDownRequest request = new(
+            Format: Refedle.Engine.Types.DataFormat.JsonLines,
+            KeyPath: [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
+            InitialActionStack: []);
+
+        // Act
+        Result<DrillDownState> result = await controller.FullAggregationDrillDownAsync(request);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.PreviousMode.Should().Be(ViewMode.JsonObjectTree);
+    }
+
+    // A recipe replay can start a DrillDown from any non-tree view, so the tests enter
+    // each start mode directly instead of through the real load flow.
+    private static void EnterNonTreeMode(AppState state, ViewMode mode)
+    {
+        Action enter = mode switch
+        {
+            ViewMode.JsonLinesTable => state.EnterJsonLinesTable,
+            ViewMode.PlaceholderView => state.EnterPlaceholderMode,
+            ViewMode.FocusedTable => () => state.EnterFocusedTable(new DrillDownState(
+                [], CreateJsonLinesIdSchema(), ViewMode.JsonLinesTree, KeyPath: [], ActionStack: [])),
+            _ => throw new UnreachableException(),
+        };
+        enter();
     }
 }
