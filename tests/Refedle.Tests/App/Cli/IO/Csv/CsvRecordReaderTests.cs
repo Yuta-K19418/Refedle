@@ -5,6 +5,7 @@ using Refedle.App.Cli.IO.Csv;
 using Refedle.Engine;
 using Refedle.Engine.Filtering;
 using Refedle.Engine.IO.Csv;
+using Refedle.Engine.IO.Json;
 using Refedle.Engine.Models.Actions;
 
 namespace Refedle.Tests.App.Cli.IO.Csv;

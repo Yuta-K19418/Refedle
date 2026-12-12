@@ -31,7 +31,7 @@ public sealed class FilterRowSelectionParityTests
     [InlineData(ColumnType.Text, FilterOperator.LessThan, ComparisonType.Number, "999",
         "below,decimal-one")]
     [InlineData(ColumnType.WholeNumber, FilterOperator.NotEquals, ComparisonType.Text, "999",
-        "below,above,exponent,decimal-above,decimal-one,empty,text,last")]
+        "below,above,exponent,decimal-above,decimal-one,empty,text,literal-null,last")]
     [InlineData(ColumnType.Text, FilterOperator.Equals, ComparisonType.Number, "1000",
         "above")]
     public async Task Filter_JsonLinesWithMixedValues_TuiAndBatchSelectSameExpectedRows(
@@ -91,7 +91,7 @@ public sealed class FilterRowSelectionParityTests
     [InlineData(FilterOperator.LessThan, ComparisonType.Number, "999",
         "below,decimal-one")]
     [InlineData(FilterOperator.NotEquals, ComparisonType.Text, "999",
-        "below,above,exponent,decimal-above,decimal-one,empty,text,last")]
+        "below,above,exponent,decimal-above,decimal-one,empty,text,literal-null,last")]
     [InlineData(FilterOperator.Equals, ComparisonType.Number, "1000",
         "above")]
     public async Task Filter_DrillDownWithMixedValues_TuiAndBatchSelectSameExpectedRows(

@@ -1,6 +1,7 @@
 using nietras.SeparatedValues;
 using Refedle.Engine;
 using Refedle.Engine.Filtering;
+using Refedle.Engine.IO.Json;
 
 namespace Refedle.App.Cli.IO.Csv;
 

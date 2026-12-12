@@ -1,4 +1,5 @@
 using Refedle.App.Cli.IO;
+using Refedle.Engine.IO.Json;
 using Refedle.Engine.Models;
 
 namespace Refedle.App.Cli.Commands.Apply;

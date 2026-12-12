@@ -26,7 +26,7 @@ public sealed class FilterScanSessionTests
             };
             IReadOnlyList<IMorphAction> actions =
                 [FilterAction.Create("name", FilterOperator.Equals, ComparisonType.Text, "B").Value];
-            Transformer = FocusedTableTransformer.Create(source, schema, actions, 200);
+            Transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions, 200);
             Indexer = Transformer.FilterRowIndexer.Should().BeOfType<FocusedTableFilterRowIndexer>().Subject;
             Action<int, int> handler = (_, _) => Interlocked.Increment(ref _progressCalls);
             Indexer.ProgressChanged += handler;

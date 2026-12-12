@@ -1,9 +1,9 @@
 using AwesomeAssertions;
 using Refedle.App;
 using Refedle.App.Cli.Commands.Apply;
-using Refedle.App.Cli.IO;
 using Refedle.Engine;
 using Refedle.Engine.Filtering;
+using Refedle.Engine.IO.Json;
 using Refedle.Engine.Models;
 using Refedle.Engine.Models.Actions;
 

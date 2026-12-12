@@ -2,6 +2,7 @@ using System.Text;
 using AwesomeAssertions;
 using Refedle.App.Cli.IO;
 using Refedle.App.Cli.IO.Json;
+using Refedle.Engine.IO.Json;
 
 namespace Refedle.Tests.App.Cli.IO.Json;
 

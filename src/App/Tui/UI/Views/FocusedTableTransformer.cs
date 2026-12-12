@@ -1,4 +1,6 @@
+using System.Text;
 using Refedle.Engine.Filtering;
+using Refedle.Engine.IO.DrillDown;
 using Refedle.Engine.Models;
 using Refedle.Engine.Models.Actions;
 using Refedle.Engine.Types;
@@ -48,6 +50,7 @@ internal sealed class FocusedTableTransformer : LazyTransformerBase
     /// to derive the output column mapping. Filters are resolved by <see cref="FilterRowIndexer"/>.
     /// </summary>
     /// <param name="source">The <see cref="FocusedTableSource"/>-shaped source whose column 0 is the <c>"#"</c> hash column.</param>
+    /// <param name="rows">The materialized rows whose bytes the filter indexer scans.</param>
     /// <param name="originalSchema">The DrillDown schema before any actions are applied (no <c>"#"</c> entry).</param>
     /// <param name="actions">The ordered list of transformation actions to apply.</param>
     /// <param name="filterRevealThreshold">
@@ -55,12 +58,14 @@ internal sealed class FocusedTableTransformer : LazyTransformerBase
     /// </param>
     public static FocusedTableTransformer Create(
         IExtendedTableSource source,
+        IReadOnlyList<FocusedTableRow> rows,
         TableSchema originalSchema,
         IReadOnlyList<IMorphAction> actions,
         int filterRevealThreshold
     )
     {
         ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(originalSchema);
         ArgumentNullException.ThrowIfNull(actions);
 
@@ -75,7 +80,11 @@ internal sealed class FocusedTableTransformer : LazyTransformerBase
         IReadOnlyList<bool> castMarkers = [false, .. schema.castMarkers];
 
         IFilterRowIndexer? filterRowIndexer = schema.filterSpecs.Count > 0
-            ? new FocusedTableFilterRowIndexer(source, schema.filterSpecs, filterRevealThreshold)
+            ? new FocusedTableFilterRowIndexer(
+                rows,
+                [.. originalSchema.Columns.Select(static c => Encoding.UTF8.GetBytes(c.Name))],
+                schema.filterSpecs,
+                filterRevealThreshold)
             : null;
 
         return new FocusedTableTransformer(

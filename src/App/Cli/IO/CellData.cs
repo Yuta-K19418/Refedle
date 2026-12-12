@@ -1,17 +1,6 @@
-namespace Refedle.App.Cli.IO;
+using Refedle.Engine.IO.Json;
 
-/// <summary>
-///  Whether a CLI batch cell carries a usable value and, when it does not, why
-///  (explicit null, an absent property, or an unreadable source). Replaces the
-///  former "&lt;null&gt;"/"&lt;error&gt;" string sentinels with an explicit signal.
-/// </summary>
-internal enum CellPresence
-{
-    Value,
-    Null,
-    Missing,
-    Invalid,
-}
+namespace Refedle.App.Cli.IO;
 
 /// <summary>
 ///  How an <see cref="IRecordWriter"/> must serialize a <see cref="CellData"/>'s

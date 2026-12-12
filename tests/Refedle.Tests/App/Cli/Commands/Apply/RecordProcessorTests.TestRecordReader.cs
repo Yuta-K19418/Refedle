@@ -1,5 +1,6 @@
 using Refedle.App.Cli.IO;
 using Refedle.Engine.Filtering;
+using Refedle.Engine.IO.Json;
 
 namespace Refedle.Tests.App.Cli.Commands.Apply;
 

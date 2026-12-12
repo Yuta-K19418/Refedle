@@ -138,6 +138,7 @@ internal sealed class TableViewFactory(
         return drillDown.ActionStack.Count > 0
             ? FocusedTableTransformer.Create(
                 rawSource,
+                drillDown.Rows,
                 drillDown.Schema,
                 drillDown.ActionStack,
                 FilterScanInitialTableRows)

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Refedle.Engine;
 using Refedle.Engine.IO;
+using Refedle.Engine.IO.Json;
 
 namespace Refedle.App.Cli.IO.Json;
 

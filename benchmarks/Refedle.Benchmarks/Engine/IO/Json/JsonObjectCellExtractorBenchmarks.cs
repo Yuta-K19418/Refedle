@@ -38,13 +38,13 @@ public class JsonObjectCellExtractorBenchmarks
     /// Extracts the first column — best-case scan (found immediately).
     /// </summary>
     [Benchmark]
-    public string ExtractCell_FirstColumn() => JsonObjectCellExtractor.ExtractCell(_jsonLine, _columnId);
+    public string ExtractCell_FirstColumn() => JsonObjectCellExtractor.ExtractCell(_jsonLine, _columnId).text;
 
     /// <summary>
     /// Extracts the last column — worst-case scan (traverses all preceding keys).
     /// </summary>
     [Benchmark]
-    public string ExtractCell_LastColumn() => JsonObjectCellExtractor.ExtractCell(_jsonLine, _columnScore);
+    public string ExtractCell_LastColumn() => JsonObjectCellExtractor.ExtractCell(_jsonLine, _columnScore).text;
 
     /// <summary>
     /// Extracts all columns — simulates full-row rendering in TableView.

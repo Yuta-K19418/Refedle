@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Refedle.App.Cli.Commands.Apply;
 using Refedle.App.Cli.IO;
+using Refedle.Engine.IO.Json;
 using Refedle.Engine.Models;
 
 namespace Refedle.Tests.App.Cli.Commands.Apply;

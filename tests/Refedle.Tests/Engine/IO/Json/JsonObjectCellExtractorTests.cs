@@ -14,10 +14,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "name"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("Alice");
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("Alice");
     }
 
     [Fact]
@@ -28,10 +29,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "memo"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("café 茶\n\"quoted\" 😀");
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("café 茶\n\"quoted\" 😀");
     }
 
     [Fact]
@@ -42,10 +44,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "memo"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("a\\nb\uFFFD");
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("a\\nb\uFFFD");
     }
 
     [Fact]
@@ -56,10 +59,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "memo"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("\uFFFD(");
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("\uFFFD(");
     }
 
     [Fact]
@@ -70,10 +74,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "id"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("42");
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("42");
     }
 
     [Fact]
@@ -84,10 +89,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "price"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("3.14");
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("3.14");
     }
 
     [Theory]
@@ -102,10 +108,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "value"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be(rawNumber);
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be(rawNumber);
     }
 
     [Fact]
@@ -116,10 +123,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "id"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("12345678901234567890");
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("12345678901234567890");
     }
 
     [Fact]
@@ -130,10 +138,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "active"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("True");
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("True");
     }
 
     [Fact]
@@ -144,10 +153,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "active"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("False");
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("False");
     }
 
     [Fact]
@@ -158,10 +168,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "value"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("<null>");
+        presence.Should().Be(CellPresence.Null);
+        text.Should().Be("<null>");
     }
 
     [Fact]
@@ -172,10 +183,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "address"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("{Object: 1 properties}");
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("{Object: 1 properties}");
     }
 
     [Fact]
@@ -186,10 +198,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "tags"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("[Array: 2 items]");
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("[Array: 2 items]");
     }
 
     [Fact]
@@ -200,10 +213,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "address"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("{Object: 0 properties}");
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("{Object: 0 properties}");
     }
 
     [Fact]
@@ -214,10 +228,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "tags"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("[Array: 0 items]");
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("[Array: 0 items]");
     }
 
     [Fact]
@@ -228,10 +243,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "address"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("{Object: 2 properties}");
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("{Object: 2 properties}");
     }
 
     [Fact]
@@ -242,10 +258,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "name"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("<null>");
+        presence.Should().Be(CellPresence.Missing);
+        text.Should().Be("<null>");
     }
 
     [Fact]
@@ -256,10 +273,11 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "id"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("<error>");
+        presence.Should().Be(CellPresence.Invalid);
+        text.Should().Be("<error>");
     }
 
     [Fact]
@@ -270,9 +288,100 @@ public sealed class JsonObjectCellExtractorTests
         ReadOnlySpan<byte> columnName = "id"u8;
 
         // Act
-        string result = JsonObjectCellExtractor.ExtractCell(line, columnName);
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
 
         // Assert
-        result.Should().Be("<error>");
+        presence.Should().Be(CellPresence.Invalid);
+        text.Should().Be("<error>");
+    }
+
+    [Fact]
+    public void ExtractCell_StringLiteralNullPlaceholder_ReturnsValuePresence()
+    {
+        // Arrange
+        ReadOnlySpan<byte> line = "{\"v\": \"<null>\"}"u8;
+        ReadOnlySpan<byte> columnName = "v"u8;
+
+        // Act
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
+
+        // Assert
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("<null>");
+    }
+
+    [Fact]
+    public void ExtractCell_StringLiteralErrorPlaceholder_ReturnsValuePresence()
+    {
+        // Arrange
+        ReadOnlySpan<byte> line = "{\"v\": \"<error>\"}"u8;
+        ReadOnlySpan<byte> columnName = "v"u8;
+
+        // Act
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
+
+        // Assert
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("<error>");
+    }
+
+    [Fact]
+    public void ExtractCell_TopLevelArray_ReturnsInvalidPresence()
+    {
+        // Arrange
+        ReadOnlySpan<byte> line = "[1, 2]"u8;
+        ReadOnlySpan<byte> columnName = "v"u8;
+
+        // Act
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
+
+        // Assert
+        presence.Should().Be(CellPresence.Invalid);
+        text.Should().Be("<error>");
+    }
+
+    [Fact]
+    public void ExtractCell_ScalarLine_ReturnsInvalidPresence()
+    {
+        // Arrange
+        ReadOnlySpan<byte> line = "42"u8;
+        ReadOnlySpan<byte> columnName = "v"u8;
+
+        // Act
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
+
+        // Assert
+        presence.Should().Be(CellPresence.Invalid);
+        text.Should().Be("<error>");
+    }
+
+    [Fact]
+    public void ExtractCell_BrokenBeforeTargetValue_ReturnsInvalidPresence()
+    {
+        // Arrange
+        ReadOnlySpan<byte> line = "{\"a\": tru, \"v\": 1}"u8;
+        ReadOnlySpan<byte> columnName = "v"u8;
+
+        // Act
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
+
+        // Assert
+        presence.Should().Be(CellPresence.Invalid);
+        text.Should().Be("<error>");
+    }
+
+    [Fact]
+    public void ExtractCell_KeyWithoutValue_ReturnsInvalidPresence()
+    {
+        // Arrange
+        ReadOnlySpan<byte> line = "{\"v\""u8;
+        ReadOnlySpan<byte> columnName = "v"u8;
+
+        // Act
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, columnName);
+
+        // Assert
+        presence.Should().Be(CellPresence.Invalid);
+        text.Should().Be("<error>");
     }
 }

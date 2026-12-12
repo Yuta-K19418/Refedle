@@ -69,7 +69,7 @@ internal sealed class JsonLinesTableSource : IExtendedTableSource, IDisposable
                 return "<null>";
             }
 
-            return JsonObjectCellExtractor.ExtractCell(lineBytes.Span, _columnNameUtf8[col]);
+            return JsonObjectCellExtractor.ExtractCell(lineBytes.Span, _columnNameUtf8[col]).text;
         }
     }
 

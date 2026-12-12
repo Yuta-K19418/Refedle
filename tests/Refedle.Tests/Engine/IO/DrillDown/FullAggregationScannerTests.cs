@@ -393,8 +393,8 @@ public sealed class FullAggregationScannerTests : IDisposable
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.rows.Should().HaveCount(1);
-        JsonObjectCellExtractor.ExtractCell(result.Value.rows[0].Bytes.Span, "address"u8).Should().Be("{Object: 1 properties}");
-        JsonObjectCellExtractor.ExtractCell(result.Value.rows[0].Bytes.Span, "tags"u8).Should().Be("[Array: 2 items]");
+        JsonObjectCellExtractor.ExtractCell(result.Value.rows[0].Bytes.Span, "address"u8).text.Should().Be("{Object: 1 properties}");
+        JsonObjectCellExtractor.ExtractCell(result.Value.rows[0].Bytes.Span, "tags"u8).text.Should().Be("[Array: 2 items]");
     }
 
     [Theory]
@@ -411,7 +411,7 @@ public sealed class FullAggregationScannerTests : IDisposable
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.rows.Should().HaveCount(1);
-        JsonObjectCellExtractor.ExtractCell(result.Value.rows[0].Bytes.Span, "score"u8).Should().Be("<null>");
+        JsonObjectCellExtractor.ExtractCell(result.Value.rows[0].Bytes.Span, "score"u8).text.Should().Be("<null>");
     }
 
     [Theory]
@@ -468,7 +468,7 @@ public sealed class FullAggregationScannerTests : IDisposable
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.schema.Columns.Select(c => c.Name).Should().Equal("名前");
-        JsonObjectCellExtractor.ExtractCell(result.Value.rows[0].Bytes.Span, Encoding.UTF8.GetBytes("名前"))
+        JsonObjectCellExtractor.ExtractCell(result.Value.rows[0].Bytes.Span, Encoding.UTF8.GetBytes("名前")).text
             .Should().Be("Alice");
     }
 

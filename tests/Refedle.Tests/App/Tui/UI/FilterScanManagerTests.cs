@@ -24,6 +24,7 @@ public sealed class FilterScanManagerTests
         DrillDownState drillDown = gated.DrillDown with { ActionStack = [filter] };
         using FocusedTableTransformer transformer = FocusedTableTransformer.Create(
             new FocusedTableSource(drillDown),
+            drillDown.Rows,
             drillDown.Schema,
             drillDown.ActionStack,
             200);
@@ -73,6 +74,7 @@ public sealed class FilterScanManagerTests
         DrillDownState drillDown = gated.DrillDown with { ActionStack = [filter] };
         using FocusedTableTransformer transformer = FocusedTableTransformer.Create(
             new FocusedTableSource(drillDown),
+            drillDown.Rows,
             drillDown.Schema,
             drillDown.ActionStack,
             200);

@@ -4,6 +4,7 @@ using Refedle.App.Cli.IO;
 using Refedle.App.Cli.IO.Json;
 using Refedle.Engine;
 using Refedle.Engine.Filtering;
+using Refedle.Engine.IO.Json;
 using Refedle.Engine.IO.JsonLines;
 using Refedle.Engine.Models.Actions;
 
@@ -301,7 +302,7 @@ public sealed class BareJsonLinesRecordReaderTests
         }
     }
 
-    // JSON null extracts to the "<null>" sentinel, which the reader rejects.
+    // JSON null has Null presence, which the reader rejects.
     [Fact]
     public async Task EvaluateFilters_NullJsonValue_ReturnsFalse()
     {
@@ -311,7 +312,7 @@ public sealed class BareJsonLinesRecordReaderTests
         {
             File.WriteAllText(filePath, """{"value":null}""");
             using RowReader rowReader = new(filePath);
-            FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "anything")];
+            FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.NotEquals, "a")];
             (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
             using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
             await reader.MoveNextAsync(default);
@@ -328,7 +329,7 @@ public sealed class BareJsonLinesRecordReaderTests
         }
     }
 
-    // A non-object line extracts to the "<error>" sentinel, which the reader rejects.
+    // A non-object line has Invalid presence, which the reader rejects.
     [Fact]
     public async Task EvaluateFilters_MalformedJsonValue_ReturnsFalse()
     {
@@ -338,7 +339,7 @@ public sealed class BareJsonLinesRecordReaderTests
         {
             File.WriteAllText(filePath, "not valid json");
             using RowReader rowReader = new(filePath);
-            FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "anything")];
+            FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.NotEquals, "a")];
             (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
             using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
             await reader.MoveNextAsync(default);
@@ -348,6 +349,34 @@ public sealed class BareJsonLinesRecordReaderTests
 
             // Assert
             result.Should().BeFalse();
+        }
+        finally
+        {
+            File.Delete(filePath);
+        }
+    }
+
+    [Theory]
+    [InlineData("<null>")]
+    [InlineData("<error>")]
+    public async Task EvaluateFilters_LiteralPlaceholderString_IsEvaluatedAsRealValue(string literal)
+    {
+        // Arrange — the string is an ordinary value, so NotEquals "a" matches it
+        string filePath = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(filePath, $$"""{"value":"{{literal}}"}""");
+            using RowReader rowReader = new(filePath);
+            FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.NotEquals, "a")];
+            (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
+            using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+            await reader.MoveNextAsync(default);
+
+            // Act
+            bool result = reader.EvaluateFilters();
+
+            // Assert
+            result.Should().BeTrue();
         }
         finally
         {

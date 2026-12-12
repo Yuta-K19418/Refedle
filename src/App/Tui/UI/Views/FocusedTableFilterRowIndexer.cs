@@ -1,20 +1,20 @@
-using System.Globalization;
 using Refedle.Engine.Filtering;
+using Refedle.Engine.IO.DrillDown;
 using Refedle.Engine.IO.Json;
 
 namespace Refedle.App.Tui.UI.Views;
 
 /// <summary>
-/// In-memory implementation of <see cref="IFilterRowIndexer"/> for DrillDown results backed by a
-/// fully materialized <see cref="FocusedTableSource"/>-shaped <see cref="IExtendedTableSource"/>.
-/// Column 0 of the source is the <c>"#"</c> pseudo column, so a spec's
-/// <see cref="FilterSpec.SourceColumnIndex"/> maps to source column <c>SourceColumnIndex + 1</c>.
+/// In-memory implementation of <see cref="IFilterRowIndexer"/> for DrillDown results backed by
+/// fully materialized <see cref="FocusedTableRow"/>s. A spec's <see cref="FilterSpec.SourceColumnIndex"/>
+/// indexes the schema column names, so each cell is extracted straight from the row bytes.
 /// </summary>
 internal sealed class FocusedTableFilterRowIndexer : IFilterRowIndexer
 {
     private const int BatchSize = 1000;
 
-    private readonly IExtendedTableSource _source;
+    private readonly IReadOnlyList<FocusedTableRow> _rows;
+    private readonly IReadOnlyList<byte[]> _columnNamesUtf8;
     private readonly IReadOnlyList<FilterSpec> _filterSpecs;
     private readonly int _revealThreshold;
     private readonly TaskCompletionSource _thresholdReached =
@@ -24,15 +24,18 @@ internal sealed class FocusedTableFilterRowIndexer : IFilterRowIndexer
     private readonly ScanProgressThrottle _progressThrottle = new();
 
     internal FocusedTableFilterRowIndexer(
-        IExtendedTableSource source,
+        IReadOnlyList<FocusedTableRow> rows,
+        IReadOnlyList<byte[]> columnNamesUtf8,
         IReadOnlyList<FilterSpec> filterSpecs,
         int revealThreshold)
     {
-        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(columnNamesUtf8);
         ArgumentNullException.ThrowIfNull(filterSpecs);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(revealThreshold);
 
-        _source = source;
+        _rows = rows;
+        _columnNamesUtf8 = columnNamesUtf8;
         _filterSpecs = filterSpecs;
         _revealThreshold = revealThreshold;
     }
@@ -82,7 +85,7 @@ internal sealed class FocusedTableFilterRowIndexer : IFilterRowIndexer
     {
         try
         {
-            int totalRows = (int)_source.TotalRows;
+            int totalRows = _rows.Count;
             await ScanBatchesAsync(totalRows, ct).ConfigureAwait(false);
 
             // The final check also covers the empty source, where the loop body never runs.
@@ -157,20 +160,18 @@ internal sealed class FocusedTableFilterRowIndexer : IFilterRowIndexer
     {
         foreach (FilterSpec spec in _filterSpecs)
         {
-            string rawValue = Convert.ToString(
-                _source[row, spec.SourceColumnIndex + 1],
-                CultureInfo.InvariantCulture
-            ) ?? string.Empty;
+            // An empty name is a valid JSON property name, so it is looked up like any other.
+            (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(
+                _rows[row].Bytes.Span,
+                _columnNamesUtf8[spec.SourceColumnIndex]);
 
-            // Excluded whatever the operator is, as in batch evaluation. The match is textual,
-            // so a real "<null>" or "<error>" string is excluded too.
-            if (string.Equals(rawValue, JsonObjectCellExtractor.NullValue, StringComparison.Ordinal)
-                || string.Equals(rawValue, JsonObjectCellExtractor.ErrorValue, StringComparison.Ordinal))
+            // Excluded whatever the operator is, as in batch evaluation.
+            if (presence != CellPresence.Value)
             {
                 return false;
             }
 
-            if (!FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec))
+            if (!FilterEvaluator.EvaluateFilter(text.AsSpan(), spec))
             {
                 return false;
             }

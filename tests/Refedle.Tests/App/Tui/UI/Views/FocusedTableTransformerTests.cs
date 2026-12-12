@@ -23,7 +23,7 @@ public sealed class FocusedTableTransformerTests
         TableSchema schema = MakeJsonArraySchema(("name", ColumnType.Text));
 
         // Act
-        Func<FocusedTableTransformer> act = () => FocusedTableTransformer.Create(null!, schema, [], FilterRevealThreshold);
+        Func<FocusedTableTransformer> act = () => FocusedTableTransformer.Create(null!, [], schema, [], FilterRevealThreshold);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -36,7 +36,7 @@ public sealed class FocusedTableTransformerTests
         StringRowsFakeTableSource source = new([["[0]", "A"]], ["#", "name"]);
 
         // Act
-        Func<FocusedTableTransformer> act = () => FocusedTableTransformer.Create(source, null!, [], FilterRevealThreshold);
+        Func<FocusedTableTransformer> act = () => FocusedTableTransformer.Create(source, source.Rows, null!, [], FilterRevealThreshold);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -50,7 +50,7 @@ public sealed class FocusedTableTransformerTests
         TableSchema schema = MakeJsonArraySchema(("name", ColumnType.Text));
 
         // Act
-        Func<FocusedTableTransformer> act = () => FocusedTableTransformer.Create(source, schema, null!, FilterRevealThreshold);
+        Func<FocusedTableTransformer> act = () => FocusedTableTransformer.Create(source, source.Rows, schema, null!, FilterRevealThreshold);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -74,7 +74,7 @@ public sealed class FocusedTableTransformerTests
         TableSchema schema = MakeJsonArraySchema(("name", ColumnType.Text), ("val", ColumnType.WholeNumber));
 
         // Act
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, [], FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, [], FilterRevealThreshold);
 
         // Assert
         transformer.ColumnNames.Should().Equal("#", "name (text)", "val (number)");
@@ -102,7 +102,7 @@ public sealed class FocusedTableTransformerTests
         ];
 
         // Act
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, actions, FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions, FilterRevealThreshold);
 
         // Assert
         transformer.ColumnNames.Should().Equal("#", "name (text)", "val (number)");
@@ -129,7 +129,7 @@ public sealed class FocusedTableTransformerTests
         IReadOnlyList<IMorphAction> actions = [new RenameColumnAction { OldName = "name", NewName = "label" }];
 
         // Act
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, actions, FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions, FilterRevealThreshold);
 
         // Assert
         transformer.ColumnNames.Should().Equal("#", "label (text)", "val (number)");
@@ -157,7 +157,7 @@ public sealed class FocusedTableTransformerTests
         IReadOnlyList<IMorphAction> actions = [new DeleteColumnAction { ColumnName = "name" }];
 
         // Act
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, actions, FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions, FilterRevealThreshold);
 
         // Assert
         transformer.ColumnNames.Should().Equal("#", "val (number)");
@@ -185,7 +185,7 @@ public sealed class FocusedTableTransformerTests
             [new CastColumnAction { ColumnName = "val", TargetType = ColumnType.FloatingPoint }];
 
         // Act
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, actions, FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions, FilterRevealThreshold);
 
         // Assert
         transformer.ColumnNames.Should().Equal("#", "name (text)", "val (float)");
@@ -213,7 +213,7 @@ public sealed class FocusedTableTransformerTests
             [FilterAction.Create("name", FilterOperator.Equals, ComparisonType.Text, "B").Value];
 
         // Act
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, actions, FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions, FilterRevealThreshold);
         FocusedTableFilterRowIndexer indexer = transformer.FilterRowIndexer.Should().BeOfType<FocusedTableFilterRowIndexer>().Subject;
         await indexer.BuildIndexAsync(CancellationToken.None);
 
@@ -244,7 +244,7 @@ public sealed class FocusedTableTransformerTests
         ];
 
         // Act
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, actions, FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions, FilterRevealThreshold);
         FocusedTableFilterRowIndexer indexer = transformer.FilterRowIndexer.Should().BeOfType<FocusedTableFilterRowIndexer>().Subject;
         await indexer.BuildIndexAsync(CancellationToken.None);
 
@@ -274,7 +274,7 @@ public sealed class FocusedTableTransformerTests
         ];
 
         // Act
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, actions, FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions, FilterRevealThreshold);
         FocusedTableFilterRowIndexer indexer = transformer.FilterRowIndexer.Should().BeOfType<FocusedTableFilterRowIndexer>().Subject;
         await indexer.BuildIndexAsync(CancellationToken.None);
 
@@ -301,7 +301,7 @@ public sealed class FocusedTableTransformerTests
             [FilterAction.Create("val", FilterOperator.GreaterThan, ComparisonType.Number, "20").Value];
 
         // Act
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, actions, FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions, FilterRevealThreshold);
         FocusedTableFilterRowIndexer indexer = transformer.FilterRowIndexer.Should().BeOfType<FocusedTableFilterRowIndexer>().Subject;
         await indexer.BuildIndexAsync(CancellationToken.None);
 
@@ -328,7 +328,7 @@ public sealed class FocusedTableTransformerTests
             [FilterAction.Create("val", FilterOperator.GreaterThan, ComparisonType.Timestamp, "2024-06-15").Value];
 
         // Act
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, actions, FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions, FilterRevealThreshold);
         FocusedTableFilterRowIndexer indexer = transformer.FilterRowIndexer.Should().BeOfType<FocusedTableFilterRowIndexer>().Subject;
         await indexer.BuildIndexAsync(CancellationToken.None);
 
@@ -345,7 +345,7 @@ public sealed class FocusedTableTransformerTests
         TableSchema schema = MakeJsonArraySchema(("name", ColumnType.Text));
 
         // Act
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, [], FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, [], FilterRevealThreshold);
 
         // Assert
         transformer.FilterRowIndexer.Should().BeNull();
@@ -367,7 +367,7 @@ public sealed class FocusedTableTransformerTests
             [FilterAction.Create("name", FilterOperator.Equals, ComparisonType.Text, "B").Value];
 
         // Act
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, actions, FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions, FilterRevealThreshold);
 
         // Assert
         transformer.FilterRowIndexer.Should().NotBeNull();
@@ -393,7 +393,7 @@ public sealed class FocusedTableTransformerTests
         IReadOnlyList<IMorphAction> actions = [new FillColumnAction { ColumnName = "val", Value = "N/A" }];
 
         // Act
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, actions, FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions, FilterRevealThreshold);
 
         // Assert
         transformer.ColumnNames.Should().Equal("#", "name (text)", "val (text)");
@@ -426,7 +426,7 @@ public sealed class FocusedTableTransformerTests
         ];
 
         // Act
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, actions, FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions, FilterRevealThreshold);
 
         // Assert
         transformer.ColumnNames.Should().Equal("#", "created_at (datetime)");
@@ -458,7 +458,7 @@ public sealed class FocusedTableTransformerTests
         ];
 
         // Act
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, actions, FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions, FilterRevealThreshold);
         object hash = transformer[0, 0];
         object targeted = transformer[0, 1];
         object untouched = transformer[0, 2];
@@ -489,7 +489,7 @@ public sealed class FocusedTableTransformerTests
         ];
 
         // Act
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, actions, FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions, FilterRevealThreshold);
 
         // Assert
         transformer[0, 0].Should().Be("[0]");
@@ -516,7 +516,7 @@ public sealed class FocusedTableTransformerTests
             ["#", "name", "val"]
         );
         TableSchema schema = MakeJsonArraySchema(("name", ColumnType.Text), ("val", ColumnType.WholeNumber));
-        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, [], FilterRevealThreshold);
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, [], FilterRevealThreshold);
 
         // Act
         Func<object> act = () => _ = transformer[row, col];
@@ -536,7 +536,7 @@ public sealed class FocusedTableTransformerTests
             ["#", "name", "val"]
         );
         TableSchema schema = MakeJsonArraySchema(("name", ColumnType.Text), ("val", ColumnType.WholeNumber));
-        FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, schema, [], FilterRevealThreshold);
+        FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, [], FilterRevealThreshold);
         transformer.Dispose();
 
         // Act
