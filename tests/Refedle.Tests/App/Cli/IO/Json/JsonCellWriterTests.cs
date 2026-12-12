@@ -88,6 +88,11 @@ public sealed class JsonCellWriterTests
     [InlineData("(5.5)", """{"value":"(5.5)"}""")]
     [InlineData("5-", """{"value":"5-"}""")]
     [InlineData("¤5", """{"value":"¤5"}""")]
+    [InlineData("NaN", """{"value":"NaN"}""")]
+    [InlineData("infinity", """{"value":"infinity"}""")]
+    [InlineData("-Infinity", """{"value":"-Infinity"}""")]
+    [InlineData("1e400", """{"value":"1e400"}""")]
+    [InlineData("-1e400", """{"value":"-1e400"}""")]
     public void WriteCellData_ClassifiedFloatingPointLikeText_WritesExpectedJson(string value, string expected)
     {
         // Arrange — the encoding comes from the classifier, as in the CLI pipeline

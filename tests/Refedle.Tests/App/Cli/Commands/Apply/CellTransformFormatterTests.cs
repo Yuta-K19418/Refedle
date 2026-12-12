@@ -48,6 +48,27 @@ public sealed class CellTransformFormatterTests
         result.Encoding.Should().Be(CellEncoding.Numeric);
     }
 
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("-Infinity")]
+    [InlineData("1e400")]
+    public void TryFormat_WithFillSpec_NonFiniteNumericValue_ReturnsPlainTextValueCell(string fillValue)
+    {
+        // Arrange
+        CellData cell = new("original", CellPresence.Value);
+        FillSpec transform = new(fillValue);
+
+        // Act
+        bool success = CellTransformFormatter.TryFormat(transform, cell, out CellData result, out string? reason);
+
+        // Assert
+        success.Should().BeTrue();
+        reason.Should().BeEmpty();
+        result.Value.ToString().Should().Be(fillValue);
+        result.Presence.Should().Be(CellPresence.Value);
+        result.Encoding.Should().Be(CellEncoding.PlainText);
+    }
+
     [Fact]
     public void TryFormat_WithFillSpec_BooleanValue_ReturnsBooleanValueCell()
     {

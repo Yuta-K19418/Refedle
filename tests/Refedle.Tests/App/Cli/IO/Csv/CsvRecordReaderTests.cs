@@ -17,6 +17,8 @@ public sealed class CsvRecordReaderTests
     [InlineData("TRUE", CellEncoding.Boolean)]
     [InlineData("hello", CellEncoding.PlainText)]
     [InlineData("", CellEncoding.PlainText)]
+    [InlineData("NaN", CellEncoding.PlainText)]
+    [InlineData("1e400", CellEncoding.PlainText)]
     internal async Task GetCellData_CsvText_ReturnsValuePresenceAndClassifiedEncoding(string input, CellEncoding expectedEncoding)
     {
         // Arrange
