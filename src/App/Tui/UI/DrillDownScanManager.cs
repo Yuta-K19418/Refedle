@@ -23,6 +23,7 @@ namespace Refedle.App.Tui.UI;
 internal sealed class DrillDownScanManager : IDisposable
 {
     private readonly Action<Action> _uiThreadInvoke;
+    private readonly Func<CancellationToken> _getFileSessionToken;
     private readonly Action<View> _swapView;
     private readonly Action _refreshStatusBarHints;
     private readonly Action<string> _showError;
@@ -32,18 +33,21 @@ internal sealed class DrillDownScanManager : IDisposable
 
     internal DrillDownScanManager(
         Action<Action> uiThreadInvoke,
+        Func<CancellationToken> getFileSessionToken,
         Action<View> swapView,
         Action refreshStatusBarHints,
         Action<string> showError,
         Action restoreViewBeforeScan)
     {
         ArgumentNullException.ThrowIfNull(uiThreadInvoke);
+        ArgumentNullException.ThrowIfNull(getFileSessionToken);
         ArgumentNullException.ThrowIfNull(swapView);
         ArgumentNullException.ThrowIfNull(refreshStatusBarHints);
         ArgumentNullException.ThrowIfNull(showError);
         ArgumentNullException.ThrowIfNull(restoreViewBeforeScan);
 
         _uiThreadInvoke = uiThreadInvoke;
+        _getFileSessionToken = getFileSessionToken;
         _swapView = swapView;
         _refreshStatusBarHints = refreshStatusBarHints;
         _showError = showError;
@@ -57,6 +61,8 @@ internal sealed class DrillDownScanManager : IDisposable
     /// Shows the loading view, then runs <paramref name="scanAsync"/> and queues how it ended to the UI
     /// thread. Nothing runs when this was disposed before the view was shown. A thrown scan shows its error here and is not rethrown, so no caller shows it again.
     /// A cancellation is rethrown unless the user caused it through <see cref="Cancel"/>.
+    /// A result or failure of a scan whose file session was replaced meanwhile (another file was opened)
+    /// is discarded, so it never changes the new file's view or state.
     /// </summary>
     /// <param name="scanAsync">Runs the scan with a token that only <see cref="Cancel"/> cancels.</param>
     /// <param name="applyResult">Applies the scan's result on the UI thread.</param>
@@ -82,8 +88,8 @@ internal sealed class DrillDownScanManager : IDisposable
         {
             End(session);
 
-            // The user can cancel after the scan finished but before this runs.
-            if (session.IsCanceledByUser)
+            // The user can cancel, or another file can be opened, after the scan finished but before this runs.
+            if (session.IsCanceledByUser || session.IsFileSessionReplaced)
             {
                 return;
             }
@@ -127,6 +133,8 @@ internal sealed class DrillDownScanManager : IDisposable
             return false;
         }
 
+        // Captured here, on the UI thread, so a later file switch is told apart from this scan's start.
+        session.BindFileSession(_getFileSessionToken());
         _session = session;
         _swapView(LoadingView.Create("Scanning…"));
         _refreshStatusBarHints();
@@ -188,7 +196,7 @@ internal sealed class DrillDownScanManager : IDisposable
     {
         End(session);
 
-        if (_disposed || session.IsCanceledByUser)
+        if (_disposed || session.IsCanceledByUser || session.IsFileSessionReplaced)
         {
             return;
         }

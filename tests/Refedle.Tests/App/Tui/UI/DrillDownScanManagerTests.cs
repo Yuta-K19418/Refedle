@@ -4,6 +4,8 @@ using Refedle.App.Tui;
 using Refedle.App.Tui.UI;
 using Refedle.App.Tui.UI.Views;
 using Refedle.Engine;
+using Refedle.Engine.Models;
+using Refedle.Engine.Types;
 using Terminal.Gui.ViewBase;
 
 namespace Refedle.Tests.App.Tui.UI;
@@ -336,16 +338,121 @@ public sealed class DrillDownScanManagerTests
         harness.Manager.IsScanRunning.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task RunAsync_WhenFileSessionReplacedAfterScanReturnsResult_DiscardsResultAndEndsScan()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+
+        // Act
+        scan.SetResult(Results.Success(Harness.CreateEmptyDrillDown()));
+        await run;
+        harness.ReplaceFileSession();
+        harness.RunQueued();
+
+        // Assert
+        harness.AppliedResults.Should().BeEmpty();
+        harness.Errors.Should().BeEmpty();
+        harness.Manager.IsScanRunning.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenFileSessionReplacedWhileScanRunsButScanSucceeds_DiscardsResult()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+
+        // Act
+        harness.ReplaceFileSession();
+        scan.SetResult(Results.Success(Harness.CreateEmptyDrillDown()));
+        await run;
+        harness.RunQueued();
+
+        // Assert
+        harness.AppliedResults.Should().BeEmpty();
+        harness.Errors.Should().BeEmpty();
+        harness.Manager.IsScanRunning.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenFileSessionReplacedAfterScanReturnsFailure_DoesNotApplyFailure()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+
+        // Act
+        scan.SetResult(Results.Failure<DrillDownState>("none"));
+        await run;
+        harness.ReplaceFileSession();
+        harness.RunQueued();
+
+        // Assert
+        harness.AppliedResults.Should().BeEmpty();
+        harness.Errors.Should().BeEmpty();
+        harness.Manager.IsScanRunning.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenFileSessionReplacedAfterScanThrows_ShowsNoErrorAndEndsScan()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+
+        // Act
+        scan.SetException(new InvalidOperationException("scan broke"));
+        await run;
+        harness.ReplaceFileSession();
+        harness.RunQueued();
+
+        // Assert
+        harness.Errors.Should().BeEmpty();
+        harness.Manager.IsScanRunning.Should().BeFalse();
+        harness.RunningAtEachHintRefresh.Should().Equal(true);
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenFileSessionReplacedWhileBeginIsQueued_AppliesNewSessionResult()
+    {
+        // Arrange — Begin is still queued, so the replacement happens before the token is captured
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        (Task run, Task started) = harness.StartQueued(scan);
+
+        // Act
+        harness.ReplaceFileSession();
+        harness.RunNext();
+        await started;
+        scan.SetResult(Results.Failure<DrillDownState>("new session"));
+        await run;
+        harness.RunQueued();
+
+        // Assert
+        harness.AppliedResults.Should().ContainSingle().Which.Error.Should().Be("new session");
+        harness.Errors.Should().BeEmpty();
+        harness.Manager.IsScanRunning.Should().BeFalse();
+    }
+
     // The manager with a UI queue that runs only when the test says so, unless set to run inline.
     private sealed class Harness : IDisposable
     {
         // A scan resumed on a worker thread queues its end while the test thread runs the queue.
         private readonly ConcurrentQueue<Action> _queued = new();
+        // The last one is the current file session, whose token the manager reads when a scan begins.
+        private readonly List<CancellationTokenSource> _fileSessions = [new()];
 
         public Harness()
         {
             Manager = new DrillDownScanManager(
                 Dispatch,
+                () => _fileSessions[^1].Token,
                 view =>
                 {
                     SwappedViews.Add(view);
@@ -377,6 +484,13 @@ public sealed class DrillDownScanManagerTests
         public bool RunsInline { get; set; }
 
         public Exception? ShowErrorFailure { get; init; }
+
+        // Stands for opening another file: cancels the current session and installs a fresh one.
+        public void ReplaceFileSession()
+        {
+            _fileSessions[^1].Cancel();
+            _fileSessions.Add(new CancellationTokenSource());
+        }
 
         // Starts the scan and runs the UI queue, so the loading view is shown and the scan has begun.
         public async Task<Task> StartAsync(TaskCompletionSource<Result<DrillDownState>> scan)
@@ -417,6 +531,17 @@ public sealed class DrillDownScanManagerTests
             scan.SetResult(Results.Failure<DrillDownState>("none"));
         }
 
+        // The smallest state a successful scan can return; the tests using it discard it before it is read.
+        public static DrillDownState CreateEmptyDrillDown()
+        {
+            TableSchema schema = new()
+            {
+                SourceFormat = DataFormat.JsonArray,
+                Columns = [new ColumnSchema { Name = "name", Type = ColumnType.Text }],
+            };
+            return new DrillDownState([], schema, ViewMode.JsonArrayTree, KeyPath: [], ActionStack: []);
+        }
+
         // Runs exactly the oldest queued callback, so a test decides when each step happens.
         public void RunNext()
         {
@@ -439,6 +564,11 @@ public sealed class DrillDownScanManagerTests
         public void Dispose()
         {
             Manager.Dispose();
+            foreach (CancellationTokenSource fileSession in _fileSessions)
+            {
+                fileSession.Dispose();
+            }
+
             foreach (View view in SwappedViews)
             {
                 view.Dispose();
