@@ -549,9 +549,9 @@ internal sealed class ViewManager : IDisposable
     }
 
     /// <summary>
-    /// Returns from <see cref="ViewMode.FocusedTable"/> to the tree mode the active DrillDown was
-    /// entered from, rebuilding that tree from its cached backing data on <see cref="AppState"/>.
-    /// A no-op when there is no active DrillDown session.
+    /// Returns from <see cref="ViewMode.FocusedTable"/> to the active DrillDown's previous tree mode
+    /// (the tree it was entered from, else the file format's tree), rebuilding that tree from its
+    /// cached backing data on <see cref="AppState"/>. A no-op when there is no active DrillDown session.
     /// </summary>
     internal void ReturnFromDrillDown()
     {
