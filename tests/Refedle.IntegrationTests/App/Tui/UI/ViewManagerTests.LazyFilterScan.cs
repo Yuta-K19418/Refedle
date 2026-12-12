@@ -284,6 +284,7 @@ public sealed partial class ViewManagerTests
         public long BytesRead => 1000;
         public long TotalRows => _totalRows;
         public bool IsIndexingCompleted { get; private set; }
+        public IndexingStatus IndexingStatus => IsIndexingCompleted ? new IndexingSucceeded() : new IndexingRunning();
 
         public void AddRows(long rows) => _totalRows += rows;
 

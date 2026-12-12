@@ -249,6 +249,12 @@ internal sealed class FileDialogHandler
 
             _app.Invoke(() =>
             {
+                // The error screen for a failed index may already be shown; do not replace it.
+                if (indexer.IndexingStatus is IndexingFailed)
+                {
+                    return;
+                }
+
                 _state.EnterJsonLinesTree();
                 _viewManager.SwitchToJsonLinesTree(indexer);
             });
@@ -274,6 +280,12 @@ internal sealed class FileDialogHandler
 
             _app.Invoke(() =>
             {
+                // The error screen for a failed index may already be shown; do not replace it.
+                if (indexer.IndexingStatus is IndexingFailed)
+                {
+                    return;
+                }
+
                 _state.EnterJsonArrayTree();
                 _viewManager.SwitchToJsonArrayTree(indexer);
             });

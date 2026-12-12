@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Refedle.Engine.IO;
 using Refedle.Engine.IO.Csv;
 
 namespace Refedle.Tests.Engine.IO.Csv;
@@ -435,5 +436,186 @@ public sealed partial class DataRowIndexerTests
 
         // Assert
         indexer.FileSize.Should().Be(expectedFileSize);
+    }
+
+    [Fact]
+    public void BuildIndex_WhenFileDoesNotExist_RecordsIndexingFailure()
+    {
+        // Arrange — _testFilePath is never created, so BuildIndex fails on FileInfo.Length
+        DataRowIndexer indexer = new(_testFilePath);
+
+        // Act
+        Action act = () => indexer.BuildIndex();
+
+        // Assert
+        FileNotFoundException thrown = act.Should().Throw<FileNotFoundException>().Which;
+        indexer.IsIndexingCompleted.Should().BeTrue();
+        indexer.IndexingStatus.Should().BeOfType<IndexingFailed>().Which.Reason.Should().BeSameAs(thrown);
+    }
+
+    [Fact]
+    public void BuildIndex_WhenFileDoesNotExist_RecordsFailureBeforeRaisingNotifications()
+    {
+        // Arrange — _testFilePath is never created, so BuildIndex fails on FileInfo.Length
+        DataRowIndexer indexer = new(_testFilePath);
+        IndexingStatus? statusAtFirstCheckpoint = null;
+        IndexingStatus? statusAtBuildIndexCompleted = null;
+        bool? completedAtFirstCheckpoint = null;
+        bool? completedAtBuildIndexCompleted = null;
+        indexer.FirstCheckpointReached += () =>
+        {
+            statusAtFirstCheckpoint = indexer.IndexingStatus;
+            completedAtFirstCheckpoint = indexer.IsIndexingCompleted;
+        };
+        indexer.BuildIndexCompleted += () =>
+        {
+            statusAtBuildIndexCompleted = indexer.IndexingStatus;
+            completedAtBuildIndexCompleted = indexer.IsIndexingCompleted;
+        };
+
+        // Act
+        Action act = () => indexer.BuildIndex();
+
+        // Assert
+        act.Should().Throw<FileNotFoundException>();
+        statusAtFirstCheckpoint.Should().BeOfType<IndexingFailed>().Which.Reason.Should().BeOfType<FileNotFoundException>();
+        statusAtBuildIndexCompleted.Should().BeOfType<IndexingFailed>().Which.Reason.Should().BeOfType<FileNotFoundException>();
+        completedAtFirstCheckpoint.Should().BeTrue();
+        completedAtBuildIndexCompleted.Should().BeTrue();
+    }
+
+    [Fact]
+    public void BuildIndex_WhenCancelled_ReportsIndexingSucceeded()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, "col1,col2\nv1,d1\n");
+        using CancellationTokenSource cts = new();
+        cts.Cancel();
+        DataRowIndexer indexer = new(_testFilePath);
+
+        // Act
+        Action act = () => indexer.BuildIndex(cts.Token);
+
+        // Assert
+        act.Should().Throw<OperationCanceledException>();
+        indexer.IsIndexingCompleted.Should().BeTrue();
+        indexer.IndexingStatus.Should().BeOfType<IndexingSucceeded>();
+    }
+
+    [Fact]
+    public void BuildIndex_WhenSucceeded_ReportsIndexingSucceeded()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, "col1,col2\nv1,d1\n");
+        DataRowIndexer indexer = new(_testFilePath);
+
+        // Act
+        indexer.BuildIndex();
+
+        // Assert
+        indexer.IsIndexingCompleted.Should().BeTrue();
+        indexer.IndexingStatus.Should().BeOfType<IndexingSucceeded>();
+    }
+
+    [Fact]
+    public void IndexingStatus_BeforeBuildIndex_IsRunning()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, "col1,col2\nv1,d1\n");
+        DataRowIndexer indexer = new(_testFilePath);
+
+        // Act
+        IndexingStatus status = indexer.IndexingStatus;
+        bool isIndexingCompleted = indexer.IsIndexingCompleted;
+
+        // Assert
+        status.Should().BeOfType<IndexingRunning>();
+        isIndexingCompleted.Should().BeFalse();
+    }
+
+    [Fact]
+    public void BuildIndex_WhenSucceeded_ReportsSucceededBeforeRaisingNotifications()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, "col1,col2\nv1,d1\n");
+        DataRowIndexer indexer = new(_testFilePath);
+        IndexingStatus? statusAtFirstCheckpoint = null;
+        IndexingStatus? statusAtBuildIndexCompleted = null;
+        indexer.FirstCheckpointReached += () => statusAtFirstCheckpoint = indexer.IndexingStatus;
+        indexer.BuildIndexCompleted += () => statusAtBuildIndexCompleted = indexer.IndexingStatus;
+
+        // Act
+        indexer.BuildIndex();
+
+        // Assert
+        statusAtFirstCheckpoint.Should().BeOfType<IndexingSucceeded>();
+        statusAtBuildIndexCompleted.Should().BeOfType<IndexingSucceeded>();
+    }
+
+    [Fact]
+    public void BuildIndex_WhenCancelled_ReportsSucceededBeforeRaisingNotifications()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, "col1,col2\nv1,d1\n");
+        DataRowIndexer indexer = new(_testFilePath);
+        using CancellationTokenSource cts = new();
+        cts.Cancel();
+        IndexingStatus? statusAtFirstCheckpoint = null;
+        IndexingStatus? statusAtBuildIndexCompleted = null;
+        indexer.FirstCheckpointReached += () => statusAtFirstCheckpoint = indexer.IndexingStatus;
+        indexer.BuildIndexCompleted += () => statusAtBuildIndexCompleted = indexer.IndexingStatus;
+
+        // Act
+        Action act = () => indexer.BuildIndex(cts.Token);
+
+        // Assert
+        act.Should().Throw<OperationCanceledException>();
+        statusAtFirstCheckpoint.Should().BeOfType<IndexingSucceeded>();
+        statusAtBuildIndexCompleted.Should().BeOfType<IndexingSucceeded>();
+    }
+
+    [Fact]
+    public void BuildIndex_AtFirstCheckpointDuringBuild_ReportsRunning()
+    {
+        // Arrange
+        string content = "col1,col2\n" + string.Concat(Enumerable.Range(0, 1500).Select(i => $"v{i},d{i}\n"));
+        File.WriteAllText(_testFilePath, content);
+        DataRowIndexer indexer = new(_testFilePath);
+        IndexingStatus? statusAtFirstCheckpoint = null;
+        bool? completedAtFirstCheckpoint = null;
+        indexer.FirstCheckpointReached += () =>
+        {
+            statusAtFirstCheckpoint = indexer.IndexingStatus;
+            completedAtFirstCheckpoint = indexer.IsIndexingCompleted;
+        };
+
+        // Act
+        indexer.BuildIndex();
+
+        // Assert
+        statusAtFirstCheckpoint.Should().BeOfType<IndexingRunning>();
+        completedAtFirstCheckpoint.Should().BeFalse();
+        indexer.IndexingStatus.Should().BeOfType<IndexingSucceeded>();
+    }
+
+    [Fact]
+    public void BuildIndex_WhenFirstCheckpointSubscriberThrows_StillRaisesBuildIndexCompleted()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, "col1,col2\nv1,d1\n");
+        DataRowIndexer indexer = new(_testFilePath);
+        InvalidOperationException subscriberFailure = new("boom");
+        bool completed = false;
+        indexer.FirstCheckpointReached += () => throw subscriberFailure;
+        indexer.BuildIndexCompleted += () => completed = true;
+
+        // Act
+        Exception? thrown = Record.Exception(() => indexer.BuildIndex());
+
+        // Assert
+        thrown.Should().BeSameAs(subscriberFailure);
+        indexer.IndexingStatus.Should().BeOfType<IndexingSucceeded>();
+        indexer.IsIndexingCompleted.Should().BeTrue();
+        completed.Should().BeTrue();
     }
 }

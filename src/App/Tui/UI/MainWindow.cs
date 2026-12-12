@@ -117,9 +117,14 @@ internal sealed class MainWindow : Window
 
         // Unsubscribing cannot cancel notifications already queued via Invoke, so each handler
         // binds its source indexer and re-checks it on the UI thread before touching the overlay.
+        bool isActiveIndexer() => ReferenceEquals(_activeIndexer, indexer);
+        // A newly selected file cancels the session before its own indexer replaces this one.
+        CancellationToken sessionToken = _state.Cts.Token;
+        bool canShowFailure() => isActiveIndexer() && !sessionToken.IsCancellationRequested;
+
         _onProgressChanged = (bytesRead, fileSize) => _app.Invoke(() =>
         {
-            if (!ReferenceEquals(_activeIndexer, indexer))
+            if (!isActiveIndexer())
             {
                 return;
             }
@@ -128,12 +133,13 @@ internal sealed class MainWindow : Window
         });
         _onBuildIndexCompleted = () => _app.Invoke(() =>
         {
-            if (!ReferenceEquals(_activeIndexer, indexer))
+            if (!isActiveIndexer())
             {
                 return;
             }
 
             _indexingOverlay.Dismiss();
+            ShowIndexingFailure(indexer, canShowFailure);
             _viewManager.RefreshStatusBarHints();
         });
         _activeIndexer = indexer;
@@ -141,6 +147,14 @@ internal sealed class MainWindow : Window
         indexer.BuildIndexCompleted += _onBuildIndexCompleted;
 
         _indexingOverlay.Update(indexer.BytesRead, indexer.FileSize);
+    }
+
+    private void ShowIndexingFailure(IRowIndexer indexer, Func<bool> canShowFailure)
+    {
+        if (canShowFailure() && indexer.IndexingStatus is IndexingFailed failed)
+        {
+            _viewManager.ShowError($"Error building row index: {failed.Reason.Message}");
+        }
     }
 
     /// <summary>
