@@ -1,5 +1,6 @@
 using System.Text;
 using AwesomeAssertions;
+using Refedle.Engine.IO;
 using Refedle.Engine.IO.Json;
 
 namespace Refedle.Tests.Engine.IO.Json;
