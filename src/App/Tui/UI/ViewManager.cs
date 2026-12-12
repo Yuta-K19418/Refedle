@@ -98,6 +98,7 @@ internal sealed class ViewManager : IDisposable
             GetCurrentView);
         _drillDownScanManager = new DrillDownScanManager(
             uiThreadInvoke,
+            () => state.Cts.Token,
             SwapView,
             RefreshStatusBarHints,
             ShowError,
