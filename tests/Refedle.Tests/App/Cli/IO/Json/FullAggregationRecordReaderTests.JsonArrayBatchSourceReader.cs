@@ -182,8 +182,8 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
     [Fact]
     public async Task EvaluateFilters_NullJsonValue_ReturnsFalse()
     {
-        // Arrange — JSON null extracts to the "<null>" sentinel, which the reader rejects.
-        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "anything")];
+        // Arrange — JSON null has Null presence, which the reader rejects.
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.NotEquals, "a")];
         using FullAggregationRecordReader<JsonArrayBatchSourceReader> reader = await BuildReaderAsync(["""{"v":null}"""], KeyPath(), ["v"], filters);
         await reader.MoveNextAsync(default);
 
@@ -194,11 +194,28 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
         matched.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData("<null>")]
+    [InlineData("<error>")]
+    public async Task EvaluateFilters_LiteralPlaceholderString_IsEvaluatedAsRealValue(string literal)
+    {
+        // Arrange — the string is an ordinary value, so NotEquals "a" matches it
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.NotEquals, "a")];
+        using FullAggregationRecordReader<JsonArrayBatchSourceReader> reader = await BuildReaderAsync([$$"""{"v":"{{literal}}"}"""], KeyPath(), ["v"], filters);
+        await reader.MoveNextAsync(default);
+
+        // Act
+        bool matched = reader.EvaluateFilters();
+
+        // Assert
+        matched.Should().BeTrue();
+    }
+
     [Fact]
     public async Task EvaluateFilters_FilterColumnMissingFromRow_ReturnsFalse()
     {
-        // Arrange — "v" is absent from the leaf object, so extraction yields a rejected sentinel.
-        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "anything")];
+        // Arrange — "v" is absent from the leaf object, so the cell has Missing presence, which the reader rejects.
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.NotEquals, "a")];
         using FullAggregationRecordReader<JsonArrayBatchSourceReader> reader = await BuildReaderAsync(["""{"orders":[{"other":1}]}"""], KeyPath("orders"), ["v"], filters);
         await reader.MoveNextAsync(default);
 

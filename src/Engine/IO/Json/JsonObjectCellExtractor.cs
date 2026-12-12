@@ -27,15 +27,17 @@ public static class JsonObjectCellExtractor
     /// <param name="lineBytes">Raw bytes of a single JSON Lines row.</param>
     /// <param name="columnNameUtf8">Pre-encoded UTF-8 bytes of the target column name.</param>
     /// <returns>
-    /// String representation of the cell value.
-    /// Returns "&lt;null&gt;" for missing keys or JSON null.
-    /// Returns "&lt;error&gt;" for malformed JSON.
+    /// The cell's <see cref="CellPresence"/> and its display text.
+    /// JSON null yields (<see cref="CellPresence.Null"/>, "&lt;null&gt;"), a missing key
+    /// (<see cref="CellPresence.Missing"/>, "&lt;null&gt;"), and malformed JSON
+    /// (<see cref="CellPresence.Invalid"/>, "&lt;error&gt;"). Any other value is
+    /// <see cref="CellPresence.Value"/> with its text, even when that text is "&lt;null&gt;".
     /// </returns>
-    public static string ExtractCell(ReadOnlySpan<byte> lineBytes, ReadOnlySpan<byte> columnNameUtf8)
+    public static (CellPresence presence, string text) ExtractCell(ReadOnlySpan<byte> lineBytes, ReadOnlySpan<byte> columnNameUtf8)
     {
         if (lineBytes.IsEmpty)
         {
-            return ErrorValue;
+            return (CellPresence.Invalid, ErrorValue);
         }
 
         try
@@ -44,7 +46,7 @@ public static class JsonObjectCellExtractor
 
             if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
             {
-                return ErrorValue;
+                return (CellPresence.Invalid, ErrorValue);
             }
 
             while (reader.Read())
@@ -67,34 +69,34 @@ public static class JsonObjectCellExtractor
 
                 if (!reader.Read())
                 {
-                    return ErrorValue;
+                    return (CellPresence.Invalid, ErrorValue);
                 }
 
                 return FormatValue(ref reader);
             }
 
-            return NullValue;
+            return (CellPresence.Missing, NullValue);
         }
         catch (JsonException)
         {
-            return ErrorValue;
+            return (CellPresence.Invalid, ErrorValue);
         }
     }
 
-    private static string FormatValue(ref Utf8JsonReader reader)
+    private static (CellPresence presence, string text) FormatValue(ref Utf8JsonReader reader)
     {
         // Numbers return the raw token text (e.g. "1.50", "1e3") so the original
         // notation is preserved; cast columns are reformatted by CellDisplayFormatter.
         return reader.TokenType switch
         {
-            JsonTokenType.Number => Encoding.UTF8.GetString(reader.ValueSpan),
-            JsonTokenType.String => StringUtility.DecodeJsonString(ref reader),
-            JsonTokenType.True => "True",
-            JsonTokenType.False => "False",
-            JsonTokenType.Null => NullValue,
-            JsonTokenType.StartObject => JsonByteExtractor.FormatObjectPreview(ref reader),
-            JsonTokenType.StartArray => JsonByteExtractor.FormatArrayPreview(ref reader),
-            _ => NullValue,
+            JsonTokenType.Number => (CellPresence.Value, Encoding.UTF8.GetString(reader.ValueSpan)),
+            JsonTokenType.String => (CellPresence.Value, StringUtility.DecodeJsonString(ref reader)),
+            JsonTokenType.True => (CellPresence.Value, "True"),
+            JsonTokenType.False => (CellPresence.Value, "False"),
+            JsonTokenType.Null => (CellPresence.Null, NullValue),
+            JsonTokenType.StartObject => (CellPresence.Value, JsonByteExtractor.FormatObjectPreview(ref reader)),
+            JsonTokenType.StartArray => (CellPresence.Value, JsonByteExtractor.FormatArrayPreview(ref reader)),
+            _ => (CellPresence.Invalid, ErrorValue),
         };
     }
 }

@@ -66,7 +66,7 @@ public sealed class FullAggregationRowExtractorTests
         IReadOnlyList<FocusedTableRow> rows = FullAggregationRowExtractor.ExtractRows(batch, KeyPath("tags"));
 
         // Assert
-        rows.Select(r => JsonObjectCellExtractor.ExtractCell(r.Bytes.Span, "value"u8)).Should().Equal(["x", "y"]);
+        rows.Select(r => JsonObjectCellExtractor.ExtractCell(r.Bytes.Span, "value"u8).text).Should().Equal(["x", "y"]);
     }
 
     [Fact]

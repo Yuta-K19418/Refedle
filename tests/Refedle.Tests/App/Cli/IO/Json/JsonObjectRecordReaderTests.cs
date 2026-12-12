@@ -155,13 +155,13 @@ public sealed class JsonObjectRecordReaderTests
         result.Should().BeFalse();
     }
 
-    // JSON null extracts to the "<null>" sentinel, which the reader rejects.
+    // JSON null has Null presence, which the reader rejects.
     [Fact]
     public async Task EvaluateFilters_NullJsonValue_ReturnsFalse()
     {
         // Arrange
         JsonRawBytes[] rows = [Row("""{"value":null}""")];
-        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "anything")];
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.NotEquals, "a")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
         using JsonObjectRecordReader reader = new(rows, inputColumnNames, outputSchema);
         await reader.MoveNextAsync(default);
@@ -173,13 +173,13 @@ public sealed class JsonObjectRecordReaderTests
         result.Should().BeFalse();
     }
 
-    // A non-object row extracts to the "<error>" sentinel, which the reader rejects.
+    // A non-object row has Invalid presence, which the reader rejects.
     [Fact]
     public async Task EvaluateFilters_MalformedRow_ReturnsFalse()
     {
         // Arrange
         JsonRawBytes[] rows = [Row("not valid json")];
-        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "anything")];
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.NotEquals, "a")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
         using JsonObjectRecordReader reader = new(rows, inputColumnNames, outputSchema);
         await reader.MoveNextAsync(default);
@@ -189,6 +189,25 @@ public sealed class JsonObjectRecordReaderTests
 
         // Assert
         result.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("<null>")]
+    [InlineData("<error>")]
+    public async Task EvaluateFilters_LiteralPlaceholderString_IsEvaluatedAsRealValue(string literal)
+    {
+        // Arrange — the string is an ordinary value, so NotEquals "a" matches it
+        JsonRawBytes[] rows = [Row($$"""{"value":"{{literal}}"}""")];
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.NotEquals, "a")];
+        (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
+        using JsonObjectRecordReader reader = new(rows, inputColumnNames, outputSchema);
+        await reader.MoveNextAsync(default);
+
+        // Act
+        bool result = reader.EvaluateFilters();
+
+        // Assert
+        result.Should().BeTrue();
     }
 
     // A filter whose source column index is absent from the input schema is ignored, not rejected.

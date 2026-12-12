@@ -66,7 +66,7 @@ internal sealed class FocusedTableSource : IExtendedTableSource
                 return _rows[rowIndex].HashValue;
             }
 
-            return JsonObjectCellExtractor.ExtractCell(_rows[rowIndex].Bytes.Span, _columnNamesUtf8[col - 1]);
+            return JsonObjectCellExtractor.ExtractCell(_rows[rowIndex].Bytes.Span, _columnNamesUtf8[col - 1]).text;
         }
     }
 }

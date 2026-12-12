@@ -140,7 +140,7 @@ public sealed class FilterRowIndexerTests : IDisposable
     [InlineData("not-json")]
     public async Task BuildIndexAsync_RowWithoutUsableCell_IsExcluded(string line)
     {
-        // Arrange — a row whose cell extracts to a sentinel is excluded before evaluation,
+        // Arrange — a row whose cell is null, absent or unreadable is excluded before evaluation,
         // whatever the operator is
         FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.NotEquals, "a");
 
@@ -166,13 +166,13 @@ public sealed class FilterRowIndexerTests : IDisposable
         FilterOperator op, string filterValue)
     {
         // Arrange — a null cell is excluded before evaluation whatever the operator is,
-        // even for operators whose text would match the "<null>" sentinel
+        // even for operators whose text would match "<null>"
         FilterSpec spec = new(0, ComparisonType.Text, op, filterValue);
 
         // Act
         FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(["{\"value\": null}"], spec);
 
-        // Assert — the sentinel row is excluded even for operators whose text would match
+        // Assert — the null row is excluded even for operators whose text would match
         filterIndexer.TotalMatchedRows.Should().Be(0);
     }
 
@@ -188,7 +188,7 @@ public sealed class FilterRowIndexerTests : IDisposable
             spec
         );
 
-        // Assert — the sentinel rows stay out of the index without shifting source rows
+        // Assert — the excluded rows stay out of the index without shifting source rows
         filterIndexer.TotalMatchedRows.Should().Be(2);
         filterIndexer.GetSourceRow(0).Should().Be(0);
         filterIndexer.GetSourceRow(1).Should().Be(3);
@@ -203,7 +203,7 @@ public sealed class FilterRowIndexerTests : IDisposable
         // Act
         FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(["{\"value\": \"\"}"], spec);
 
-        // Assert — an empty string cell is a value, not a sentinel, so it is still evaluated
+        // Assert — an empty string cell is a value, so it is still evaluated
         filterIndexer.TotalMatchedRows.Should().Be(1);
         filterIndexer.GetSourceRow(0).Should().Be(0);
     }
@@ -223,27 +223,96 @@ public sealed class FilterRowIndexerTests : IDisposable
     }
 
     [Theory]
-    [InlineData("<null>")]
-    [InlineData("<error>")]
-    public async Task BuildIndexAsync_LiteralSentinelString_IsExcluded(string sentinel)
+    [InlineData(FilterOperator.NotEquals, "a", 2)]
+    [InlineData(FilterOperator.NotContains, "a", 2)]
+    [InlineData(FilterOperator.Equals, "<null>", 1)]
+    [InlineData(FilterOperator.Equals, "<error>", 1)]
+    [InlineData(FilterOperator.Contains, "null", 1)]
+    [InlineData(FilterOperator.StartsWith, "<", 2)]
+    [InlineData(FilterOperator.EndsWith, ">", 2)]
+    public async Task BuildIndexAsync_LiteralNullOrErrorString_IsEvaluatedAsRealValue(
+        FilterOperator op, string filterValue, int expectedMatches)
     {
-        // Arrange — the sentinel match is textual, so a cell holding the literal text is
-        // excluded the same way as a real sentinel
-        FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.NotEquals, "a");
+        // Arrange — the strings "<null>" and "<error>" are ordinary values, not placeholders
+        FilterSpec spec = new(0, ComparisonType.Text, op, filterValue);
 
         // Act
         FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(
-            [$"{{\"value\": \"{sentinel}\"}}"],
+            ["{\"value\": \"<null>\"}", "{\"value\": \"<error>\"}"],
             spec
         );
 
         // Assert
-        filterIndexer.TotalMatchedRows.Should().Be(0);
+        filterIndexer.TotalMatchedRows.Should().Be(expectedMatches);
+    }
+
+    [Fact]
+    public async Task BuildIndexAsync_LiteralStringsBesideNullAndMissing_KeepsOnlyRealValues()
+    {
+        // Arrange
+        FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.NotEquals, "a");
+
+        // Act
+        FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(
+            [
+                "{\"value\": \"<null>\"}",
+                "{\"value\": null}",
+                "{\"other\": 1}",
+                "{\"value\": \"<error>\"}",
+                "not-json",
+            ],
+            spec
+        );
+
+        // Assert — only the two literal-string rows remain, at their source positions
+        filterIndexer.TotalMatchedRows.Should().Be(2);
+        filterIndexer.GetSourceRow(0).Should().Be(0);
+        filterIndexer.GetSourceRow(1).Should().Be(3);
+    }
+
+    [Theory]
+    [InlineData("x", 1, 0)]
+    [InlineData("", 0, -1)]
+    public async Task BuildIndexAsync_EmptyColumnName_MatchesOnlyRowsHoldingAValue(
+        string filterValue, int expectedMatches, int expectedFirstRow)
+    {
+        // Arrange — "" is a valid JSON property name; null and an absent property are excluded
+        FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.Equals, filterValue);
+
+        // Act
+        FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(
+            ["{\"\":\"x\"}", "{\"\":\"y\"}", "{\"\":null}", "{\"other\":1}"],
+            spec,
+            columnName: []
+        );
+
+        // Assert
+        filterIndexer.TotalMatchedRows.Should().Be(expectedMatches);
+        filterIndexer.GetSourceRow(0).Should().Be(expectedFirstRow);
+    }
+
+    [Fact]
+    public async Task BuildIndexAsync_EmptyColumnNameHoldingEmptyString_MatchesEqualsEmpty()
+    {
+        // Arrange
+        FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.Equals, "");
+
+        // Act
+        FilterRowIndexer filterIndexer = await BuildFilterIndexAsync(
+            ["{\"\":\"\"}", "{\"\":\"x\"}"],
+            spec,
+            columnName: []
+        );
+
+        // Assert
+        filterIndexer.TotalMatchedRows.Should().Be(1);
+        filterIndexer.GetSourceRow(0).Should().Be(0);
     }
 
     private async Task<FilterRowIndexer> BuildFilterIndexAsync(
         IReadOnlyList<string> lines,
-        FilterSpec spec
+        FilterSpec spec,
+        byte[]? columnName = null
     )
     {
         await File.WriteAllLinesAsync(_testFilePath, lines);
@@ -252,7 +321,7 @@ public sealed class FilterRowIndexerTests : IDisposable
         FilterRowIndexer filterIndexer = new(
             rowIndexer,
             _testFilePath,
-            ["value"u8.ToArray()],
+            [columnName ?? "value"u8.ToArray()],
             [spec]
         );
         await filterIndexer.BuildIndexAsync(CancellationToken.None);

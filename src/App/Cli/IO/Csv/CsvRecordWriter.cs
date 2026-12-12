@@ -1,5 +1,6 @@
 using System.Text;
 using Refedle.Engine;
+using Refedle.Engine.IO;
 
 namespace Refedle.App.Cli.IO.Csv;
 

@@ -1,6 +1,7 @@
 using System.Text;
 using Refedle.Engine;
 using Refedle.Engine.Filtering;
+using Refedle.Engine.IO;
 using Refedle.Engine.IO.Json;
 
 namespace Refedle.App.Cli.IO.Json;
@@ -72,14 +73,14 @@ internal struct JsonObjectRecordReader : IRecordReader
                 continue;
             }
 
-            string value = JsonObjectCellExtractor.ExtractCell(_currentRowBytes.Span, sourceColNameBytes.Span);
+            (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(_currentRowBytes.Span, sourceColNameBytes.Span);
 
-            if (value == "<null>" || value == "<error>")
+            if (presence != CellPresence.Value)
             {
                 return false;
             }
 
-            if (!FilterEvaluator.EvaluateFilter(value.AsSpan(), filter))
+            if (!FilterEvaluator.EvaluateFilter(text.AsSpan(), filter))
             {
                 return false;
             }

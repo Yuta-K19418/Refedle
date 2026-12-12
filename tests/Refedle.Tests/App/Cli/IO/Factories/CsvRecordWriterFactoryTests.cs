@@ -3,6 +3,7 @@ using Refedle.App.Cli.IO;
 using Refedle.App.Cli.IO.Csv;
 using Refedle.App.Cli.IO.Factories;
 using Refedle.Engine;
+using Refedle.Engine.IO;
 
 namespace Refedle.Tests.App.Cli.IO.Factories;
 
