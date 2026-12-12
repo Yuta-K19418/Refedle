@@ -62,6 +62,7 @@ public sealed class NumericParserTests
     [InlineData("1.5e10", 1.5e10)]
     [InlineData("-2.3E-5", -2.3e-5)]
     [InlineData(" 3.14 ", 3.14)]
+    [InlineData("9223372036854775808", 9223372036854775808.0)]
     public void TryParseFloatingPoint_Chars_ValidValues_ReturnsTrue(string input, double expected)
     {
         // Arrange
@@ -110,27 +111,6 @@ public sealed class NumericParserTests
 
         // Assert
         success.Should().BeTrue();
-    }
-
-    [Theory]
-    [InlineData("42", true)]
-    [InlineData("3.14", true)]
-    [InlineData("1,000", true)]
-    [InlineData("9223372036854775808", true)]
-    [InlineData(" 42 ", true)]
-    [InlineData("abc", false)]
-    [InlineData(" 42", false)]
-    [InlineData("", false)]
-    public void IsNumeric_ValueScenarios_ReturnsExpected(string input, bool expected)
-    {
-        // Arrange
-        ReadOnlySpan<char> value = input.AsSpan();
-
-        // Act
-        bool result = NumericParser.IsNumeric(value);
-
-        // Assert
-        result.Should().Be(expected);
     }
 
     [Theory]

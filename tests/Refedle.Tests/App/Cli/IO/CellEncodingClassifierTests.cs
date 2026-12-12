@@ -24,6 +24,7 @@ public sealed class CellEncodingClassifierTests
     [InlineData("1.7976931348623157e308", CellEncoding.Numeric)]
     [InlineData("-1.7976931348623157e308", CellEncoding.Numeric)]
     [InlineData("1e-400", CellEncoding.Numeric)]
+    [InlineData("9223372036854775808", CellEncoding.Numeric)]
     [InlineData("TRUE", CellEncoding.Boolean)]
     [InlineData("plain text", CellEncoding.PlainText)]
     internal void Classify_VariousText_ReturnsExpectedEncoding(string input, CellEncoding expectedEncoding)
