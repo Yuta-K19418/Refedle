@@ -62,7 +62,7 @@ internal sealed class DrillDownScanManager : IDisposable
     /// thread. Nothing runs when this was disposed before the view was shown. A thrown scan shows its error here and is not rethrown, so no caller shows it again.
     /// A cancellation is rethrown unless the user caused it through <see cref="Cancel"/>.
     /// A result or failure of a scan whose file session was replaced meanwhile (another file was opened)
-    /// is discarded, so it never changes the new file's view or state.
+    /// is discarded without changing the new file's view or state; only the status bar hints are recomputed.
     /// </summary>
     /// <param name="scanAsync">Runs the scan with a token that only <see cref="Cancel"/> cancels.</param>
     /// <param name="applyResult">Applies the scan's result on the UI thread.</param>
@@ -89,8 +89,14 @@ internal sealed class DrillDownScanManager : IDisposable
             End(session);
 
             // The user can cancel, or another file can be opened, after the scan finished but before this runs.
-            if (session.IsCanceledByUser || session.IsFileSessionReplaced)
+            if (session.IsCanceledByUser)
             {
+                return;
+            }
+
+            if (session.IsFileSessionReplaced)
+            {
+                RefreshHintsAfterDiscard();
                 return;
             }
 
@@ -191,13 +197,30 @@ internal sealed class DrillDownScanManager : IDisposable
         _refreshStatusBarHints();
     }
 
+    // The display is left to the new file, but its view may have drawn the discarded scan's hints.
+    private void RefreshHintsAfterDiscard()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _refreshStatusBarHints();
+    }
+
     // Ends the session first, so input is never left blocked if showing the error fails.
     private void EndFailed(DrillDownScanSession session, Exception exception)
     {
         End(session);
 
-        if (_disposed || session.IsCanceledByUser || session.IsFileSessionReplaced)
+        if (_disposed || session.IsCanceledByUser)
         {
+            return;
+        }
+
+        if (session.IsFileSessionReplaced)
+        {
+            RefreshHintsAfterDiscard();
             return;
         }
 

@@ -356,6 +356,7 @@ public sealed class DrillDownScanManagerTests
         harness.AppliedResults.Should().BeEmpty();
         harness.Errors.Should().BeEmpty();
         harness.Manager.IsScanRunning.Should().BeFalse();
+        harness.RunningAtEachHintRefresh.Should().Equal(true, false);
     }
 
     [Fact]
@@ -376,6 +377,7 @@ public sealed class DrillDownScanManagerTests
         harness.AppliedResults.Should().BeEmpty();
         harness.Errors.Should().BeEmpty();
         harness.Manager.IsScanRunning.Should().BeFalse();
+        harness.RunningAtEachHintRefresh.Should().Equal(true, false);
     }
 
     [Fact]
@@ -396,6 +398,7 @@ public sealed class DrillDownScanManagerTests
         harness.AppliedResults.Should().BeEmpty();
         harness.Errors.Should().BeEmpty();
         harness.Manager.IsScanRunning.Should().BeFalse();
+        harness.RunningAtEachHintRefresh.Should().Equal(true, false);
     }
 
     [Fact]
@@ -415,7 +418,7 @@ public sealed class DrillDownScanManagerTests
         // Assert
         harness.Errors.Should().BeEmpty();
         harness.Manager.IsScanRunning.Should().BeFalse();
-        harness.RunningAtEachHintRefresh.Should().Equal(true);
+        harness.RunningAtEachHintRefresh.Should().Equal(true, false);
     }
 
     [Fact]
@@ -437,6 +440,50 @@ public sealed class DrillDownScanManagerTests
         // Assert
         harness.AppliedResults.Should().ContainSingle().Which.Error.Should().Be("new session");
         harness.Errors.Should().BeEmpty();
+        harness.Manager.IsScanRunning.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenDisposedAfterFileSessionReplaced_DiscardsResultWithoutRefreshingHints()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+
+        // Act
+        scan.SetResult(Results.Failure<DrillDownState>("none"));
+        await run;
+        harness.ReplaceFileSession();
+        harness.Manager.Dispose();
+        harness.RunQueued();
+
+        // Assert
+        harness.AppliedResults.Should().BeEmpty();
+        harness.RunningAtEachHintRefresh.Should().Equal(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunAsync_WhenUserCanceledAndFileSessionReplaced_DoesNotRefreshHints(bool scanThrew)
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+        Harness.End(scan, scanThrew);
+        await run;
+
+        // Act
+        harness.Manager.Cancel();
+        harness.ReplaceFileSession();
+        harness.RunQueued();
+
+        // Assert
+        harness.AppliedResults.Should().BeEmpty();
+        harness.Errors.Should().BeEmpty();
+        harness.RunningAtEachHintRefresh.Should().Equal(true);
         harness.Manager.IsScanRunning.Should().BeFalse();
     }
 
