@@ -241,6 +241,7 @@ public sealed class IndexTaskManagerTests : IDisposable
         public long TotalRows => 0;
         public string FilePath => string.Empty;
         public bool IsIndexingCompleted { get; private set; }
+        public IndexingStatus IndexingStatus => IsIndexingCompleted ? new IndexingSucceeded() : new IndexingRunning();
 
         public void BuildIndex(CancellationToken ct = default)
         {

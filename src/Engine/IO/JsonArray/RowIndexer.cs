@@ -69,6 +69,7 @@ public sealed class RowIndexer : RowIndexerBase
     public override void BuildIndex(CancellationToken ct = default)
     {
         byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+        IndexingStatus outcome = new IndexingSucceeded();
 
         try
         {
@@ -145,13 +146,15 @@ public sealed class RowIndexer : RowIndexerBase
             }
 
             Interlocked.Exchange(ref _totalRows, elementCount);
-            OnFirstCheckpointReached();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            outcome = new IndexingFailed(ex);
+            throw;
         }
         finally
         {
-            OnFirstCheckpointReached();
-            ArrayPool<byte>.Shared.Return(buffer);
-            OnBuildIndexCompleted();
+            FinishIndexing(outcome, buffer);
         }
     }
 

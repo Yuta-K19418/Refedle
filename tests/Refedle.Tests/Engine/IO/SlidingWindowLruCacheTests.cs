@@ -18,6 +18,7 @@ public sealed class SlidingWindowLruCacheTests
         public long BytesRead => 0;
         public long FileSize => totalRows * 10;
         public bool IsIndexingCompleted => true;
+        public IndexingStatus IndexingStatus => new IndexingSucceeded();
 
         public void BuildIndex(CancellationToken ct = default) { }
 

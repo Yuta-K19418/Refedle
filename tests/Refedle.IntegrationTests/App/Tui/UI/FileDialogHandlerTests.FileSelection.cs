@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.ExceptionServices;
 using System.Text;
+using System.Text.Json;
 using AwesomeAssertions;
 using Refedle.App.Tui;
 using Refedle.App.Tui.UI;
@@ -574,6 +575,295 @@ public sealed class FileDialogHandlerTests : IDisposable
         viewType.Should().Be<JsonArrayTreeView>();
         Assert.NotNull(capturedIndexer);
         capturedIndexer.TotalRows.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonLinesIndexingFails_DoesNotSwitchToTreeView()
+    {
+        // Arrange
+        IRowIndexer? capturedIndexer = null;
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            FileDialogHandler handler = new(app, state, viewManager, indexer =>
+            {
+                capturedIndexer = indexer;
+                File.Delete(_jsonLinesFile);
+                Task.Run(() => indexer.BuildIndex());
+            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        ViewMode modeBefore = await session.InvokeAsync((_, ctx) => Task.FromResult(ctx.State.CurrentMode));
+        await session.InvokeAsync((_, ctx) => ctx.Handler.HandleFileSelectedAsync(_jsonLinesFile));
+        (ViewMode mode, Type? viewType) = await session.InvokeAsync((_, ctx) =>
+            Task.FromResult((ctx.State.CurrentMode, ctx.ViewManager.GetCurrentView()?.GetType())));
+
+        // Assert
+        capturedIndexer.Should().NotBeNull();
+        IRowIndexer indexer = capturedIndexer ?? throw new InvalidOperationException("The indexer was not captured.");
+        IndexingFailed failed = indexer.IndexingStatus.Should().BeOfType<IndexingFailed>().Which;
+        failed.Reason.Should().BeOfType<FileNotFoundException>();
+        mode.Should().Be(modeBefore);
+        viewType.Should().NotBe<JsonLinesTreeView>();
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonArrayIndexingFails_DoesNotSwitchToTreeView()
+    {
+        // Arrange
+        IRowIndexer? capturedIndexer = null;
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            FileDialogHandler handler = new(app, state, viewManager, indexer =>
+            {
+                capturedIndexer = indexer;
+                File.Delete(_jsonArrayFile);
+                Task.Run(() => indexer.BuildIndex());
+            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        ViewMode modeBefore = await session.InvokeAsync((_, ctx) => Task.FromResult(ctx.State.CurrentMode));
+        await session.InvokeAsync((_, ctx) => ctx.Handler.HandleFileSelectedAsync(_jsonArrayFile));
+        (ViewMode mode, Type? viewType) = await session.InvokeAsync((_, ctx) =>
+            Task.FromResult((ctx.State.CurrentMode, ctx.ViewManager.GetCurrentView()?.GetType())));
+
+        // Assert
+        capturedIndexer.Should().NotBeNull();
+        IRowIndexer indexer = capturedIndexer ?? throw new InvalidOperationException("The indexer was not captured.");
+        IndexingFailed failed = indexer.IndexingStatus.Should().BeOfType<IndexingFailed>().Which;
+        failed.Reason.Should().BeOfType<FileNotFoundException>();
+        mode.Should().Be(modeBefore);
+        viewType.Should().NotBe<JsonArrayTreeView>();
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonLinesIndexingFailsAfterErrorShown_KeepsErrorScreen()
+    {
+        // Arrange — ShowError is invoked synchronously inside onIndexerStart (standing in for
+        // MainWindow's completion handler), so the later switch callback must keep the error screen.
+        IRowIndexer? capturedIndexer = null;
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            FileDialogHandler handler = new(app, state, viewManager, indexer =>
+            {
+                capturedIndexer = indexer;
+                File.Delete(_jsonLinesFile);
+                Exception? thrown = Record.Exception(() => indexer.BuildIndex());
+                viewManager.ShowError($"Error building row index: {((IndexingFailed)indexer.IndexingStatus).Reason.Message}");
+            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        await session.InvokeAsync((_, ctx) => ctx.Handler.HandleFileSelectedAsync(_jsonLinesFile));
+        (ViewMode mode, bool isPlaceholder, string? errorText) = await session.InvokeAsync((_, ctx) =>
+        {
+            View? view = ctx.ViewManager.GetCurrentView();
+            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            return Task.FromResult((ctx.State.CurrentMode, view is PlaceholderView, text));
+        });
+
+        // Assert
+        capturedIndexer.Should().NotBeNull();
+        IRowIndexer indexer = capturedIndexer ?? throw new InvalidOperationException("The indexer was not captured.");
+        IndexingFailed failed = indexer.IndexingStatus.Should().BeOfType<IndexingFailed>().Which;
+        failed.Reason.Should().BeOfType<FileNotFoundException>();
+        mode.Should().Be(ViewMode.PlaceholderView);
+        isPlaceholder.Should().BeTrue();
+        errorText.Should().Be($"Error building row index: {((IndexingFailed)indexer.IndexingStatus).Reason.Message}");
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonArrayIndexingFailsAfterErrorShown_KeepsErrorScreen()
+    {
+        // Arrange — ShowError is invoked synchronously inside onIndexerStart (standing in for
+        // MainWindow's completion handler), so the later switch callback must keep the error screen.
+        IRowIndexer? capturedIndexer = null;
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            FileDialogHandler handler = new(app, state, viewManager, indexer =>
+            {
+                capturedIndexer = indexer;
+                File.Delete(_jsonArrayFile);
+                Exception? thrown = Record.Exception(() => indexer.BuildIndex());
+                viewManager.ShowError($"Error building row index: {((IndexingFailed)indexer.IndexingStatus).Reason.Message}");
+            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        await session.InvokeAsync((_, ctx) => ctx.Handler.HandleFileSelectedAsync(_jsonArrayFile));
+        (ViewMode mode, bool isPlaceholder, string? errorText) = await session.InvokeAsync((_, ctx) =>
+        {
+            View? view = ctx.ViewManager.GetCurrentView();
+            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            return Task.FromResult((ctx.State.CurrentMode, view is PlaceholderView, text));
+        });
+
+        // Assert
+        capturedIndexer.Should().NotBeNull();
+        IRowIndexer indexer = capturedIndexer ?? throw new InvalidOperationException("The indexer was not captured.");
+        IndexingFailed failed = indexer.IndexingStatus.Should().BeOfType<IndexingFailed>().Which;
+        failed.Reason.Should().BeOfType<FileNotFoundException>();
+        mode.Should().Be(ViewMode.PlaceholderView);
+        isPlaceholder.Should().BeTrue();
+        errorText.Should().Be($"Error building row index: {((IndexingFailed)indexer.IndexingStatus).Reason.Message}");
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonArrayIndexingFailsAfterFirstCheckpoint_KeepsErrorScreen()
+    {
+        // Arrange — a malformed token after 1500 valid elements: the first checkpoint fires
+        // before the failure, so the switch callback runs after ShowError.
+        string jsonArrayFile = _tempFiles.Create(".json", "[" + string.Concat(Enumerable.Repeat("{\"id\":1},", 1500)) + "}");
+        IRowIndexer? capturedIndexer = null;
+        IndexingStatus? statusAtFirstCheckpoint = null;
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            FileDialogHandler handler = new(app, state, viewManager, indexer =>
+            {
+                capturedIndexer = indexer;
+                indexer.FirstCheckpointReached += () => statusAtFirstCheckpoint = indexer.IndexingStatus;
+                Exception? thrown = Record.Exception(() => indexer.BuildIndex());
+                viewManager.ShowError($"Error building row index: {((IndexingFailed)indexer.IndexingStatus).Reason.Message}");
+            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        await session.InvokeAsync((_, ctx) => ctx.Handler.HandleFileSelectedAsync(jsonArrayFile));
+        (ViewMode mode, bool isPlaceholder, string? errorText) = await session.InvokeAsync((_, ctx) =>
+        {
+            View? view = ctx.ViewManager.GetCurrentView();
+            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            return Task.FromResult((ctx.State.CurrentMode, view is PlaceholderView, text));
+        });
+
+        // Assert
+        capturedIndexer.Should().NotBeNull();
+        IRowIndexer indexer = capturedIndexer ?? throw new InvalidOperationException("The indexer was not captured.");
+        IndexingFailed failed = indexer.IndexingStatus.Should().BeOfType<IndexingFailed>().Which;
+        failed.Reason.Should().BeAssignableTo<JsonException>();
+        statusAtFirstCheckpoint.Should().BeOfType<IndexingRunning>();
+        mode.Should().Be(ViewMode.PlaceholderView);
+        isPlaceholder.Should().BeTrue();
+        errorText.Should().Be($"Error building row index: {((IndexingFailed)indexer.IndexingStatus).Reason.Message}");
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonLinesIndexingFailsAfterSwitchPosted_KeepsErrorScreen()
+    {
+        // Arrange — 1500 rows make the first checkpoint fire before the end of the scan
+        string jsonLinesFile = _tempFiles.Create(".jsonl", string.Concat(Enumerable.Repeat("{\"id\":1}\n", 1500)));
+        IRowIndexer? capturedIndexer = null;
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            FileDialogHandler handler = new(app, state, viewManager, indexer => capturedIndexer = indexer, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+        bool switchPosted = false;
+        IndexingStatus? statusWhenPosted = null;
+
+        // Act — the UI thread stays busy in this callback, so the switch is posted but cannot run yet
+        await session.InvokeAsync((_, ctx) =>
+        {
+            Task selection = ctx.Handler.HandleFileSelectedAsync(jsonLinesFile);
+            capturedIndexer.Should().NotBeNull();
+            IRowIndexer indexer = capturedIndexer ?? throw new InvalidOperationException("The indexer was not captured.");
+            // Subscribed after the handler's own wait, so this runs once the switch is already posted
+            indexer.FirstCheckpointReached += () =>
+            {
+                switchPosted = selection.Wait(TimeSpan.FromSeconds(10));
+                statusWhenPosted = indexer.IndexingStatus;
+                throw new IOException("boom");
+            };
+            Record.Exception(() => indexer.BuildIndex());
+            ctx.ViewManager.ShowError($"Error building row index: {((IndexingFailed)indexer.IndexingStatus).Reason.Message}");
+            return Task.CompletedTask;
+        });
+        (ViewMode mode, Type? viewType, string? errorText) = await session.InvokeAsync((_, ctx) =>
+        {
+            View? view = ctx.ViewManager.GetCurrentView();
+            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            return Task.FromResult((ctx.State.CurrentMode, view?.GetType(), text));
+        });
+
+        // Assert
+        switchPosted.Should().BeTrue();
+        statusWhenPosted.Should().BeOfType<IndexingRunning>();
+        mode.Should().Be(ViewMode.PlaceholderView);
+        viewType.Should().Be<PlaceholderView>();
+        errorText.Should().Be("Error building row index: boom");
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonArrayIndexingFailsAfterSwitchPosted_KeepsErrorScreen()
+    {
+        // Arrange — 1500 elements make the first checkpoint fire before the end of the scan
+        string jsonArrayFile = _tempFiles.Create(".json", $"[{string.Join(",", Enumerable.Range(0, 1500).Select(_ => "{\"id\":1}"))}]");
+        IRowIndexer? capturedIndexer = null;
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            FileDialogHandler handler = new(app, state, viewManager, indexer => capturedIndexer = indexer, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+        bool switchPosted = false;
+        IndexingStatus? statusWhenPosted = null;
+
+        // Act — the UI thread stays busy in this callback, so the switch is posted but cannot run yet
+        await session.InvokeAsync((_, ctx) =>
+        {
+            Task selection = ctx.Handler.HandleFileSelectedAsync(jsonArrayFile);
+            capturedIndexer.Should().NotBeNull();
+            IRowIndexer indexer = capturedIndexer ?? throw new InvalidOperationException("The indexer was not captured.");
+            // Subscribed after the handler's own wait, so this runs once the switch is already posted
+            indexer.FirstCheckpointReached += () =>
+            {
+                switchPosted = selection.Wait(TimeSpan.FromSeconds(10));
+                statusWhenPosted = indexer.IndexingStatus;
+                throw new IOException("boom");
+            };
+            Record.Exception(() => indexer.BuildIndex());
+            ctx.ViewManager.ShowError($"Error building row index: {((IndexingFailed)indexer.IndexingStatus).Reason.Message}");
+            return Task.CompletedTask;
+        });
+        (ViewMode mode, Type? viewType, string? errorText) = await session.InvokeAsync((_, ctx) =>
+        {
+            View? view = ctx.ViewManager.GetCurrentView();
+            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            return Task.FromResult((ctx.State.CurrentMode, view?.GetType(), text));
+        });
+
+        // Assert
+        switchPosted.Should().BeTrue();
+        statusWhenPosted.Should().BeOfType<IndexingRunning>();
+        mode.Should().Be(ViewMode.PlaceholderView);
+        viewType.Should().Be<PlaceholderView>();
+        errorText.Should().Be("Error building row index: boom");
     }
 
     [Fact]

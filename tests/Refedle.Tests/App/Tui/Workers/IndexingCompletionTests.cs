@@ -165,6 +165,7 @@ public sealed class IndexingCompletionTests
         public long FileSize => 0;
         public long TotalRows => 0;
         public string FilePath => string.Empty;
+        public IndexingStatus IndexingStatus => IsIndexingCompleted ? new IndexingSucceeded() : new IndexingRunning();
         public bool RaiseCompletionDuringStatusCheck { get; init; }
 
         /// <summary>Number of handlers currently subscribed to the completion event.</summary>

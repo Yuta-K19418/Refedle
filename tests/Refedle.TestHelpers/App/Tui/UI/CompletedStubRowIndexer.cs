@@ -12,6 +12,7 @@ internal sealed class CompletedStubRowIndexer(string filePath, long totalRows = 
     public long BytesRead => 1000;
     public long TotalRows => totalRows;
     public bool IsIndexingCompleted => true;
+    public IndexingStatus IndexingStatus => new IndexingSucceeded();
 
 #pragma warning disable CS0067
     public event Action? FirstCheckpointReached;

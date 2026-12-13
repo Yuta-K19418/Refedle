@@ -60,6 +60,7 @@ public sealed class DataRowIndexer : RowIndexerBase
     public override void BuildIndex(CancellationToken ct = default)
     {
         byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+        IndexingStatus outcome = new IndexingSucceeded();
 
         try
         {
@@ -104,20 +105,15 @@ public sealed class DataRowIndexer : RowIndexerBase
             }
 
             Interlocked.Exchange(ref _totalRows, rowCount);
-
-            // Empty-file / sub-checkpoint guard: FirstCheckpointReached must
-            // always fire so that the TaskCompletionSource in the caller does
-            // not hang. Must fire AFTER TotalRows is finalised.
-            OnFirstCheckpointReached();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            outcome = new IndexingFailed(ex);
+            throw;
         }
         finally
         {
-            // Guarantee FirstCheckpointReached fires even on cancellation or error,
-            // so the TaskCompletionSource in the caller never hangs.
-            OnFirstCheckpointReached();
-
-            ArrayPool<byte>.Shared.Return(buffer);
-            OnBuildIndexCompleted();
+            FinishIndexing(outcome, buffer);
         }
     }
 
