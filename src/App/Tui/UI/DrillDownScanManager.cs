@@ -63,6 +63,7 @@ internal sealed class DrillDownScanManager : IDisposable
     /// A cancellation is rethrown unless the user caused it through <see cref="Cancel"/>.
     /// A result or failure of a scan whose file session was replaced meanwhile (another file was opened)
     /// is discarded without changing the new file's view or state; only the status bar hints are recomputed.
+    /// A result or failure that is handled after this was disposed is ignored.
     /// </summary>
     /// <param name="scanAsync">Runs the scan with a token that only <see cref="Cancel"/> cancels.</param>
     /// <param name="applyResult">Applies the scan's result on the UI thread.</param>
@@ -88,8 +89,8 @@ internal sealed class DrillDownScanManager : IDisposable
         {
             End(session);
 
-            // The user can cancel, or another file can be opened, after the scan finished but before this runs.
-            if (session.IsCanceledByUser)
+            // This can be disposed, the user can cancel, or another file can be opened before this runs.
+            if (_disposed || session.IsCanceledByUser)
             {
                 return;
             }

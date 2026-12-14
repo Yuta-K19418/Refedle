@@ -460,10 +460,8 @@ internal sealed class ViewManager : IDisposable
 
     private void ApplyFullAggregationDrillDown(IReadOnlyList<KeyPathSegment> keyPath, Result<DrillDownState> result)
     {
-        // Fail fast before any state mutation: if the ViewManager was disposed between the
-        // background scan completing and this callback running, leave AppState untouched.
-        // SwitchToFocusedTable has its own guard, but state is written here first, so without
-        // this check a dispose race would corrupt AppState before the view-side throw.
+        // DrillDownScanManager drops results after disposal. Should a call still arrive then, fail here:
+        // state is written below before SwitchToFocusedTable reaches its own guard.
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         if (result.IsFailure)
