@@ -27,9 +27,9 @@ namespace Refedle.App.Tui.UI;
 /// The only exceptions are the asynchronous entry points (for example
 /// <see cref="FullAggregationDrillDownAsync"/>, reached from recipe replay after
 /// <c>ConfigureAwait(false)</c>): they may be called off the UI thread, run their background
-/// work there, and apply every state and view change inside an <c>_uiThreadInvoke</c> callback.
-/// <c>_uiThreadInvoke</c> is a dispatcher that must execute the given action on the UI thread;
-/// it is also how worker-thread notifications re-enter, and it does not relax the contract for
+/// work there, and apply every state and view change inside a UI-thread dispatcher callback.
+/// The injected dispatchers must execute the given action on the UI thread;
+/// they are also how worker-thread notifications re-enter, and do not relax the contract for
 /// synchronous entry points.
 /// </remarks>
 internal sealed class ViewManager : IDisposable
@@ -51,13 +51,15 @@ internal sealed class ViewManager : IDisposable
         AppState state,
         ModeController modeController,
         IFilterScanRunner filterScanRunner,
-        Action<Action> uiThreadInvoke)
+        Action<Action> uiThreadInvoke,
+        Func<Action, Task> uiThreadInvokeAsync)
     {
         ArgumentNullException.ThrowIfNull(container);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(modeController);
         ArgumentNullException.ThrowIfNull(filterScanRunner);
         ArgumentNullException.ThrowIfNull(uiThreadInvoke);
+        ArgumentNullException.ThrowIfNull(uiThreadInvokeAsync);
         _state = state;
         _modeController = modeController;
         _uiThreadInvoke = uiThreadInvoke;
@@ -98,6 +100,7 @@ internal sealed class ViewManager : IDisposable
             GetCurrentView);
         _drillDownScanManager = new DrillDownScanManager(
             uiThreadInvoke,
+            uiThreadInvokeAsync,
             () => state.Cts.Token,
             SwapView,
             RefreshStatusBarHints,

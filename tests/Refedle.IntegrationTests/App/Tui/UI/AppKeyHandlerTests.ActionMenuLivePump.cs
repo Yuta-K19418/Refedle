@@ -12,6 +12,7 @@ using Refedle.Engine.IO.JsonLines;
 using Refedle.Engine.IO.JsonObject;
 using Refedle.Engine.Models;
 using Refedle.Engine.Types;
+using Refedle.TestHelpers.App.Tui.UI;
 using Refedle.TestHelpers.App.Tui.Workers.Schema;
 using Refedle.TestHelpers.IO;
 using Terminal.Gui.App;
@@ -111,8 +112,8 @@ public sealed partial class AppKeyHandlerTests
     {
         AppState state = new();
         state.StartNewFile(filePath);
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         CsvRowIndexer indexer = new(filePath);
         indexer.BuildIndex();
         TableSchema schema = new()
@@ -140,8 +141,8 @@ public sealed partial class AppKeyHandlerTests
         {
             AppState state = new();
             state.StartNewFile(filePath);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
             viewManager.SwitchToJsonObjectTree([new JsonObjectEntry("orders", "[{\"id\":1},{\"id\":2}]"u8.ToArray())]);
             MorphTreeView treeView = (MorphTreeView)viewManager.GetCurrentView()!;
             treeView.SelectedObject = JsonObjectRangeTreeNode.CreateKeyNode("orders", "[{\"id\":1},{\"id\":2}]"u8.ToArray());
@@ -180,8 +181,8 @@ public sealed partial class AppKeyHandlerTests
         {
             AppState state = new();
             state.StartNewFile(filePath);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
             JsonLinesRowIndexer indexer = new(filePath);
             indexer.BuildIndex();
             viewManager.SwitchToJsonLinesTree(indexer);
@@ -215,8 +216,8 @@ public sealed partial class AppKeyHandlerTests
         {
             AppState state = new();
             state.StartNewFile(filePath);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
             JsonArrayRowIndexer indexer = new(filePath);
             indexer.BuildIndex();
             viewManager.SwitchToJsonArrayTree(indexer);

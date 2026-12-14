@@ -101,9 +101,12 @@ public sealed partial class ViewManagerTests
         state.StartNewFile(filePath);
         using Window window = new();
         ModeController modeController = new(
-            state, _ => throw new InvalidOperationException("scan broke"), TestSchemaScannerFactories.JsonLines);
+            state,
+            action => action(),
+            _ => throw new InvalidOperationException("scan broke"),
+            TestSchemaScannerFactories.JsonLines);
         List<Action> queued = [];
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), queued.Add);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), queued.Add, TestUiDispatch.Through(queued.Add));
         FullAggregationDrillDownRequest request = new(
             DataFormat.JsonLines,
             [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
@@ -138,9 +141,12 @@ public sealed partial class ViewManagerTests
         state.StartNewFile(filePath);
         using Window window = new();
         ModeController modeController = new(
-            state, _ => throw new InvalidOperationException("scan broke"), TestSchemaScannerFactories.JsonLines);
+            state,
+            action => action(),
+            _ => throw new InvalidOperationException("scan broke"),
+            TestSchemaScannerFactories.JsonLines);
         List<Action> queued = [];
-        ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), queued.Add);
+        ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), queued.Add, TestUiDispatch.Through(queued.Add));
         FullAggregationDrillDownRequest request = new(
             DataFormat.JsonLines,
             [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
@@ -171,9 +177,12 @@ public sealed partial class ViewManagerTests
         using StatusBar statusBar = new();
         window.Add(statusBar);
         ModeController modeController = new(
-            state, _ => throw new InvalidOperationException("scan broke"), TestSchemaScannerFactories.JsonLines);
+            state,
+            action => action(),
+            _ => throw new InvalidOperationException("scan broke"),
+            TestSchemaScannerFactories.JsonLines);
         List<Action> queued = [];
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), queued.Add);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), queued.Add, TestUiDispatch.Through(queued.Add));
         Task scan = viewManager.FullAggregationDrillDownAsync(new FullAggregationDrillDownRequest(
             DataFormat.JsonLines, [new KeyPathSegment("user", KeyPathSegmentKind.Key)], InitialActionStack: [])).AsTask();
         queued[0]();
@@ -199,9 +208,12 @@ public sealed partial class ViewManagerTests
         state.StartNewFile(filePath);
         using Window window = new();
         ModeController modeController = new(
-            state, _ => throw new InvalidOperationException(string.Empty), TestSchemaScannerFactories.JsonLines);
+            state,
+            action => action(),
+            _ => throw new InvalidOperationException(string.Empty),
+            TestSchemaScannerFactories.JsonLines);
         using ViewManager viewManager = new(
-            window, state, modeController, new FilterIndexingRunner(), action => action());
+            window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         // Act
         await viewManager.FullAggregationDrillDownAsync(new FullAggregationDrillDownRequest(
@@ -234,9 +246,12 @@ public sealed partial class ViewManagerTests
                 },
             ]);
         ModeController modeController = new(
-            state, read => readBehaviours.Dequeue()(read), TestSchemaScannerFactories.JsonLines);
+            state,
+            action => action(),
+            TestUiDispatch.Through(read => readBehaviours.Dequeue()(read)),
+            TestSchemaScannerFactories.JsonLines);
         ConcurrentQueue<Action> queued = new();
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), queued.Enqueue);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), queued.Enqueue, TestUiDispatch.Through(queued.Enqueue));
         FullAggregationDrillDownRequest request = new(
             DataFormat.JsonLines, [new KeyPathSegment("user", KeyPathSegmentKind.Key)], InitialActionStack: []);
         Task failedScan = viewManager.FullAggregationDrillDownAsync(request).AsTask();

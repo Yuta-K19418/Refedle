@@ -33,9 +33,10 @@ internal sealed class PendingDrillDownScanFixture : IDisposable
         State.BeginIndexedTreeLoad(indexer);
         State.EnterJsonLinesTree();
         Window.Add(_statusBar);
-        ModeController modeController = new(State, Hold, TestSchemaScannerFactories.JsonLines);
+        ModeController modeController = new(
+            State, action => action(), TestUiDispatch.Through(Hold), TestSchemaScannerFactories.JsonLines);
         ViewManager = new ViewManager(
-            Window, State, modeController, filterScanRunner ?? new FilterIndexingRunner(), action => action());
+            Window, State, modeController, filterScanRunner ?? new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         ViewManager.SwitchToJsonLinesTree(indexer);
     }
 

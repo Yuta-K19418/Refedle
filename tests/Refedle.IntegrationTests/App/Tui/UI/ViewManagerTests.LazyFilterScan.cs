@@ -319,8 +319,8 @@ public sealed partial class ViewManagerTests
             State.StartNewFile(FilePath);
             State.AddMorphAction(filter);
             _window.Add(_statusBar);
-            ModeController modeController = new(State, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager = new ViewManager(_window, State, modeController, Runner, Queue.Enqueue);
+            ModeController modeController = new(State, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager = new ViewManager(_window, State, modeController, Runner, Queue.Enqueue, TestUiDispatch.Through(Queue.Enqueue));
         }
 
         public string FilePath { get; }
