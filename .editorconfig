@@ -347,6 +347,30 @@ dotnet_naming_style.begins_with_underscore.capitalization = camel_case
 # Source code files
 [src/**/*.cs]
 
+# Listed by ID because the bulk "silent" in SonarAnalyzer.globalconfig overrides the
+# ":warning" suffix of the options above in src.
+dotnet_diagnostic.IDE0011.severity = warning
+dotnet_diagnostic.IDE0016.severity = warning
+dotnet_diagnostic.IDE0018.severity = warning
+dotnet_diagnostic.IDE0020.severity = warning
+dotnet_diagnostic.IDE0029.severity = warning
+dotnet_diagnostic.IDE0030.severity = warning
+dotnet_diagnostic.IDE0031.severity = warning
+dotnet_diagnostic.IDE0033.severity = warning
+dotnet_diagnostic.IDE0036.severity = warning
+dotnet_diagnostic.IDE0040.severity = warning
+dotnet_diagnostic.IDE0041.severity = warning
+dotnet_diagnostic.IDE0044.severity = warning
+dotnet_diagnostic.IDE0062.severity = warning
+dotnet_diagnostic.IDE0065.severity = warning
+dotnet_diagnostic.IDE0161.severity = warning
+dotnet_diagnostic.IDE0270.severity = warning
+dotnet_diagnostic.IDE1005.severity = warning
+
+# Trim and AOT analyzers (IL2xxx / IL3xxx), silenced by the same bulk setting.
+dotnet_analyzer_diagnostic.category-Trimming.severity = warning
+dotnet_analyzer_diagnostic.category-AOT.severity = warning
+
 # Test files
 [tests/**/*.cs]
 

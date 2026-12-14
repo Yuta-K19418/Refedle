@@ -62,7 +62,7 @@ internal struct JsonLinesRecordWriter : IRecordWriter
         JsonCellWriter.WriteCellData(_jsonWriter, _outputSchema, outputColumnIndex, cell);
     }
 
-    public async readonly ValueTask WriteEndRecordAsync(CancellationToken ct)
+    public readonly async ValueTask WriteEndRecordAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
         if (_jsonWriter is null || _stream is null || _bufferWriter is null)
@@ -94,7 +94,7 @@ internal struct JsonLinesRecordWriter : IRecordWriter
         return default;
     }
 
-    public async readonly ValueTask FlushAsync(CancellationToken ct)
+    public readonly async ValueTask FlushAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
         if (_stream is null)

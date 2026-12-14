@@ -39,7 +39,7 @@ internal struct JsonArrayRecordWriter : IRecordWriter
         _disposed = false;
     }
 
-    public async readonly ValueTask WriteHeaderAsync(CancellationToken ct)
+    public readonly async ValueTask WriteHeaderAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
         if (_stream is null || _bufferWriter is null)
@@ -83,7 +83,7 @@ internal struct JsonArrayRecordWriter : IRecordWriter
         JsonCellWriter.WriteCellData(_jsonWriter, _outputSchema, outputColumnIndex, cell);
     }
 
-    public async readonly ValueTask WriteEndRecordAsync(CancellationToken ct)
+    public readonly async ValueTask WriteEndRecordAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
         if (_jsonWriter is null || _stream is null || _bufferWriter is null)
@@ -101,7 +101,7 @@ internal struct JsonArrayRecordWriter : IRecordWriter
         }
     }
 
-    public async readonly ValueTask WriteFooterAsync(CancellationToken ct)
+    public readonly async ValueTask WriteFooterAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
         if (_stream is null || _bufferWriter is null)
@@ -114,7 +114,7 @@ internal struct JsonArrayRecordWriter : IRecordWriter
         await _stream.WriteAsync(_bufferWriter.WrittenMemory, ct).ConfigureAwait(false);
     }
 
-    public async readonly ValueTask FlushAsync(CancellationToken ct)
+    public readonly async ValueTask FlushAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
         if (_stream is null)
