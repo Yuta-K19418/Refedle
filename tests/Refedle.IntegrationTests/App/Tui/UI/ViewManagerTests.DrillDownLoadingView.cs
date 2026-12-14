@@ -334,7 +334,7 @@ public sealed partial class ViewManagerTests
     }
 
     [Fact]
-    public async Task IsDrillDownScanRunning_AfterDisposeWhileScanIsPending_ReturnsFalse()
+    public async Task Dispose_WhileDrillDownScanIsPending_EndsScanAndIgnoresResult()
     {
         // Arrange
         using PendingDrillDownScanFixture fixture = new(_tempFiles);
@@ -342,13 +342,15 @@ public sealed partial class ViewManagerTests
 
         // Act
         fixture.ViewManager.Dispose();
-
-        // Assert
-        fixture.ViewManager.IsDrillDownScanRunning.Should().BeFalse();
-
+        bool runningAfterDispose = fixture.ViewManager.IsDrillDownScanRunning;
         fixture.ResumeScan();
         Func<Task> act = () => scan;
-        await act.Should().ThrowAsync<ObjectDisposedException>();
+
+        // Assert
+        runningAfterDispose.Should().BeFalse();
+        await act.Should().NotThrowAsync();
+        fixture.State.CurrentMode.Should().Be(ViewMode.JsonLinesTree);
+        fixture.State.TryGetDrillDown(out _).Should().BeFalse();
     }
 
     [Fact]

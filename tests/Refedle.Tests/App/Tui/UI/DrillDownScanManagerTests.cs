@@ -276,6 +276,30 @@ public sealed class DrillDownScanManagerTests
         harness.Manager.IsScanRunning.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Dispose_BeforeQueuedResultRuns_AppliesNothing(bool succeeded)
+    {
+        // Arrange — the scan has returned a result; only the callback handling it is still queued
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+        Harness.Return(scan, succeeded);
+        await run;
+        harness.Manager.Dispose();
+
+        // Act
+        harness.RunNext();
+
+        // Assert
+        harness.AppliedResults.Should().BeEmpty();
+        harness.Errors.Should().BeEmpty();
+        harness.RunningAtEachHintRefresh.Should().Equal(true);
+        harness.SwappedViews.Should().ContainSingle();
+        harness.Manager.IsScanRunning.Should().BeFalse();
+    }
+
     [Fact]
     public async Task RunAsync_BeforeUiQueueRuns_DoesNotStartScanUntilLoadingViewIsShown()
     {
@@ -699,6 +723,18 @@ public sealed class DrillDownScanManagerTests
             if (throwing)
             {
                 scan.SetException(new InvalidOperationException("scan broke"));
+                return;
+            }
+
+            scan.SetResult(Results.Failure<DrillDownState>("none"));
+        }
+
+        // Unlike End, both outcomes end the scan through the result path, not the exception path.
+        public static void Return(TaskCompletionSource<Result<DrillDownState>> scan, bool succeeded)
+        {
+            if (succeeded)
+            {
+                scan.SetResult(Results.Success(CreateEmptyDrillDown()));
                 return;
             }
 

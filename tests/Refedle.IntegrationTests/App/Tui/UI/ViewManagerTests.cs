@@ -427,10 +427,9 @@ public sealed partial class ViewManagerTests : IDisposable
     }
 
     [Fact]
-    public async Task FullAggregationDrillDownAsync_WhenViewManagerDisposedBeforeCallback_Throws()
+    public async Task FullAggregationDrillDownAsync_WhenViewManagerDisposedBeforeCallback_IgnoresResult()
     {
-        // Arrange — a success scan is required to reach SwitchToFocusedTable's dispose guard;
-        // dispose before invoking the captured callback to simulate the race.
+        // Arrange — a succeeding scan exercises the FocusedTable transition, which writes AppState before swapping the view
         string filePath = _tempFiles.Create(".jsonl", "{\"user\":{\"name\":\"Alice\"}}\n");
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
@@ -447,19 +446,21 @@ public sealed partial class ViewManagerTests : IDisposable
             DataFormat.JsonLines,
             [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
             InitialActionStack: []);
-
-        // Act — scan completes and the callback is captured; dispose BEFORE the callback executes
         Task scan = viewManager.FullAggregationDrillDownAsync(request).AsTask();
         capturedCallbacks[0].Invoke();
         await scan;
         viewManager.Dispose();
-
-        // Assert — the fail-fast guard throws before any state mutation.
+        Terminal.Gui.ViewBase.View? viewBeforeCallback = viewManager.GetCurrentView();
         capturedCallbacks.Should().HaveCount(2); // the loading view, then the result
+
+        // Act
         Action act = () => capturedCallbacks[1].Invoke();
-        act.Should().Throw<ObjectDisposedException>();
+
+        // Assert
+        act.Should().NotThrow();
         state.GetDrillDownOrNull().Should().BeNull();
         state.CurrentMode.Should().Be(ViewMode.FileSelection);
+        viewManager.GetCurrentView().Should().BeSameAs(viewBeforeCallback);
     }
 
     [Fact]
