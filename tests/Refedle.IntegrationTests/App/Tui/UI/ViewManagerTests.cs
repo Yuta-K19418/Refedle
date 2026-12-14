@@ -429,7 +429,7 @@ public sealed partial class ViewManagerTests : IDisposable
     [Fact]
     public async Task FullAggregationDrillDownAsync_WhenViewManagerDisposedBeforeCallback_IgnoresResult()
     {
-        // Arrange — a succeeding scan is used because only a success result could change the state or the view
+        // Arrange — a succeeding scan exercises the FocusedTable transition, which writes AppState before swapping the view
         string filePath = _tempFiles.Create(".jsonl", "{\"user\":{\"name\":\"Alice\"}}\n");
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
