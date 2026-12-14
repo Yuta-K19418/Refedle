@@ -49,8 +49,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using Window window = new();
         using StatusBar statusBar = new();
         window.Add(statusBar);
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         TableSchema schema = new()
         {
@@ -81,8 +81,8 @@ public sealed partial class ViewManagerTests : IDisposable
         state.BeginIndexedTreeLoad(indexer);
         state.EnterJsonLinesTree();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         // Act
         await viewManager.ToggleJsonLinesModeAsync();
@@ -101,8 +101,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.StartNewFile(filePath);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         // Setup a valid table state
         TableSchema schema = new()
@@ -132,8 +132,8 @@ public sealed partial class ViewManagerTests : IDisposable
         state.StartNewFile(filePath);
         state.EnterJsonLinesTree();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         // Setup a valid tree state
         TableSchema schema = new()
@@ -160,8 +160,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         // Act
         Task task = viewManager.ToggleJsonArrayModeAsync();
@@ -178,8 +178,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         viewManager.Dispose();
 
         // Act
@@ -198,8 +198,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.StartNewFile(filePath);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RowIndexer indexer = new(filePath);
         indexer.BuildIndex();
 
@@ -222,8 +222,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using Window window = new();
         using StatusBar statusBar = new();
         window.Add(statusBar);
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RowIndexer indexer = new(filePath);
 
         // Act — do NOT call BuildIndex, so IsIndexingCompleted stays false
@@ -246,8 +246,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         IRowIndexer? nullIndexer = null;
 
         // Act
@@ -264,8 +264,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         viewManager.Dispose();
 
         // Act
@@ -283,8 +283,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.StartNewFile("test.json");
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         IReadOnlyList<JsonObjectEntry> entries =
         [
             new JsonObjectEntry("id", System.Text.Encoding.UTF8.GetBytes("1")),
@@ -304,8 +304,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         IReadOnlyList<JsonObjectEntry>? nullEntries = null;
 
         // Act
@@ -322,8 +322,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         viewManager.Dispose();
         IReadOnlyList<JsonObjectEntry> entries = [];
 
@@ -344,8 +344,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.StartNewFile(filePath);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         FullAggregationDrillDownRequest request = new(
             DataFormat.JsonLines,
@@ -370,8 +370,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.StartNewFile(filePath);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         FullAggregationDrillDownRequest request = new(
             DataFormat.JsonLines,
@@ -396,11 +396,11 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.StartNewFile(filePath);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
 
         List<Action> capturedCallbacks = [];
         using ViewManager viewManager = new(
-            window, state, modeController, new FilterIndexingRunner(), cb => capturedCallbacks.Add(cb));
+            window, state, modeController, new FilterIndexingRunner(), cb => capturedCallbacks.Add(cb), TestUiDispatch.Through(cb => capturedCallbacks.Add(cb)));
 
         FullAggregationDrillDownRequest request = new(
             DataFormat.JsonLines,
@@ -436,12 +436,12 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.StartNewFile(filePath);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
 
         List<Action> capturedCallbacks = [];
         // Not 'using' — disposed manually below to simulate the race between scan completion and dispatch.
         ViewManager viewManager = new(
-            window, state, modeController, new FilterIndexingRunner(), cb => capturedCallbacks.Add(cb));
+            window, state, modeController, new FilterIndexingRunner(), cb => capturedCallbacks.Add(cb), TestUiDispatch.Through(cb => capturedCallbacks.Add(cb)));
 
         FullAggregationDrillDownRequest request = new(
             DataFormat.JsonLines,
@@ -472,8 +472,8 @@ public sealed partial class ViewManagerTests : IDisposable
         state.StartNewFile(filePath);
         state.SetCurrentKeyPath([new KeyPathSegment("stale", KeyPathSegmentKind.Key)]);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         TableSchema schema = new()
         {
             SourceFormat = DataFormat.Csv,
@@ -605,8 +605,8 @@ public sealed partial class ViewManagerTests : IDisposable
         state.StartNewFile(filePath);
         state.SetCurrentKeyPath([new KeyPathSegment("stale", KeyPathSegmentKind.Key)]);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         TableSchema schema = new()
         {
             SourceFormat = DataFormat.JsonLines,
@@ -632,8 +632,8 @@ public sealed partial class ViewManagerTests : IDisposable
         state.AddMorphAction(FilterAction.Create("col1", FilterOperator.Equals, ComparisonType.Text, "value").Value);
         using Window window = new();
         CapturingFilterScanRunner runner = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, runner, action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, runner, action => action(), TestUiDispatch.Inline);
         TableSchema schema = new()
         {
             SourceFormat = DataFormat.JsonLines,
@@ -659,8 +659,8 @@ public sealed partial class ViewManagerTests : IDisposable
         state.StartNewFile(filePath);
         using Window window = new();
         CapturingFilterScanRunner runner = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, runner, action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, runner, action => action(), TestUiDispatch.Inline);
         TableSchema schema = new()
         {
             SourceFormat = DataFormat.JsonLines,
@@ -769,8 +769,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.SetCurrentKeyPath([new KeyPathSegment("stale", KeyPathSegmentKind.Key)]);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         // Act
         viewManager.SwitchToFileSelection();
@@ -787,8 +787,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         SingleDrillDownRequest request = new(
             DataFormat.JsonObject,
@@ -815,8 +815,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.StartNewFile(filePath);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         FullAggregationDrillDownRequest request = new(
             DataFormat.JsonLines,
@@ -852,8 +852,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.EnterFocusedTable(drillDown);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         // Act
         viewManager.SwitchToFocusedTable(drillDown);
@@ -887,8 +887,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.EnterFocusedTable(drillDown);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         // Act
         viewManager.RefreshCurrentTableView();
@@ -1033,9 +1033,9 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.EnterFocusedTable(drillDown);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         ConcurrentQueue<Action> captured = new();
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), captured.Enqueue);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), captured.Enqueue, TestUiDispatch.Through(captured.Enqueue));
 
         // Act
         viewManager.SwitchToFocusedTable(drillDown);
@@ -1064,9 +1064,9 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.EnterFocusedTable(drillDown);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         ConcurrentQueue<Action> captured = new();
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), captured.Enqueue);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), captured.Enqueue, TestUiDispatch.Through(captured.Enqueue));
 
         // Act
         viewManager.SwitchToFocusedTable(drillDown);
@@ -1139,9 +1139,9 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.EnterFocusedTable(drillDown);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         ConcurrentQueue<Action> captured = new();
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), captured.Enqueue);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), captured.Enqueue, TestUiDispatch.Through(captured.Enqueue));
         viewManager.SwitchToFocusedTable(drillDown);
         captured.Clear();
         FocusedTableView viewBeforeFilter = viewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
@@ -1169,9 +1169,9 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.EnterFocusedTable(drillDown);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         ConcurrentQueue<Action> captured = new();
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), captured.Enqueue);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), captured.Enqueue, TestUiDispatch.Through(captured.Enqueue));
         viewManager.SwitchToFocusedTable(drillDown);
         FocusedTableView viewBeforeClear = await WaitForFocusedTableViewAsync(viewManager, captured);
         ExecuteRemainingCallbacks(captured);
@@ -2159,8 +2159,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.EnterFocusedTable(drillDown);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         viewManager.SwitchToFocusedTable(drillDown);
         FocusedTableView view = viewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
         RenameColumnAction action = new() { OldName = "name", NewName = "label" };
@@ -2194,8 +2194,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.EnterFocusedTable(drillDown);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         viewManager.SwitchToFocusedTable(drillDown);
         FocusedTableView view = viewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
         RenameColumnAction action = new() { OldName = "name", NewName = "label" };
@@ -2231,8 +2231,8 @@ public sealed partial class ViewManagerTests : IDisposable
         state.EnterFocusedTable(drillDown);
         state.AddMorphAction(baseAction);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         viewManager.SwitchToFocusedTable(drillDown);
         FocusedTableView view = viewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
         DeleteColumnAction drillDownAction = new() { ColumnName = "drill_down" };
@@ -2265,8 +2265,8 @@ public sealed partial class ViewManagerTests : IDisposable
         state.EnterFocusedTable(drillDown);
         state.EnterPlaceholderMode();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         TableSchema schema = new()
         {
             SourceFormat = DataFormat.Csv,
@@ -2293,8 +2293,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.AddMorphAction(new RenameColumnAction { OldName = "a", NewName = "b" });
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         SingleDrillDownRequest request = new(
             DataFormat.JsonObject,
@@ -2319,8 +2319,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.AddMorphAction(new RenameColumnAction { OldName = "a", NewName = "b" });
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         SingleDrillDownRequest request = new(
             DataFormat.JsonObject,
@@ -2347,8 +2347,8 @@ public sealed partial class ViewManagerTests : IDisposable
         state.StartNewFile(filePath);
         state.AddMorphAction(new RenameColumnAction { OldName = "name", NewName = "label" });
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         FullAggregationDrillDownRequest request = new(
             DataFormat.JsonLines,
@@ -2374,8 +2374,8 @@ public sealed partial class ViewManagerTests : IDisposable
         state.StartNewFile(filePath);
         state.AddMorphAction(new RenameColumnAction { OldName = "name", NewName = "label" });
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         FullAggregationDrillDownRequest request = new(
             DataFormat.JsonLines,
@@ -2406,8 +2406,8 @@ public sealed partial class ViewManagerTests : IDisposable
             [new FocusedTableRow(JsonRawBytes.Empty, "[0]")], schema, ViewMode.JsonLinesTree, KeyPath: [], ActionStack: []);
         state.EnterFocusedTable(drillDown);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         // Act
         viewManager.ReturnFromDrillDown();
@@ -2434,8 +2434,8 @@ public sealed partial class ViewManagerTests : IDisposable
             [new FocusedTableRow(JsonRawBytes.Empty, "[0]")], schema, ViewMode.JsonArrayTree, KeyPath: [], ActionStack: []);
         state.EnterFocusedTable(drillDown);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         // Act
         viewManager.ReturnFromDrillDown();
@@ -2460,8 +2460,8 @@ public sealed partial class ViewManagerTests : IDisposable
             [new FocusedTableRow(JsonRawBytes.Empty, "[0]")], schema, ViewMode.JsonObjectTree, KeyPath: [], ActionStack: []);
         state.EnterFocusedTable(drillDown);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         // Act
         viewManager.ReturnFromDrillDown();
@@ -2479,8 +2479,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         viewManager.SwitchToFileSelection();
 
         // Act
@@ -2498,8 +2498,8 @@ public sealed partial class ViewManagerTests : IDisposable
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         viewManager.Dispose();
 
         // Act
@@ -2549,8 +2549,8 @@ public sealed partial class ViewManagerTests : IDisposable
             state.StartNewFile(filePath);
             Window window = new();
             List<Action> queued = [];
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), queued.Add);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), queued.Add, TestUiDispatch.Through(queued.Add));
             DataRowIndexer indexer = new(filePath);
             indexer.BuildIndex();
             TableSchema schema = new()
@@ -2598,8 +2598,8 @@ public sealed partial class ViewManagerTests : IDisposable
             File.WriteAllText(_filePath, "{\"col1\": \"a\", \"col2\": \"b\"}\n{\"col1\": \"x\", \"col2\": \"y\"}\n");
             State.StartNewFile(_filePath);
             State.SetActionStack(actions);
-            ModeController modeController = new(State, action => action(), TestSchemaScannerFactories.JsonLines);
-            _viewManager = new ViewManager(Window, State, modeController, Runner, action => action());
+            ModeController modeController = new(State, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            _viewManager = new ViewManager(Window, State, modeController, Runner, action => action(), TestUiDispatch.Inline);
             _viewManager.SwitchToJsonLinesTableView(new CompletedStubRowIndexer(_filePath, totalRows), CreateJsonLinesSchema(initialColumns));
             View = _viewManager.GetCurrentView().Should().BeOfType<JsonLinesTableView>().Subject;
         }
@@ -2687,8 +2687,8 @@ public sealed partial class ViewManagerTests : IDisposable
 
         public FilterScanHarness()
         {
-            ModeController modeController = new(State, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager = new ViewManager(Window, State, modeController, Runner, Captured.Enqueue);
+            ModeController modeController = new(State, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager = new ViewManager(Window, State, modeController, Runner, Captured.Enqueue, TestUiDispatch.Through(Captured.Enqueue));
         }
 
         public void Dispose()
@@ -2904,8 +2904,8 @@ public sealed partial class ViewManagerTests : IDisposable
             }
 
             Window.Add(_statusBar);
-            ModeController modeController = new(State, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager = new ViewManager(Window, State, modeController, runner, Queue.Enqueue);
+            ModeController modeController = new(State, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager = new ViewManager(Window, State, modeController, runner, Queue.Enqueue, TestUiDispatch.Through(Queue.Enqueue));
         }
 
         public AppState State { get; } = new();

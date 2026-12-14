@@ -18,8 +18,8 @@ public sealed class FileDialogHandlerTests
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         // Act
         Action act = () =>
@@ -38,8 +38,8 @@ public sealed class FileDialogHandlerTests
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         // Act
         Action act = () =>
@@ -58,8 +58,8 @@ public sealed class FileDialogHandlerTests
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
 
         // Act
         Action act = () =>

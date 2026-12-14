@@ -22,8 +22,8 @@ public sealed partial class RecipeCommandHandlerTests
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RecipeCommandHandler handler = new(app, state, viewManager);
 
         // Act
@@ -52,8 +52,8 @@ public sealed partial class RecipeCommandHandlerTests
         state.EnterFocusedTable(drillDown);
         state.AddMorphAction(new RenameColumnAction { OldName = "base", NewName = "renamed_base" });
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RecipeCommandHandler handler = new(app, state, viewManager);
 
         // Act
@@ -84,8 +84,8 @@ public sealed partial class RecipeCommandHandlerTests
         state.EnterPlaceholderMode();
         state.AddMorphAction(baseAction);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RecipeCommandHandler handler = new(app, state, viewManager);
 
         // Act

@@ -17,19 +17,23 @@ internal sealed class ModeController
 {
     private readonly AppState _state;
     private readonly Action<Action> _uiThreadInvoke;
+    private readonly Func<Action, Task> _uiThreadInvokeAsync;
     private readonly Func<string, ISchemaScanner> _scannerFactory;
 
     internal ModeController(
         AppState state,
         Action<Action> uiThreadInvoke,
+        Func<Action, Task> uiThreadInvokeAsync,
         Func<string, ISchemaScanner> scannerFactory)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(uiThreadInvoke);
+        ArgumentNullException.ThrowIfNull(uiThreadInvokeAsync);
         ArgumentNullException.ThrowIfNull(scannerFactory);
 
         _state = state;
         _uiThreadInvoke = uiThreadInvoke;
+        _uiThreadInvokeAsync = uiThreadInvokeAsync;
         _scannerFactory = scannerFactory;
     }
 
@@ -162,11 +166,12 @@ internal sealed class ModeController
 
         // The caller may be off the UI thread (recipe replay), so _state is read on the UI thread
         // and captured by value before the background scan.
-        TaskCompletionSource<(string filePath, CancellationToken ct, ViewMode currentMode)> captured = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        _uiThreadInvoke(() =>
-            captured.SetResult((_state.CurrentFilePath, _state.Cts.Token, _state.CurrentMode)));
-        (string? filePath, CancellationToken ct, ViewMode currentMode) = await captured.Task.ConfigureAwait(false);
+        string filePath = string.Empty;
+        CancellationToken ct = default;
+        ViewMode currentMode = default;
+        await _uiThreadInvokeAsync(() =>
+            (filePath, ct, currentMode) = (_state.CurrentFilePath, _state.Cts.Token, _state.CurrentMode))
+            .ConfigureAwait(false);
 
         using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct, scanToken);
         Result<(TableSchema schema, IReadOnlyList<FocusedTableRow> rows)> result = await FullAggregationScanRunner.RunAsync(filePath, request.Format, request.KeyPath, linked.Token)

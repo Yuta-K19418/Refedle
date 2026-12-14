@@ -6,6 +6,7 @@ using Refedle.App.Tui.UI.Views;
 using Refedle.Engine;
 using Refedle.Engine.Models;
 using Refedle.Engine.Types;
+using Refedle.TestHelpers.App.Tui.UI;
 using Terminal.Gui.ViewBase;
 
 namespace Refedle.Tests.App.Tui.UI;
@@ -339,6 +340,103 @@ public sealed class DrillDownScanManagerTests
     }
 
     [Fact]
+    public async Task RunAsync_WhenLoadingViewDispatchIsCanceled_CompletesAsCanceledWithoutStartingScan()
+    {
+        // Arrange — the awaited loading-view dispatch is held, like a UI loop that stops before showing it
+        using Harness harness = new() { HoldsAwaitedDispatch = true };
+        (Task run, _) = harness.StartQueued(new TaskCompletionSource<Result<DrillDownState>>());
+        run.IsCompleted.Should().BeFalse();
+
+        // Act
+        harness.CancelAwaitedDispatch();
+        Func<Task> act = () => run;
+
+        // Assert
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        run.IsCanceled.Should().BeTrue();
+        harness.ScanTokens.Should().BeEmpty();
+        harness.SwappedViews.Should().BeEmpty();
+        harness.AppliedResults.Should().BeEmpty();
+        harness.Errors.Should().BeEmpty();
+        harness.RunningAtEachHintRefresh.Should().BeEmpty();
+        harness.RestoreCount.Should().Be(0);
+        harness.QueuedCount.Should().Be(0);
+        harness.Manager.IsScanRunning.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenShowingLoadingViewThrows_FaultsAndLeavesNoPendingScan()
+    {
+        // Arrange
+        InvalidOperationException failure = new("swap broke");
+        using Harness harness = new() { SwapViewFailure = failure };
+        (Task run, _) = harness.StartQueued(new TaskCompletionSource<Result<DrillDownState>>());
+
+        // Act
+        harness.RunNext();
+        Func<Task> act = () => run;
+
+        // Assert
+        (await act.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(failure);
+        run.IsFaulted.Should().BeTrue();
+        harness.Manager.IsScanRunning.Should().BeFalse();
+        harness.SwappedViews.Should().ContainSingle().Which.Should().BeOfType<LoadingView>();
+        harness.RunningAtEachHintRefresh.Should().BeEmpty();
+        harness.ScanTokens.Should().BeEmpty();
+        harness.AppliedResults.Should().BeEmpty();
+        harness.Errors.Should().BeEmpty();
+        harness.RestoreCount.Should().Be(0);
+        harness.QueuedCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenRefreshingHintsThrows_FaultsAndLeavesNoPendingScan()
+    {
+        // Arrange
+        InvalidOperationException failure = new("hints broke");
+        using Harness harness = new() { RefreshHintsFailure = failure };
+        (Task run, _) = harness.StartQueued(new TaskCompletionSource<Result<DrillDownState>>());
+
+        // Act
+        harness.RunNext();
+        Func<Task> act = () => run;
+
+        // Assert
+        (await act.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(failure);
+        run.IsFaulted.Should().BeTrue();
+        harness.Manager.IsScanRunning.Should().BeFalse();
+        harness.SwappedViews.Should().ContainSingle().Which.Should().BeOfType<LoadingView>();
+        harness.RunningAtEachHintRefresh.Should().Equal(true);
+        harness.ScanTokens.Should().BeEmpty();
+        harness.AppliedResults.Should().BeEmpty();
+        harness.Errors.Should().BeEmpty();
+        harness.RestoreCount.Should().Be(0);
+        harness.QueuedCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenShowingLoadingViewThrowsOperationCanceled_LeavesNoSessionToCancel()
+    {
+        // Arrange
+        OperationCanceledException failure = new("canceled inside Begin");
+        using Harness harness = new() { SwapViewFailure = failure };
+        (Task run, _) = harness.StartQueued(new TaskCompletionSource<Result<DrillDownState>>());
+
+        // Act
+        harness.RunNext();
+        Func<Task> act = () => run;
+
+        // Assert
+        (await act.Should().ThrowAsync<OperationCanceledException>()).Which.Should().BeSameAs(failure);
+        run.IsCanceled.Should().BeTrue();
+        harness.Manager.IsScanRunning.Should().BeFalse();
+        harness.ScanTokens.Should().BeEmpty();
+        Action cancel = harness.Manager.Cancel;
+        cancel.Should().NotThrow();
+        harness.RestoreCount.Should().Be(0);
+    }
+
+    [Fact]
     public async Task RunAsync_WhenFileSessionReplacedAfterScanReturnsResult_DiscardsResultAndEndsScan()
     {
         // Arrange
@@ -494,18 +592,33 @@ public sealed class DrillDownScanManagerTests
         private readonly ConcurrentQueue<Action> _queued = new();
         // The last one is the current file session, whose token the manager reads when a scan begins.
         private readonly List<CancellationTokenSource> _fileSessions = [new()];
+        // Kept so CancelAwaitedDispatch can end a held awaited dispatch, like a UI loop stopping first.
+        private TaskCompletionSource? _awaitedDispatch;
 
         public Harness()
         {
             Manager = new DrillDownScanManager(
                 Dispatch,
+                DispatchAsync,
                 () => _fileSessions[^1].Token,
                 view =>
                 {
                     SwappedViews.Add(view);
+                    if (SwapViewFailure is not null)
+                    {
+                        throw SwapViewFailure;
+                    }
+
                     Events.Add("shown");
                 },
-                () => RunningAtEachHintRefresh.Add(Manager?.IsScanRunning ?? false),
+                () =>
+                {
+                    RunningAtEachHintRefresh.Add(Manager?.IsScanRunning ?? false);
+                    if (RefreshHintsFailure is not null)
+                    {
+                        throw RefreshHintsFailure;
+                    }
+                },
                 ShowError,
                 () => RestoreCount++);
         }
@@ -530,7 +643,21 @@ public sealed class DrillDownScanManagerTests
 
         public bool RunsInline { get; set; }
 
+        // When true, the awaited dispatch neither runs nor queues; only CancelAwaitedDispatch ends it.
+        public bool HoldsAwaitedDispatch { get; init; }
+
         public Exception? ShowErrorFailure { get; init; }
+
+        public Exception? SwapViewFailure { get; init; }
+
+        public Exception? RefreshHintsFailure { get; init; }
+
+        // Cancels the held awaited dispatch, so RunAsync is canceled without the scan ever starting.
+        public void CancelAwaitedDispatch()
+        {
+            TaskCompletionSource awaited = _awaitedDispatch ?? throw new InvalidOperationException("No awaited dispatch is held.");
+            awaited.SetCanceled();
+        }
 
         // Stands for opening another file: cancels the current session and installs a fresh one.
         public void ReplaceFileSession()
@@ -631,6 +758,18 @@ public sealed class DrillDownScanManagerTests
             }
 
             _queued.Enqueue(callback);
+        }
+
+        // The awaited dispatch: queued like any other callback, or held when HoldsAwaitedDispatch is set.
+        private Task DispatchAsync(Action callback)
+        {
+            if (HoldsAwaitedDispatch)
+            {
+                _awaitedDispatch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                return _awaitedDispatch.Task;
+            }
+
+            return TestUiDispatch.Through(Dispatch)(callback);
         }
 
         private void ShowError(string message)

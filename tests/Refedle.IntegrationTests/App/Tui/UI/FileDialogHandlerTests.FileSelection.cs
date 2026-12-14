@@ -17,6 +17,7 @@ using Refedle.Engine.Models.Actions;
 using Refedle.Engine.Recipes;
 using Refedle.Engine.Types;
 using Refedle.TestHelpers.App.Tui;
+using Refedle.TestHelpers.App.Tui.UI;
 using Refedle.TestHelpers.App.Tui.Workers.Schema;
 using Refedle.TestHelpers.IO;
 using Terminal.Gui.App;
@@ -105,8 +106,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, indexer =>
             {
                 capturedIndexer = indexer;
@@ -135,8 +136,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
@@ -158,8 +159,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             viewManager.SwitchToFileSelection();
 
             // _stopIndexing is called after RenewCtsWithCancel(), so cancelling state.Cts
@@ -187,8 +188,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             viewManager.SwitchToFileSelection(); // Ensure initial view is not null
 
             FileDialogHandler handler = new(app, state, viewManager, _ =>
@@ -232,8 +233,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(
                 app,
                 state,
@@ -261,8 +262,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(
                 app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.JsonLines, notifiedPaths.Add, new RecipeCommandHandler(app, state, viewManager));
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
@@ -283,8 +284,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
 
             TableSchema schema = new()
             {
@@ -320,8 +321,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         {
             AppState state = new();
             state.AddMorphAction(new RenameColumnAction { OldName = "col1", NewName = "new_col1" });
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
@@ -343,8 +344,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
@@ -367,8 +368,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         {
             AppState state = new();
             state.EnterJsonObjectTree([new JsonObjectEntry("stale", JsonRawBytes.Empty)]);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, indexer =>
             {
                 capturedIndexer = indexer;
@@ -393,8 +394,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
@@ -420,8 +421,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(
                 app, state, viewManager, indexer => indexerStarted.TrySetResult(indexer), () => { }, _ => scanner, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
@@ -452,8 +453,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         {
             AppState state = new();
             state.SetSchemaRefinedCallback(schema => callbackSchema = schema);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(
                 app, state, viewManager, _ => Interlocked.Increment(ref indexerStartCount), () => { }, _ => scanner, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
@@ -506,8 +507,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         {
             AppState state = new();
             state.SetSchemaRefinedCallback(schema => callbackSchema = schema);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(
                 app, state, viewManager, _ => Interlocked.Increment(ref indexerStartCount), () => { }, _ => scanner, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
@@ -554,8 +555,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, indexer =>
             {
                 capturedIndexer = indexer;
@@ -585,8 +586,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, indexer =>
             {
                 capturedIndexer = indexer;
@@ -619,8 +620,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, indexer =>
             {
                 capturedIndexer = indexer;
@@ -654,8 +655,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, indexer =>
             {
                 capturedIndexer = indexer;
@@ -694,8 +695,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, indexer =>
             {
                 capturedIndexer = indexer;
@@ -736,8 +737,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, indexer =>
             {
                 capturedIndexer = indexer;
@@ -777,8 +778,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, indexer => capturedIndexer = indexer, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
@@ -826,8 +827,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, indexer => capturedIndexer = indexer, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
@@ -873,8 +874,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
@@ -901,8 +902,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, indexer =>
             {
                 Task.Run(() => indexer.BuildIndex());
@@ -939,8 +940,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         {
             AppState state = new();
             state.StartNewFile(_jsonLinesFile);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
@@ -967,8 +968,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
         {
             AppState state = new();
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, indexer => Task.Run(() => indexer.BuildIndex()), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
@@ -1003,8 +1004,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         {
             AppState state = new();
             state.StartNewFile(_csvFile);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, indexer => Task.Run(() => indexer.BuildIndex()), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
@@ -1030,8 +1031,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         {
             AppState state = new();
             state.StartNewFile(_csvFile);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, indexer => Task.Run(() => indexer.BuildIndex()), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
@@ -1067,8 +1068,8 @@ public sealed class FileDialogHandlerTests : IDisposable
         {
             AppState state = new();
             state.StartNewFile(_csvFile);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });

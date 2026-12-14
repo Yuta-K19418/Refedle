@@ -8,7 +8,9 @@ using Refedle.Engine.Models;
 using Refedle.Engine.Models.Actions;
 using Refedle.Engine.Types;
 using Refedle.TestHelpers.App.Tui;
+using Refedle.TestHelpers.App.Tui.UI;
 using Refedle.TestHelpers.App.Tui.Workers.Schema;
+using Terminal.Gui.App;
 using Terminal.Gui.ViewBase;
 
 namespace Refedle.IntegrationTests.App.Tui.UI;
@@ -26,8 +28,8 @@ public sealed partial class RecipeCommandHandlerTests
         {
             AppState state = new();
             state.StartNewFile(_jsonLinesFile);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             RecipeCommandHandler handler = new(app, state, viewManager);
             return new LiveTestContext<RecipeCommandHandler>(state, viewManager, handler);
         });
@@ -53,8 +55,8 @@ public sealed partial class RecipeCommandHandlerTests
             AppState state = new();
             state.StartNewFile(_jsonLinesFile);
             state.AddMorphAction(new DeleteColumnAction { ColumnName = "stale" });
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             RecipeCommandHandler handler = new(app, state, viewManager);
             return new LiveTestContext<RecipeCommandHandler>(state, viewManager, handler);
         });
@@ -84,8 +86,8 @@ public sealed partial class RecipeCommandHandlerTests
         {
             AppState state = new();
             state.StartNewFile(_jsonLinesFile);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             RecipeCommandHandler handler = new(app, state, viewManager);
             return new LiveTestContext<RecipeCommandHandler>(state, viewManager, handler);
         });
@@ -116,8 +118,8 @@ public sealed partial class RecipeCommandHandlerTests
             state.StartNewFile(_jsonObjectFile);
             state.EnterJsonObjectTree([new Refedle.Engine.IO.JsonObject.JsonObjectEntry(
                 "orders", """[{"id":"A1"},{"id":"A2"}]"""u8.ToArray())]);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             RecipeCommandHandler handler = new(app, state, viewManager);
             return new LiveTestContext<RecipeCommandHandler>(state, viewManager, handler);
         });
@@ -172,8 +174,8 @@ public sealed partial class RecipeCommandHandlerTests
         {
             AppState state = new();
             state.StartNewFile(_jsonLinesFile);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             RecipeCommandHandler handler = new(app, state, viewManager);
             return new LiveTestContext<RecipeCommandHandler>(state, viewManager, handler);
         });
@@ -230,8 +232,8 @@ public sealed partial class RecipeCommandHandlerTests
             state.StartNewFile(_jsonObjectFile);
             state.EnterJsonObjectTree([new Refedle.Engine.IO.JsonObject.JsonObjectEntry(
                 "orders", """[{"id":"A1"}]"""u8.ToArray())]);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             RecipeCommandHandler handler = new(app, state, viewManager);
             return new LiveTestContext<RecipeCommandHandler>(state, viewManager, handler);
         });
@@ -267,8 +269,8 @@ public sealed partial class RecipeCommandHandlerTests
             state.StartNewFile(_jsonObjectFile);
             state.EnterJsonObjectTree([new Refedle.Engine.IO.JsonObject.JsonObjectEntry(
                 "orders", """[{"id":"A1"}]"""u8.ToArray())]);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             RecipeCommandHandler handler = new(app, state, viewManager);
             return new LiveTestContext<RecipeCommandHandler>(state, viewManager, handler);
         });
@@ -304,8 +306,8 @@ public sealed partial class RecipeCommandHandlerTests
         {
             AppState state = new();
             state.StartNewFile(_csvFile);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             RecipeCommandHandler handler = new(app, state, viewManager);
             return new LiveTestContext<RecipeCommandHandler>(state, viewManager, handler);
         });
@@ -352,8 +354,8 @@ public sealed partial class RecipeCommandHandlerTests
             AppState state = new();
             state.StartNewFile(_jsonLinesFile);
             state.EnterFocusedTable(existingDrillDown);
-            ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             RecipeCommandHandler handler = new(app, state, viewManager);
             return new LiveTestContext<RecipeCommandHandler>(state, viewManager, handler);
         });

@@ -10,6 +10,7 @@ using Refedle.Engine.IO.DrillDown;
 using Refedle.Engine.IO.JsonLines;
 using Refedle.Engine.Models;
 using Refedle.TestHelpers.App.Tui;
+using Refedle.TestHelpers.App.Tui.UI;
 using Refedle.TestHelpers.App.Tui.Workers.Schema;
 using Refedle.TestHelpers.IO;
 using static Refedle.TestHelpers.IO.RefinementFixtureFile;
@@ -37,7 +38,7 @@ public sealed class ModeControllerTests : IDisposable
         // (no setup required)
 
         // Act
-        Func<ModeController> act = () => new ModeController(null!, action => action(), TestSchemaScannerFactories.JsonLines);
+        Func<ModeController> act = () => new ModeController(null!, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -50,10 +51,23 @@ public sealed class ModeControllerTests : IDisposable
         using AppState state = new();
 
         // Act
-        Func<ModeController> act = () => new ModeController(state, null!, TestSchemaScannerFactories.JsonLines);
+        Func<ModeController> act = () => new ModeController(state, null!, TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
+    public void Constructor_WithNullUiThreadInvokeAsync_ThrowsArgumentNullException()
+    {
+        // Arrange
+        using AppState state = new();
+
+        // Act
+        Func<ModeController> act = () => new ModeController(state, action => action(), null!, TestSchemaScannerFactories.JsonLines);
+
+        // Assert
+        act.Should().Throw<ArgumentNullException>().Which.ParamName.Should().Be("uiThreadInvokeAsync");
     }
 
     [Fact]
@@ -63,7 +77,7 @@ public sealed class ModeControllerTests : IDisposable
         using AppState state = new();
 
         // Act
-        Func<ModeController> act = () => new ModeController(state, action => action(), null!);
+        Func<ModeController> act = () => new ModeController(state, action => action(), TestUiDispatch.Inline, null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -91,6 +105,7 @@ public sealed class ModeControllerTests : IDisposable
                 Interlocked.Increment(ref invokeCount);
                 action();
             },
+            TestUiDispatch.Inline,
             TestSchemaScannerFactories.JsonLines);
 
         // Act
@@ -116,7 +131,7 @@ public sealed class ModeControllerTests : IDisposable
         state.StartNewFile(_jsonlFilePath);
         state.BeginIndexedTreeLoad(indexer);
         state.EnterJsonLinesTree();
-        ModeController controller = new(state, action => action(), _ => scanner);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, _ => scanner);
 
         // Act
         Result result = await controller.ToggleJsonLinesModeAsync();
@@ -149,6 +164,7 @@ public sealed class ModeControllerTests : IDisposable
                 queuedInvokes.Add(action);
                 posted.TrySetResult();
             },
+            TestUiDispatch.Inline,
             TestSchemaScannerFactories.JsonLines);
 
         // Act
@@ -187,7 +203,7 @@ public sealed class ModeControllerTests : IDisposable
         state.BeginIndexedTreeLoad(indexer);
         state.EnterJsonLinesTree();
         int invokeCount = 0;
-        ModeController controller = new(state, _ => Interlocked.Increment(ref invokeCount), _ => scanner);
+        ModeController controller = new(state, _ => Interlocked.Increment(ref invokeCount), TestUiDispatch.Inline, _ => scanner);
 
         // Act
         Task<Result> toggleTask = controller.ToggleJsonLinesModeAsync().AsTask();
@@ -218,7 +234,7 @@ public sealed class ModeControllerTests : IDisposable
         state.StartNewFile(_jsonlFilePath);
         state.BeginIndexedTreeLoad(indexer);
         state.EnterJsonLinesTree();
-        ModeController controller = new(state, _ => { }, _ => scanner);
+        ModeController controller = new(state, _ => { }, TestUiDispatch.Inline, _ => scanner);
 
         // Act
         Task<Result> toggleTask = controller.ToggleJsonLinesModeAsync().AsTask();
@@ -244,7 +260,7 @@ public sealed class ModeControllerTests : IDisposable
         // Arrange
         using AppState state = new();
         state.EnterJsonLinesTree();
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
 
         // Act
         Result result = await controller.ToggleJsonLinesModeAsync();
@@ -262,7 +278,7 @@ public sealed class ModeControllerTests : IDisposable
         TableSchema schema = CreateCsvIdSchema();
         using AppState state = new();
         state.CompleteCsvLoad(indexer, schema);
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
 
         // Act
         Result result = await controller.ToggleJsonLinesModeAsync();
@@ -288,7 +304,7 @@ public sealed class ModeControllerTests : IDisposable
         state.BeginIndexedTreeLoad(indexer);
         state.ApplyRefinedSchema(cachedSchema);
         state.EnterJsonLinesTree();
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
 
         // Act
         Result result = await controller.ToggleJsonLinesModeAsync();
@@ -310,7 +326,7 @@ public sealed class ModeControllerTests : IDisposable
         state.StartNewFile(_jsonlFilePath);
         state.BeginIndexedTreeLoad(indexer);
         state.EnterJsonLinesTree();
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
 
         // Act
         Result result = await controller.ToggleJsonLinesModeAsync();
@@ -328,7 +344,7 @@ public sealed class ModeControllerTests : IDisposable
         TableSchema schema = CreateJsonLinesIdSchema();
         using AppState state = new();
         state.CompleteJsonLinesSchemaScan(schema);
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
 
         // Act
         Result result = await controller.ToggleJsonLinesModeAsync();
@@ -352,7 +368,7 @@ public sealed class ModeControllerTests : IDisposable
             KeyPath: [],
             InitialActionStack: []);
         using AppState state = new();
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         IEnumerable<string> expectedHashValues = Enumerable.Range(0, childCount).Select(i => $"[{i}]");
 
         // Act
@@ -372,7 +388,7 @@ public sealed class ModeControllerTests : IDisposable
             _jsonlFilePath, "{\"user\":{\"name\":\"Alice\"}}\n{\"user\":{\"name\":\"Bob\"}}");
         using AppState state = new();
         state.StartNewFile(_jsonlFilePath);
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         FullAggregationDrillDownRequest request = new(
             Format: Refedle.Engine.Types.DataFormat.JsonLines,
             KeyPath: [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
@@ -396,7 +412,7 @@ public sealed class ModeControllerTests : IDisposable
         await File.WriteAllTextAsync(_jsonlFilePath, "{\"user\":{\"name\":\"Alice\"}}");
         using AppState state = new();
         state.StartNewFile(_jsonlFilePath);
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         FullAggregationDrillDownRequest request = new(
             Format: Refedle.Engine.Types.DataFormat.JsonLines,
             KeyPath: [new KeyPathSegment("missing", KeyPathSegmentKind.Key)],
@@ -424,7 +440,7 @@ public sealed class ModeControllerTests : IDisposable
             InitialActionStack: []);
         using AppState state = new();
         state.EnterJsonObjectTree([]);
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
 
         // Act
         Result result = controller.DrillDown(request);
@@ -444,7 +460,7 @@ public sealed class ModeControllerTests : IDisposable
         using AppState state = new();
         state.StartNewFile(_jsonlFilePath);
         state.EnterJsonLinesTree();
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         FullAggregationDrillDownRequest request = new(
             Format: Refedle.Engine.Types.DataFormat.JsonLines,
             KeyPath: [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
@@ -472,7 +488,7 @@ public sealed class ModeControllerTests : IDisposable
         state.EnterPlaceholderMode();
         TaskCompletionSource<Action> callbackHandoff = new(TaskCreationOptions.RunContinuationsAsynchronously);
         ModeController controller = new(
-            state, action => callbackHandoff.TrySetResult(action), TestSchemaScannerFactories.JsonLines);
+            state, action => action(), TestUiDispatch.Through(callbackHandoff.SetResult), TestSchemaScannerFactories.JsonLines);
         FullAggregationDrillDownRequest request = new(
             Format: Refedle.Engine.Types.DataFormat.JsonLines,
             KeyPath: [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
@@ -501,7 +517,7 @@ public sealed class ModeControllerTests : IDisposable
         state.StartNewFile(_jsonlFilePath);
         TaskCompletionSource<Action> callbackHandoff = new(TaskCreationOptions.RunContinuationsAsynchronously);
         ModeController controller = new(
-            state, action => callbackHandoff.TrySetResult(action), TestSchemaScannerFactories.JsonLines);
+            state, action => action(), TestUiDispatch.Through(callbackHandoff.SetResult), TestSchemaScannerFactories.JsonLines);
         FullAggregationDrillDownRequest request = new(
             Format: Refedle.Engine.Types.DataFormat.JsonLines,
             KeyPath: [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
@@ -520,6 +536,41 @@ public sealed class ModeControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task FullAggregationDrillDownAsync_WhenUiThreadReadIsCanceled_CompletesAsCanceled()
+    {
+        // Arrange
+        RowIndexer indexer = new(_jsonlFilePath);
+        using AppState state = new();
+        state.StartNewFile(_jsonlFilePath);
+        state.BeginIndexedTreeLoad(indexer);
+        state.EnterJsonLinesTree();
+        TaskCompletionSource read = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int invokeCount = 0;
+        ModeController controller = new(
+            state,
+            _ => invokeCount++,
+            _ => read.Task,
+            TestSchemaScannerFactories.JsonLines);
+        FullAggregationDrillDownRequest request = new(
+            Format: Refedle.Engine.Types.DataFormat.JsonLines,
+            KeyPath: [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
+            InitialActionStack: []);
+
+        // Act — the awaited UI-thread read is held back until the test cancels it
+        Task<Result<DrillDownState>> drillDown = controller.FullAggregationDrillDownAsync(request).AsTask();
+        drillDown.IsCompleted.Should().BeFalse();
+        read.SetCanceled();
+        Func<Task> act = () => drillDown;
+
+        // Assert — a scan started without the read would fail differently: the path is empty
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        drillDown.IsCanceled.Should().BeTrue();
+        invokeCount.Should().Be(0);
+        state.CurrentMode.Should().Be(ViewMode.JsonLinesTree);
+        state.GetDrillDownOrNull().Should().BeNull();
+    }
+
+    [Fact]
     public void DrillDown_WithKeyPathOnRequest_PopulatesDrillDownStateKeyPath()
     {
         // Arrange
@@ -531,7 +582,7 @@ public sealed class ModeControllerTests : IDisposable
             KeyPath: keyPath,
             InitialActionStack: []);
         using AppState state = new();
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
 
         // Act
         Result result = controller.DrillDown(request);
@@ -549,7 +600,7 @@ public sealed class ModeControllerTests : IDisposable
             _jsonlFilePath, "{\"user\":{\"name\":\"Alice\"}}");
         using AppState state = new();
         state.StartNewFile(_jsonlFilePath);
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         IReadOnlyList<KeyPathSegment> keyPath = [new KeyPathSegment("user", KeyPathSegmentKind.Key)];
         FullAggregationDrillDownRequest request = new(
             Format: Refedle.Engine.Types.DataFormat.JsonLines,
@@ -577,7 +628,7 @@ public sealed class ModeControllerTests : IDisposable
         using AppState state = new();
         state.StartNewFile(_jsonlFilePath);
         EnterNonTreeMode(state, startMode);
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         FullAggregationDrillDownRequest request = new(
             Format: Refedle.Engine.Types.DataFormat.JsonLines,
             KeyPath: [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
@@ -604,7 +655,7 @@ public sealed class ModeControllerTests : IDisposable
         using AppState state = new();
         state.StartNewFile(jsonArrayFile.Path);
         EnterNonTreeMode(state, startMode);
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         FullAggregationDrillDownRequest request = new(
             Format: Refedle.Engine.Types.DataFormat.JsonArray,
             KeyPath: [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
@@ -633,7 +684,7 @@ public sealed class ModeControllerTests : IDisposable
             InitialActionStack: []);
         using AppState state = new();
         EnterNonTreeMode(state, startMode);
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
 
         // Act
         Result result = controller.DrillDown(request);
@@ -656,7 +707,7 @@ public sealed class ModeControllerTests : IDisposable
             InitialActionStack: []);
         using AppState state = new();
         state.EnterJsonLinesTree();
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
 
         // Act
         Result result = controller.DrillDown(request);
@@ -675,7 +726,7 @@ public sealed class ModeControllerTests : IDisposable
         using AppState state = new();
         state.StartNewFile(_jsonlFilePath);
         state.EnterJsonObjectTree([]);
-        ModeController controller = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
+        ModeController controller = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         FullAggregationDrillDownRequest request = new(
             Format: Refedle.Engine.Types.DataFormat.JsonLines,
             KeyPath: [new KeyPathSegment("user", KeyPathSegmentKind.Key)],

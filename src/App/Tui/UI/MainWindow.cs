@@ -34,14 +34,16 @@ internal sealed class MainWindow : Window
     {
         _app = app;
         _state = state;
-        ModeController modeController = new(state, app.Invoke, static path => new Workers.Schema.JsonLines.IncrementalSchemaScanner(path));
+        // Only the UI loop stopping cancels this dispatch, never a file session token.
+        Task invokeOnUiThreadAsync(Action action) => app.InvokeAsync(action, CancellationToken.None);
+        ModeController modeController = new(state, app.Invoke, invokeOnUiThreadAsync, static path => new Workers.Schema.JsonLines.IncrementalSchemaScanner(path));
 
         X = 0;
         Y = 0;
         Width = Dim.Fill();
         Height = Dim.Fill();
 
-        _viewManager = new ViewManager(this, state, modeController, new FilterIndexingRunner(), app.Invoke);
+        _viewManager = new ViewManager(this, state, modeController, new FilterIndexingRunner(), app.Invoke, invokeOnUiThreadAsync);
 
         _recipeCommandHandler = new RecipeCommandHandler(app, state, _viewManager);
         _fileDialogHandler = new FileDialogHandler(

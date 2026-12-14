@@ -84,8 +84,8 @@ public sealed class AppKeyHandlerTests
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
         FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
@@ -104,8 +104,8 @@ public sealed class AppKeyHandlerTests
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         using PlainMorphTableView view = new() { Table = null };
         window.Add(view);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
@@ -126,8 +126,8 @@ public sealed class AppKeyHandlerTests
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         using PlainMorphTableView view = new()
         {
             Table = new NonExtendedTableSource(),
@@ -154,8 +154,8 @@ public sealed class AppKeyHandlerTests
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         using PlainMorphTableView view = new() { Table = new PagedTableSource(new TestTableSource()) };
         window.Add(view);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
@@ -176,8 +176,8 @@ public sealed class AppKeyHandlerTests
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         using PlainMorphTableView view = new()
         {
             Table = new PagedTableSource(new TestTableSource()),
@@ -203,8 +203,8 @@ public sealed class AppKeyHandlerTests
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
         FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
@@ -230,8 +230,8 @@ public sealed class AppKeyHandlerTests
             [new FocusedTableRow(JsonRawBytes.Empty, "[0]")], schema, ViewMode.JsonLinesTree, KeyPath: [], ActionStack: []);
         state.EnterFocusedTable(drillDown);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
         FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
@@ -261,8 +261,8 @@ public sealed class AppKeyHandlerTests
         state.EnterFocusedTable(drillDown);
         state.EnterPlaceholderMode();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
         FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
@@ -292,8 +292,8 @@ public sealed class AppKeyHandlerTests
             [new FocusedTableRow(JsonRawBytes.Empty, "[0]")], schema, ViewMode.JsonObjectTree, KeyPath: [], ActionStack: []);
         state.EnterFocusedTable(drillDown);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
         FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
@@ -315,8 +315,8 @@ public sealed class AppKeyHandlerTests
         using IApplication app = TestAppFactory.Create();
         using AppState state = new();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
         FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
@@ -343,8 +343,8 @@ public sealed class AppKeyHandlerTests
         using AppState state = new();
         state.StartNewFile(filePath);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         viewManager.SwitchToJsonObjectTree([new JsonObjectEntry("orders", "[{\"id\":1},{\"id\":2}]"u8.ToArray())]);
         MorphTreeView treeView = (MorphTreeView)viewManager.GetCurrentView()!;
         treeView.SelectedObject = selectedNode;

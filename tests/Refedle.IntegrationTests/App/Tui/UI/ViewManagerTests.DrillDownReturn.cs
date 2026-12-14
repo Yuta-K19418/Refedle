@@ -38,8 +38,8 @@ public sealed partial class ViewManagerTests
         state.BeginIndexedTreeLoad(indexer);
         state.CompleteJsonLinesSchemaScan(schema);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         viewManager.SwitchToJsonLinesTableView(indexer, schema);
         FullAggregationDrillDownRequest request = new(
             DataFormat.JsonLines,
@@ -69,8 +69,8 @@ public sealed partial class ViewManagerTests
         state.BeginIndexedTreeLoad(indexer);
         state.EnterJsonLinesTree();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         viewManager.SwitchToJsonLinesTree(indexer);
         FullAggregationDrillDownRequest request = new(
             DataFormat.JsonLines,
@@ -106,8 +106,8 @@ public sealed partial class ViewManagerTests
         state.BeginIndexedTreeLoad(indexer);
         state.EnterJsonArrayTree();
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         viewManager.SwitchToJsonArrayTree(indexer);
         viewManager.ShowError("error");
         FullAggregationDrillDownRequest request = new(
@@ -139,8 +139,8 @@ public sealed partial class ViewManagerTests
         state.BeginJsonObjectLoad();
         state.EnterJsonObjectTree(entries);
         using Window window = new();
-        ModeController modeController = new(state, action => action(), TestSchemaScannerFactories.JsonLines);
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action());
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         viewManager.SwitchToJsonObjectTree(entries);
         viewManager.ShowError("error");
         viewManager.DrillDown(new SingleDrillDownRequest(

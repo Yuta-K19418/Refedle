@@ -11,9 +11,9 @@ namespace Refedle.App.Tui.UI;
 /// </summary>
 /// <remarks>
 /// Threading contract: all state is UI-thread exclusive. <see cref="RunAsync"/> may be called off the
-/// UI thread; it changes state only inside the injected UI-thread dispatcher. It waits for the loading
-/// view to be shown before the scan starts, so every end is handled after it. That wait never
-/// completes if the dispatcher has stopped running, which is accepted.
+/// UI thread; it changes state only inside the injected UI-thread dispatchers. It awaits the loading
+/// view being shown before the scan starts, so every end is handled after it. That wait is canceled
+/// when the UI loop stops first: no scan starts and <see cref="RunAsync"/> is canceled.
 /// <para>
 /// Only one scan is pending at a time: the keys cannot start another while one is
 /// pending. The accepted exception is an Open dialog set to Recipe, opened before the startup recipe's scan;
@@ -23,6 +23,7 @@ namespace Refedle.App.Tui.UI;
 internal sealed class DrillDownScanManager : IDisposable
 {
     private readonly Action<Action> _uiThreadInvoke;
+    private readonly Func<Action, Task> _uiThreadInvokeAsync;
     private readonly Func<CancellationToken> _getFileSessionToken;
     private readonly Action<View> _swapView;
     private readonly Action _refreshStatusBarHints;
@@ -33,6 +34,7 @@ internal sealed class DrillDownScanManager : IDisposable
 
     internal DrillDownScanManager(
         Action<Action> uiThreadInvoke,
+        Func<Action, Task> uiThreadInvokeAsync,
         Func<CancellationToken> getFileSessionToken,
         Action<View> swapView,
         Action refreshStatusBarHints,
@@ -40,6 +42,7 @@ internal sealed class DrillDownScanManager : IDisposable
         Action restoreViewBeforeScan)
     {
         ArgumentNullException.ThrowIfNull(uiThreadInvoke);
+        ArgumentNullException.ThrowIfNull(uiThreadInvokeAsync);
         ArgumentNullException.ThrowIfNull(getFileSessionToken);
         ArgumentNullException.ThrowIfNull(swapView);
         ArgumentNullException.ThrowIfNull(refreshStatusBarHints);
@@ -47,6 +50,7 @@ internal sealed class DrillDownScanManager : IDisposable
         ArgumentNullException.ThrowIfNull(restoreViewBeforeScan);
 
         _uiThreadInvoke = uiThreadInvoke;
+        _uiThreadInvokeAsync = uiThreadInvokeAsync;
         _getFileSessionToken = getFileSessionToken;
         _swapView = swapView;
         _refreshStatusBarHints = refreshStatusBarHints;
@@ -71,10 +75,25 @@ internal sealed class DrillDownScanManager : IDisposable
         Action<Result<DrillDownState>> applyResult)
     {
         DrillDownScanSession session = new();
-        TaskCompletionSource<bool> began = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _uiThreadInvoke(() => began.SetResult(Begin(session)));
+        bool started = false;
+        bool began = false;
 
-        if (!await began.Task.ConfigureAwait(false))
+        try
+        {
+            await _uiThreadInvokeAsync(() =>
+            {
+                started = true;
+                began = Begin(session);
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!started)
+        {
+            // Begin never ran, so nothing else holds the session.
+            session.Dispose();
+            throw;
+        }
+
+        if (!began)
         {
             return;
         }
@@ -142,8 +161,19 @@ internal sealed class DrillDownScanManager : IDisposable
         // Captured here, on the UI thread, so a later file switch is told apart from this scan's start.
         session.BindFileSession(_getFileSessionToken());
         _session = session;
-        _swapView(LoadingView.Create("Scanning…"));
-        _refreshStatusBarHints();
+
+        try
+        {
+            _swapView(LoadingView.Create("Scanning…"));
+            _refreshStatusBarHints();
+        }
+        catch
+        {
+            // No scan will start, so a session left pending would block the keys.
+            End(session);
+            throw;
+        }
+
         return true;
     }
 
