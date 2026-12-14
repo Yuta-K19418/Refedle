@@ -113,7 +113,7 @@ public sealed partial class ViewManagerTests
             InitialActionStack: []);
 
         // Act — the scan starts once the loading view is shown
-        Task scan = viewManager.FullAggregationDrillDownAsync(request).AsTask();
+        Task scan = viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token).AsTask();
         queued.Should().ContainSingle();
         scan.IsCompleted.Should().BeFalse();
         viewManager.GetCurrentView().Should().BeNull();
@@ -151,7 +151,7 @@ public sealed partial class ViewManagerTests
             DataFormat.JsonLines,
             [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
             InitialActionStack: []);
-        Task scan = viewManager.FullAggregationDrillDownAsync(request).AsTask();
+        Task scan = viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token).AsTask();
         viewManager.Dispose();
 
         // Act
@@ -184,7 +184,7 @@ public sealed partial class ViewManagerTests
         List<Action> queued = [];
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), queued.Add, TestUiDispatch.Through(queued.Add));
         Task scan = viewManager.FullAggregationDrillDownAsync(new FullAggregationDrillDownRequest(
-            DataFormat.JsonLines, [new KeyPathSegment("user", KeyPathSegmentKind.Key)], InitialActionStack: [])).AsTask();
+            DataFormat.JsonLines, [new KeyPathSegment("user", KeyPathSegmentKind.Key)], InitialActionStack: []), state.Cts.Token).AsTask();
         queued[0]();
         List<string> hintsDuringScan = [.. statusBar.SubViews.OfType<Shortcut>().Select(s => s.HelpText)];
         await scan;
@@ -217,7 +217,7 @@ public sealed partial class ViewManagerTests
 
         // Act
         await viewManager.FullAggregationDrillDownAsync(new FullAggregationDrillDownRequest(
-            DataFormat.JsonLines, [new KeyPathSegment("user", KeyPathSegmentKind.Key)], InitialActionStack: []));
+            DataFormat.JsonLines, [new KeyPathSegment("user", KeyPathSegmentKind.Key)], InitialActionStack: []), state.Cts.Token);
 
         // Assert
         viewManager.IsDrillDownScanRunning.Should().BeFalse();
@@ -254,10 +254,10 @@ public sealed partial class ViewManagerTests
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), queued.Enqueue, TestUiDispatch.Through(queued.Enqueue));
         FullAggregationDrillDownRequest request = new(
             DataFormat.JsonLines, [new KeyPathSegment("user", KeyPathSegmentKind.Key)], InitialActionStack: []);
-        Task failedScan = viewManager.FullAggregationDrillDownAsync(request).AsTask();
+        Task failedScan = viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token).AsTask();
         RunAll(queued);
         await failedScan;
-        Task nextScan = viewManager.FullAggregationDrillDownAsync(request).AsTask();
+        Task nextScan = viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token).AsTask();
 
         // Act — everything still owed to the UI thread runs: the failed scan's end, then the next scan's start
         RunAll(queued);

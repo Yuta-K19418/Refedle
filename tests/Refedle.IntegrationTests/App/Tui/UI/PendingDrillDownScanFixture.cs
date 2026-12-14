@@ -49,10 +49,12 @@ internal sealed class PendingDrillDownScanFixture : IDisposable
     public ViewManager ViewManager { get; }
 
     public Task StartScanAsync(string key) =>
-        ViewManager.FullAggregationDrillDownAsync(new FullAggregationDrillDownRequest(
-            DataFormat.JsonLines,
-            [new KeyPathSegment(key, KeyPathSegmentKind.Key)],
-            InitialActionStack: [])).AsTask();
+        ViewManager.FullAggregationDrillDownAsync(
+            new FullAggregationDrillDownRequest(
+                DataFormat.JsonLines,
+                [new KeyPathSegment(key, KeyPathSegmentKind.Key)],
+                InitialActionStack: []),
+            State.Cts.Token).AsTask();
 
     /// <summary>
     /// Waits until a scan started off the test thread is pending. Fails if <paramref name="starter"/>

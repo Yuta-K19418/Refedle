@@ -27,8 +27,8 @@ internal sealed class DrillDownScanSession : IDisposable
     /// </summary>
     internal bool IsFileSessionReplaced => _fileSessionToken.IsCancellationRequested;
 
-    /// <summary>Binds this scan to the file session whose token is given, captured when the scan begins.</summary>
-    /// <param name="fileSessionToken">The file session's token at the time the scan began.</param>
+    /// <summary>Binds this scan to the file session whose token is given.</summary>
+    /// <param name="fileSessionToken">The token of the file session the scan was started for.</param>
     internal void BindFileSession(CancellationToken fileSessionToken) => _fileSessionToken = fileSessionToken;
 
     /// <summary>Cancels the scan. Must not be called after disposal.</summary>

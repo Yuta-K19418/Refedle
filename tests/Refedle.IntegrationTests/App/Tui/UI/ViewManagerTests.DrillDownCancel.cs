@@ -180,7 +180,7 @@ public sealed partial class ViewManagerTests
         ConcurrentQueue<Action> queued = new();
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), queued.Enqueue, TestUiDispatch.Through(queued.Enqueue));
         Task scan = viewManager.FullAggregationDrillDownAsync(new FullAggregationDrillDownRequest(
-            DataFormat.JsonLines, [new KeyPathSegment(key, KeyPathSegmentKind.Key)], InitialActionStack: [])).AsTask();
+            DataFormat.JsonLines, [new KeyPathSegment(key, KeyPathSegmentKind.Key)], InitialActionStack: []), state.Cts.Token).AsTask();
         DequeueQueued(queued)();
         await scan;
         Action handleResult = DequeueQueued(queued);
@@ -213,7 +213,7 @@ public sealed partial class ViewManagerTests
         List<Action> queued = [];
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), queued.Add, TestUiDispatch.Through(queued.Add));
         Task scan = viewManager.FullAggregationDrillDownAsync(new FullAggregationDrillDownRequest(
-            DataFormat.JsonLines, [new KeyPathSegment("user", KeyPathSegmentKind.Key)], InitialActionStack: [])).AsTask();
+            DataFormat.JsonLines, [new KeyPathSegment("user", KeyPathSegmentKind.Key)], InitialActionStack: []), state.Cts.Token).AsTask();
         queued[0]();
         await scan;
         viewManager.CancelDrillDownScan();

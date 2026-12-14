@@ -45,7 +45,7 @@ public sealed partial class ViewManagerTests
             DataFormat.JsonLines,
             [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
             InitialActionStack: []);
-        await viewManager.FullAggregationDrillDownAsync(request);
+        await viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token);
 
         // Act
         viewManager.ReturnFromDrillDown();
@@ -76,10 +76,10 @@ public sealed partial class ViewManagerTests
             DataFormat.JsonLines,
             [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
             InitialActionStack: []);
-        await viewManager.FullAggregationDrillDownAsync(request);
+        await viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token);
         state.CurrentMode.Should().Be(ViewMode.FocusedTable);
         DrillDownState first = state.GetDrillDownOrNull().Should().BeOfType<DrillDownState>().Which;
-        await viewManager.FullAggregationDrillDownAsync(request);
+        await viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token);
         state.CurrentMode.Should().Be(ViewMode.FocusedTable);
         state.GetDrillDownOrNull().Should().BeOfType<DrillDownState>()
             .Which.Should().NotBeSameAs(first);
@@ -114,7 +114,7 @@ public sealed partial class ViewManagerTests
             DataFormat.JsonArray,
             [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
             InitialActionStack: []);
-        await viewManager.FullAggregationDrillDownAsync(request);
+        await viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token);
 
         // Act
         viewManager.ReturnFromDrillDown();

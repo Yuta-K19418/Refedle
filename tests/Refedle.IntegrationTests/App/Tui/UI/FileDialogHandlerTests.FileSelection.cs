@@ -153,6 +153,52 @@ public sealed class FileDialogHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task HandleFileSelectedAsync_SupportedFile_ReturnsTokenOfStartedSession()
+    {
+        // Arrange
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        CancellationToken? returnedToken = await session.InvokeAsync(
+            (_, ctx) => ctx.Handler.HandleFileSelectedAsync(_jsonObjectFile));
+        CancellationToken currentToken = await session.InvokeAsync(
+            (_, ctx) => Task.FromResult(ctx.State.Cts.Token));
+
+        // Assert
+        returnedToken.Should().Be(currentToken);
+        returnedToken.HasValue.Should().BeTrue();
+        returnedToken.GetValueOrDefault().IsCancellationRequested.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_UnsupportedFile_ReturnsNoToken()
+    {
+        // Arrange
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        CancellationToken? returnedToken = await session.InvokeAsync(
+            (_, ctx) => ctx.Handler.HandleFileSelectedAsync(_unsupportedFile));
+
+        // Assert
+        returnedToken.Should().BeNull();
+    }
+
+    [Fact]
     public async Task HandleFileSelectedAsync_JsonObjectFile_WhenCancelled_DoesNotSwitchView()
     {
         // Arrange
@@ -491,6 +537,52 @@ public sealed class FileDialogHandlerTests : IDisposable
         schema.Should().BeSameAs(replacementSchema);
         callbackSchema.Should().BeNull();
         Volatile.Read(ref indexerStartCount).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_SessionReplacedDuringInitialScan_ReturnsCanceledToken()
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.ReservePath(".csv");
+        await File.WriteAllTextAsync(tempFile.Path, "col1\ndata1");
+        GatedSchemaScanner scanner = new(CreateCsvTextColumnSchema());
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            FileDialogHandler handler = new(
+                app, state, viewManager, _ => { }, () => { }, _ => scanner, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        Task<CancellationToken?> loadTask = Task.FromResult<CancellationToken?>(null);
+        await session.InvokeAsync((_, ctx) =>
+        {
+            loadTask = ctx.Handler.HandleFileSelectedAsync(tempFile.Path);
+            return Task.CompletedTask;
+        });
+        // Released even when a step above the release fails, so no scan is left pending.
+        try
+        {
+            await scanner.Started.WaitAsync(TimeSpan.FromSeconds(30));
+            await session.InvokeAsync((_, ctx) =>
+            {
+                ctx.State.RenewCtsWithCancel();
+                return Task.CompletedTask;
+            });
+        }
+        finally
+        {
+            scanner.Release();
+        }
+
+        CancellationToken? returnedToken = await loadTask.WaitAsync(TimeSpan.FromSeconds(30));
+
+        // Assert
+        returnedToken.HasValue.Should().BeTrue();
+        returnedToken.GetValueOrDefault().IsCancellationRequested.Should().BeTrue();
     }
 
     [Fact]

@@ -131,8 +131,19 @@ internal sealed class RecipeCommandHandler
                 LastModified = System.DateTimeOffset.UtcNow,
             };
 
-    internal async ValueTask LoadFromPathAsync(string path)
+    /// <summary>
+    /// Loads a recipe and applies it to the file session it was requested for. When another file
+    /// has been opened, the recipe and any error from loading it are discarded without notice.
+    /// </summary>
+    /// <param name="path">The recipe file to load.</param>
+    /// <param name="fileSessionToken">The token of the file session the recipe is meant for.</param>
+    internal async ValueTask LoadFromPathAsync(string path, CancellationToken fileSessionToken)
     {
+        if (fileSessionToken.IsCancellationRequested)
+        {
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(_state.CurrentFilePath))
         {
             throw new InvalidOperationException("Cannot load recipe: no input file is currently loaded.");
@@ -140,29 +151,43 @@ internal sealed class RecipeCommandHandler
 
         // Captured before the await so the DrillDown branch never reads AppState off the UI thread.
         string currentFilePath = _state.CurrentFilePath;
-        Result<Recipe> result = await _recipeManager.LoadAsync(path, _state.Cts.Token).ConfigureAwait(false);
+        Result<Recipe> result = await _recipeManager.LoadAsync(path, fileSessionToken).ConfigureAwait(false);
 
         if (result.IsFailure)
         {
-            _app.Invoke(() => _viewManager.ShowError(result.Error));
+            InvokeForFileSession(() => _viewManager.ShowError(result.Error), fileSessionToken);
             return;
         }
 
         Recipe recipe = result.Value;
         if (recipe.DrillDownKeyPath is not { } keyPath)
         {
-            _app.Invoke(() =>
-            {
-                _state.SetActionStack(recipe.Actions);
-                // Loading counts as saved: the stack now mirrors the recipe file on disk.
-                _state.MarkRecipeSaved();
-                _viewManager.RefreshCurrentTableView();
-            });
+            InvokeForFileSession(
+                () =>
+                {
+                    _state.SetActionStack(recipe.Actions);
+                    // Loading counts as saved: the stack now mirrors the recipe file on disk.
+                    _state.MarkRecipeSaved();
+                    _viewManager.RefreshCurrentTableView();
+                },
+                fileSessionToken);
             return;
         }
 
-        await LoadDrillDownRecipeAsync(recipe, keyPath, currentFilePath).ConfigureAwait(false);
+        await LoadDrillDownRecipeAsync(recipe, keyPath, currentFilePath, fileSessionToken).ConfigureAwait(false);
     }
+
+    // Checked inside the queued callback: a file can be opened after queuing and before it runs.
+    private void InvokeForFileSession(Action apply, CancellationToken fileSessionToken) =>
+        _app.Invoke(() =>
+        {
+            if (fileSessionToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            apply();
+        });
 
     /// <summary>
     /// Replays a recipe's recorded DrillDown location: Full Aggregation DrillDown (JSON Lines/Array)
@@ -173,31 +198,41 @@ internal sealed class RecipeCommandHandler
     /// render, instead of a separate post-hoc patch that a failed transition could leave inconsistent.
     /// </summary>
     private async ValueTask LoadDrillDownRecipeAsync(
-        Recipe recipe, IReadOnlyList<KeyPathSegment> keyPath, string currentFilePath)
+        Recipe recipe,
+        IReadOnlyList<KeyPathSegment> keyPath,
+        string currentFilePath,
+        CancellationToken fileSessionToken)
     {
         Result<DataFormat> formatResult = FormatDetector.DetectInputFile(currentFilePath);
         if (formatResult.IsFailure)
         {
-            _app.Invoke(() => _viewManager.ShowError(formatResult.Error));
+            InvokeForFileSession(() => _viewManager.ShowError(formatResult.Error), fileSessionToken);
             return;
         }
 
         DataFormat format = formatResult.Value;
         if (format == DataFormat.JsonObject)
         {
-            _app.Invoke(() => LoadSingleDrillDownRecipe(recipe, format, keyPath));
+            InvokeForFileSession(() => LoadSingleDrillDownRecipe(recipe, format, keyPath), fileSessionToken);
             return;
         }
 
         if (format is not (DataFormat.JsonLines or DataFormat.JsonArray))
         {
-            _app.Invoke(() => _viewManager.ShowError(
-                $"This recipe's DrillDown path cannot be replayed against a {format} file."));
+            InvokeForFileSession(
+                () => _viewManager.ShowError(
+                    $"This recipe's DrillDown path cannot be replayed against a {format} file."),
+                fileSessionToken);
+            return;
+        }
+
+        if (fileSessionToken.IsCancellationRequested)
+        {
             return;
         }
 
         FullAggregationDrillDownRequest request = new(format, keyPath, recipe.Actions);
-        await _viewManager.FullAggregationDrillDownAsync(request).ConfigureAwait(false);
+        await _viewManager.FullAggregationDrillDownAsync(request, fileSessionToken).ConfigureAwait(false);
     }
 
     private void LoadSingleDrillDownRecipe(Recipe recipe, DataFormat format, IReadOnlyList<KeyPathSegment> keyPath)

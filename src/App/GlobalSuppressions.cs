@@ -159,7 +159,7 @@ using System.Diagnostics.CodeAnalysis;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.DrillDownScanManager.RunAsync(System.Func{System.Threading.CancellationToken,System.Threading.Tasks.ValueTask{Refedle.Engine.Result{Refedle.App.Tui.DrillDownState}}},System.Action{Refedle.Engine.Result{Refedle.App.Tui.DrillDownState}})~System.Threading.Tasks.ValueTask",
+    Target = "~M:Refedle.App.Tui.UI.DrillDownScanManager.RunAsync(System.Func{System.Threading.CancellationToken,System.Threading.Tasks.ValueTask{Refedle.Engine.Result{Refedle.App.Tui.DrillDownState}}},System.Action{Refedle.Engine.Result{Refedle.App.Tui.DrillDownState}},System.Threading.CancellationToken)~System.Threading.Tasks.ValueTask",
     Justification = "The session must stay cancellable until the UI thread handles its start or end, and disposes it there.")]
 [assembly: SuppressMessage(
     "Design",
@@ -171,7 +171,7 @@ using System.Diagnostics.CodeAnalysis;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.DrillDownScanManager.Begin(Refedle.App.Tui.UI.DrillDownScanSession)",
+    Target = "~M:Refedle.App.Tui.UI.DrillDownScanManager.Begin(Refedle.App.Tui.UI.DrillDownScanSession,System.Threading.CancellationToken)",
     Justification = "The loading view is owned by the container via the swap-view delegate.")]
 
 [assembly: SuppressMessage(
@@ -679,28 +679,10 @@ using System.Diagnostics.CodeAnalysis;
 
 // RecipeCommandHandler (Terminal.Gui IApplication.Invoke)
 [assembly: SuppressMessage(
-    "Reliability",
-    "CA1849:Call async methods when in an async method",
-    Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.RecipeCommandHandler.LoadDrillDownRecipeAsync(Refedle.Engine.Models.Recipe,System.Collections.Generic.IReadOnlyList{Refedle.Engine.IO.DrillDown.KeyPathSegment},System.String)",
-    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
-[assembly: SuppressMessage(
     "Design",
-    "MA0042:Use the async version of a method",
+    "MA0045:Do not use blocking calls, even when the calling method must become async",
     Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.RecipeCommandHandler.LoadDrillDownRecipeAsync(Refedle.Engine.Models.Recipe,System.Collections.Generic.IReadOnlyList{Refedle.Engine.IO.DrillDown.KeyPathSegment},System.String)",
-    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
-[assembly: SuppressMessage(
-    "Reliability",
-    "CA1849:Call async methods when in an async method",
-    Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.RecipeCommandHandler.LoadFromPathAsync(System.String)",
-    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
-[assembly: SuppressMessage(
-    "Design",
-    "MA0042:Use the async version of a method",
-    Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.RecipeCommandHandler.LoadFromPathAsync(System.String)",
+    Target = "~M:Refedle.App.Tui.UI.RecipeCommandHandler.InvokeForFileSession(System.Action,System.Threading.CancellationToken)",
     Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
 [assembly: SuppressMessage(
     "Reliability",

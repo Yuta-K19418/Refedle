@@ -24,7 +24,6 @@ internal sealed class DrillDownScanManager : IDisposable
 {
     private readonly Action<Action> _uiThreadInvoke;
     private readonly Func<Action, Task> _uiThreadInvokeAsync;
-    private readonly Func<CancellationToken> _getFileSessionToken;
     private readonly Action<View> _swapView;
     private readonly Action _refreshStatusBarHints;
     private readonly Action<string> _showError;
@@ -35,7 +34,6 @@ internal sealed class DrillDownScanManager : IDisposable
     internal DrillDownScanManager(
         Action<Action> uiThreadInvoke,
         Func<Action, Task> uiThreadInvokeAsync,
-        Func<CancellationToken> getFileSessionToken,
         Action<View> swapView,
         Action refreshStatusBarHints,
         Action<string> showError,
@@ -43,7 +41,6 @@ internal sealed class DrillDownScanManager : IDisposable
     {
         ArgumentNullException.ThrowIfNull(uiThreadInvoke);
         ArgumentNullException.ThrowIfNull(uiThreadInvokeAsync);
-        ArgumentNullException.ThrowIfNull(getFileSessionToken);
         ArgumentNullException.ThrowIfNull(swapView);
         ArgumentNullException.ThrowIfNull(refreshStatusBarHints);
         ArgumentNullException.ThrowIfNull(showError);
@@ -51,7 +48,6 @@ internal sealed class DrillDownScanManager : IDisposable
 
         _uiThreadInvoke = uiThreadInvoke;
         _uiThreadInvokeAsync = uiThreadInvokeAsync;
-        _getFileSessionToken = getFileSessionToken;
         _swapView = swapView;
         _refreshStatusBarHints = refreshStatusBarHints;
         _showError = showError;
@@ -63,7 +59,8 @@ internal sealed class DrillDownScanManager : IDisposable
 
     /// <summary>
     /// Shows the loading view, then runs <paramref name="scanAsync"/> and queues how it ended to the UI
-    /// thread. Nothing runs when this was disposed before the view was shown. A thrown scan shows its error here and is not rethrown, so no caller shows it again.
+    /// thread. Nothing runs, and no view or state changes, when this was disposed or the file session was
+    /// replaced before the view was shown. A thrown scan shows its error here and is not rethrown, so no caller shows it again.
     /// A cancellation is rethrown unless the user caused it through <see cref="Cancel"/>.
     /// A result or failure of a scan whose file session was replaced meanwhile (another file was opened)
     /// is discarded without changing the new file's view or state; only the status bar hints are recomputed.
@@ -71,9 +68,11 @@ internal sealed class DrillDownScanManager : IDisposable
     /// </summary>
     /// <param name="scanAsync">Runs the scan with a token that only <see cref="Cancel"/> cancels.</param>
     /// <param name="applyResult">Applies the scan's result on the UI thread.</param>
+    /// <param name="fileSessionToken">The token of the file session the caller started the DrillDown for.</param>
     internal async ValueTask RunAsync(
         Func<CancellationToken, ValueTask<Result<DrillDownState>>> scanAsync,
-        Action<Result<DrillDownState>> applyResult)
+        Action<Result<DrillDownState>> applyResult,
+        CancellationToken fileSessionToken)
     {
         DrillDownScanSession session = new();
         bool started = false;
@@ -84,7 +83,7 @@ internal sealed class DrillDownScanManager : IDisposable
             await _uiThreadInvokeAsync(() =>
             {
                 started = true;
-                began = Begin(session);
+                began = Begin(session, fileSessionToken);
             }).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!started)
@@ -151,16 +150,15 @@ internal sealed class DrillDownScanManager : IDisposable
     }
 
     // Returns false, with the session disposed, when the scan must not start.
-    private bool Begin(DrillDownScanSession session)
+    private bool Begin(DrillDownScanSession session, CancellationToken fileSessionToken)
     {
-        if (_disposed)
+        if (_disposed || fileSessionToken.IsCancellationRequested)
         {
             session.Dispose();
             return false;
         }
 
-        // Captured here, on the UI thread, so a later file switch is told apart from this scan's start.
-        session.BindFileSession(_getFileSessionToken());
+        session.BindFileSession(fileSessionToken);
         _session = session;
 
         try
