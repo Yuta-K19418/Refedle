@@ -66,7 +66,9 @@ internal sealed class DrillDownScanManager : IDisposable
     /// is discarded without changing the new file's view or state; only the status bar hints are recomputed.
     /// A result or failure that is handled after this was disposed is ignored.
     /// </summary>
-    /// <param name="scanAsync">Runs the scan with a token that only <see cref="Cancel"/> cancels.</param>
+    /// <param name="scanAsync">
+    /// Runs the scan with a token that <see cref="Cancel"/> or replacing the file session cancels.
+    /// </param>
     /// <param name="applyResult">Applies the scan's result on the UI thread.</param>
     /// <param name="fileSessionToken">The token of the file session the caller started the DrillDown for.</param>
     internal async ValueTask RunAsync(
@@ -74,7 +76,7 @@ internal sealed class DrillDownScanManager : IDisposable
         Action<Result<DrillDownState>> applyResult,
         CancellationToken fileSessionToken)
     {
-        DrillDownScanSession session = new();
+        DrillDownScanSession session = new(fileSessionToken);
         bool started = false;
         bool began = false;
 
@@ -83,7 +85,7 @@ internal sealed class DrillDownScanManager : IDisposable
             await _uiThreadInvokeAsync(() =>
             {
                 started = true;
-                began = Begin(session, fileSessionToken);
+                began = Begin(session);
             }).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!started)
@@ -150,15 +152,14 @@ internal sealed class DrillDownScanManager : IDisposable
     }
 
     // Returns false, with the session disposed, when the scan must not start.
-    private bool Begin(DrillDownScanSession session, CancellationToken fileSessionToken)
+    private bool Begin(DrillDownScanSession session)
     {
-        if (_disposed || fileSessionToken.IsCancellationRequested)
+        if (_disposed || session.IsFileSessionReplaced)
         {
             session.Dispose();
             return false;
         }
 
-        session.BindFileSession(fileSessionToken);
         _session = session;
 
         try

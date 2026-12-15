@@ -504,6 +504,31 @@ public sealed class DrillDownScanManagerTests
     }
 
     [Fact]
+    public async Task RunAsync_WhenFileSessionReplacedWhileScanRuns_CancelsScanTokenAndRethrows()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+
+        // Act
+        harness.ReplaceFileSession();
+        CancellationToken scanToken = harness.ScanTokens.Single();
+        bool canceledBySwitch = scanToken.IsCancellationRequested;
+        scan.SetException(new OperationCanceledException(scanToken));
+        Func<Task> act = () => run.WaitAsync(TimeSpan.FromSeconds(30));
+
+        // Assert
+        canceledBySwitch.Should().BeTrue();
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        harness.RunQueued();
+        harness.Errors.Should().BeEmpty();
+        harness.AppliedResults.Should().BeEmpty();
+        harness.Manager.IsScanRunning.Should().BeFalse();
+        harness.RunningAtEachHintRefresh.Should().Equal(true, false);
+    }
+
+    [Fact]
     public async Task RunAsync_WhenFileSessionReplacedAfterScanReturnsFailure_DoesNotApplyFailure()
     {
         // Arrange
@@ -697,7 +722,7 @@ public sealed class DrillDownScanManagerTests
         {
             (Task run, Task started) = StartQueued(scan);
             RunNext();
-            await started;
+            await started.WaitAsync(TimeSpan.FromSeconds(30));
             return run;
         }
 
