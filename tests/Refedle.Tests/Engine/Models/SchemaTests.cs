@@ -103,8 +103,11 @@ public sealed class SchemaTests
     [Fact]
     public void ColumnSchema_WithNullName_ThrowsArgumentNullException()
     {
-        // Arrange & Act
-        Func<ColumnSchema> act = () => new ColumnSchema { Name = null!, Type = ColumnType.Text, ColumnIndex = 0 };
+        // Arrange
+        string name = null!;
+
+        // Act
+        Func<ColumnSchema> act = () => new ColumnSchema { Name = name, Type = ColumnType.Text, ColumnIndex = 0 };
 
         // Assert
         act.Should().Throw<ArgumentNullException>().WithParameterName("value");
@@ -117,8 +120,11 @@ public sealed class SchemaTests
     [InlineData("\t")]
     public void ColumnSchema_WithEmptyOrWhitespaceName_KeepsTheNameAsIs(string name)
     {
-        // Arrange & Act
-        ColumnSchema column = new() { Name = name, Type = ColumnType.Text, ColumnIndex = 0 };
+        // Arrange
+        ColumnType type = ColumnType.Text;
+
+        // Act
+        ColumnSchema column = new() { Name = name, Type = type, ColumnIndex = 0 };
 
         // Assert
         column.Name.Should().Be(name);
