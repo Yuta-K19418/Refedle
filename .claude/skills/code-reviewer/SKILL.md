@@ -54,12 +54,14 @@ These are the source of truth. Apply them as written.
 - **Inline code snippet provided** → review the pasted code directly
 - **Specific file mentioned** → read and review that file
 - **"staged changes"** → run `git diff --staged`
-- **No explicit scope given** → default: run both `git diff main...HEAD` (committed
-  changes on this branch) and `git diff --staged` (staged but not yet committed),
-  then combine the output as the review target
+- **No explicit scope given** → run `git diff --merge-base main` (all changes from
+  the merge base to the working tree, including committed, staged, and unstaged
+  changes) and `git ls-files --others --exclude-standard` (untracked new files;
+  read each file in full and include it in the review target). Reviews may happen
+  before commit, so always include working-tree changes.
 
-When both produce no output, fall back to reviewing the full `src/` and `tests/`
-codebase as a general health check.
+When both commands produce no output, fall back to reviewing the full `src/` and
+`tests/` codebase as a general health check.
 
 **Mode** — inspect the diff and choose the appropriate review mode:
 
