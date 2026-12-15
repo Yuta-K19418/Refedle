@@ -1,0 +1,6 @@
+is_global = true
+
+# MA0240: Banned syntax from BannedSyntaxes.txt was used.
+dotnet_diagnostic.MA0240.severity = warning
+# MA0241: A BannedSyntaxes.txt query is invalid.
+dotnet_diagnostic.MA0241.severity = warning

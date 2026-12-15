@@ -1,0 +1,18 @@
+# Banned syntax queries read by Meziantou MA0240 for the projects under src/ only.
+# Format: query;message. Severity comes from the MA0240 setting in the globalconfig each project reads (warning).
+ElseClause;Do not use else; use guard clauses (csharp-standards.md)
+AsExpression;Do not use the as operator; use pattern matching with is (csharp-standards.md)
+# Deconstruct is excluded because C# deconstruction requires out parameters on it.
+//MethodDeclaration[symbol(.)/symbol:Parameter[@RefKind='Out']][not(starts-with(@Identifier,'Try'))][not(@Identifier='Deconstruct')]/@Identifier;Use out parameters only in bool TryXxx methods (csharp-standards.md)
+//MethodDeclaration[starts-with(@Identifier,'Try')][symbol(.)/symbol:Parameter[@RefKind='Out']][not(*[1][@semantic:TypeMetadataName='System.Boolean'] or *[@semantic:TypeMetadataName='System.Boolean'][following-sibling::ParameterList])]/@Identifier;Use out parameters only in bool TryXxx methods (csharp-standards.md)
+//LocalFunctionStatement[ParameterList/Parameter[contains(@Modifiers,'out')]][not(starts-with(@Identifier,'Try')) or not(*[1][@semantic:TypeMetadataName='System.Boolean'] or *[@semantic:TypeMetadataName='System.Boolean'][following-sibling::ParameterList])]/@Identifier;Use out parameters only in bool TryXxx local functions (csharp-standards.md)
+//DelegateDeclaration[ParameterList/Parameter[contains(@Modifiers,'out')]][not(starts-with(@Identifier,'Try')) or not(*[1][@semantic:TypeMetadataName='System.Boolean'] or *[@semantic:TypeMetadataName='System.Boolean'][following-sibling::ParameterList])]/@Identifier;Use out parameters only in bool TryXxx delegates (csharp-standards.md)
+//ConstructorDeclaration[ParameterList/Parameter[contains(@Modifiers,'out')]]/@Identifier;Do not use out parameters in constructors (csharp-standards.md)
+//InvocationExpression[@semantic:Symbol='System.String.Format'];Do not use string.Format; use string interpolation (csharp-standards.md)
+SuppressNullableWarningExpression;Do not use the null-forgiving operator; handle null explicitly (safety-and-nullability.md)
+# All members declared on MemberInfo are excluded so that existing Type.Name and GetType().Name uses stay allowed.
+# As a result, other MemberInfo members such as GetCustomAttributes are not flagged either.
+//IdentifierName[starts-with(@semantic:Symbol,'System.Reflection.')][not(@semantic:ContainingSymbol='System.Reflection.MemberInfo')];Do not use System.Reflection; it is not AOT-safe (performance-and-aot.md)
+//GenericName[starts-with(@semantic:Symbol,'System.Reflection.')][not(@semantic:ContainingSymbol='System.Reflection.MemberInfo')];Do not use System.Reflection; it is not AOT-safe (performance-and-aot.md)
+//LocalDeclarationStatement//VariableDeclarator[not(EqualsValueClause)];Assign a value at the point of declaration (csharp-standards.md)
+//ForStatement/VariableDeclaration/VariableDeclarator[not(EqualsValueClause)];Assign a value at the point of declaration (csharp-standards.md)
