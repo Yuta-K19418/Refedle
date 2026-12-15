@@ -22,7 +22,7 @@ internal struct CsvRecordWriter : IRecordWriter
         _disposed = false;
     }
 
-    public async readonly ValueTask WriteHeaderAsync(CancellationToken ct)
+    public readonly async ValueTask WriteHeaderAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
         if (_writer is null)
@@ -68,7 +68,7 @@ internal struct CsvRecordWriter : IRecordWriter
         CsvEscaper.EscapeCsvValueToBuilder(cell.Value, _sb);
     }
 
-    public async readonly ValueTask WriteEndRecordAsync(CancellationToken ct)
+    public readonly async ValueTask WriteEndRecordAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
         if (_writer is null)
@@ -86,7 +86,7 @@ internal struct CsvRecordWriter : IRecordWriter
         return default;
     }
 
-    public async readonly ValueTask FlushAsync(CancellationToken ct)
+    public readonly async ValueTask FlushAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
         if (_writer is null)

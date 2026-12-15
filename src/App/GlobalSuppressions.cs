@@ -337,6 +337,12 @@ using System.Diagnostics.CodeAnalysis;
     Target = "~T:Refedle.App.Cli.IO.Json.FullAggregationRecordReader`1",
     Justification = "FullAggregationRecordReader is a struct designed for monomorphization (RecordProcessor.ProcessAsync<TReader, TWriter>). It implements IRecordReader (which inherits IDisposable) and disposes _batchSource and _valueBuffer in Dispose(), but the CA1001 analyzer is confused by structs — same false positive as JsonLinesRecordReader.")]
 [assembly: SuppressMessage(
+    "Style",
+    "IDE0044:Add readonly modifier",
+    Scope = "member",
+    Target = "~F:Refedle.App.Cli.IO.Json.FullAggregationRecordReader`1._batchSource",
+    Justification = "Not readonly: calls through the type parameter would then run on a defensive copy, silently dropping any state the struct updates (e.g. its disposed flag).")]
+[assembly: SuppressMessage(
     "Reliability",
     "CA1849:Call async methods when in an async method",
     Scope = "member",
