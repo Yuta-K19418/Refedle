@@ -609,6 +609,12 @@ using System.Diagnostics.CodeAnalysis;
 
 // FileDialogHandler (Terminal.Gui IApplication.Invoke)
 [assembly: SuppressMessage(
+    "Design",
+    "MA0045:Do not use blocking calls, even when the calling method must become async",
+    Scope = "member",
+    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.InvokeIfSessionCurrent(System.Action,System.Threading.CancellationToken)",
+    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
+[assembly: SuppressMessage(
     "Reliability",
     "CA1849:Call async methods when in an async method",
     Scope = "member",
@@ -631,42 +637,6 @@ using System.Diagnostics.CodeAnalysis;
     "MA0042:Use the async version of a method",
     Scope = "member",
     Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.LoadCsvAsync(System.String,Refedle.Engine.IO.IRowIndexer)",
-    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
-[assembly: SuppressMessage(
-    "Reliability",
-    "CA1849:Call async methods when in an async method",
-    Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.LoadJsonArrayAsync(Refedle.Engine.IO.IRowIndexer)",
-    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
-[assembly: SuppressMessage(
-    "Design",
-    "MA0042:Use the async version of a method",
-    Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.LoadJsonArrayAsync(Refedle.Engine.IO.IRowIndexer)",
-    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
-[assembly: SuppressMessage(
-    "Reliability",
-    "CA1849:Call async methods when in an async method",
-    Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.LoadJsonLinesAsync(Refedle.Engine.IO.IRowIndexer)",
-    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
-[assembly: SuppressMessage(
-    "Design",
-    "MA0042:Use the async version of a method",
-    Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.LoadJsonLinesAsync(Refedle.Engine.IO.IRowIndexer)",
-    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
-[assembly: SuppressMessage(
-    "Reliability",
-    "CA1849:Call async methods when in an async method",
-    Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.LoadJsonObjectAsync(System.String)",
-    Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
-[assembly: SuppressMessage(
-    "Design",
-    "MA0042:Use the async version of a method",
-    Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.FileDialogHandler.LoadJsonObjectAsync(System.String)",
     Justification = "Invoke only queues the UI update; awaiting InvokeAsync would change completion, exception routing and shutdown cancellation.")]
 
 // MainWindow (Terminal.Gui IApplication.Invoke)

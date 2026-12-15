@@ -640,6 +640,385 @@ public sealed class FileDialogHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task HandleFileSelectedAsync_JsonObjectSessionReplacedAfterResultIsPosted_KeepsReplacementFileState()
+    {
+        // Arrange
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        await session.InvokeAsync((_, ctx) =>
+        {
+            LoadThenReplaceSession(ctx.Handler, ctx.State, _jsonObjectFile);
+            return Task.CompletedTask;
+        });
+        (ViewMode mode, Type? viewType, object? entries) = await session.InvokeAsync((_, ctx) =>
+            Task.FromResult((ctx.State.CurrentMode, ctx.ViewManager.GetCurrentView()?.GetType(), ctx.State.JsonObjectEntries)));
+
+        // Assert
+        mode.Should().Be(ViewMode.FileSelection);
+        viewType.Should().BeNull();
+        entries.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonLinesSessionReplacedAfterResultIsPosted_KeepsReplacementFileState()
+    {
+        // Arrange
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            FileDialogHandler handler = new(app, state, viewManager, indexer => indexer.BuildIndex(), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        await session.InvokeAsync((_, ctx) =>
+        {
+            LoadThenReplaceSession(ctx.Handler, ctx.State, _jsonLinesFile);
+            return Task.CompletedTask;
+        });
+        (ViewMode mode, Type? viewType) = await session.InvokeAsync((_, ctx) =>
+            Task.FromResult((ctx.State.CurrentMode, ctx.ViewManager.GetCurrentView()?.GetType())));
+
+        // Assert
+        mode.Should().Be(ViewMode.FileSelection);
+        viewType.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonArraySessionReplacedAfterResultIsPosted_KeepsReplacementFileState()
+    {
+        // Arrange
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            FileDialogHandler handler = new(app, state, viewManager, indexer => indexer.BuildIndex(), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        await session.InvokeAsync((_, ctx) =>
+        {
+            LoadThenReplaceSession(ctx.Handler, ctx.State, _jsonArrayFile);
+            return Task.CompletedTask;
+        });
+        (ViewMode mode, Type? viewType) = await session.InvokeAsync((_, ctx) =>
+            Task.FromResult((ctx.State.CurrentMode, ctx.ViewManager.GetCurrentView()?.GetType())));
+
+        // Assert
+        mode.Should().Be(ViewMode.FileSelection);
+        viewType.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonObjectSessionReplacedAfterErrorIsPosted_ShowsNoStaleError()
+    {
+        // Arrange
+        using TempFile malformedJsonFile = TempFile.ReservePath(".json");
+        await File.WriteAllTextAsync(malformedJsonFile.Path, "{\"a\":");
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        await session.InvokeAsync((_, ctx) =>
+        {
+            LoadThenReplaceSession(ctx.Handler, ctx.State, malformedJsonFile.Path);
+            return Task.CompletedTask;
+        });
+        (ViewMode mode, Type? viewType) = await session.InvokeAsync((_, ctx) =>
+            Task.FromResult((ctx.State.CurrentMode, ctx.ViewManager.GetCurrentView()?.GetType())));
+
+        // Assert
+        mode.Should().Be(ViewMode.FileSelection);
+        viewType.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonLinesSessionReplacedAfterErrorIsPosted_ShowsNoStaleError()
+    {
+        // Arrange
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            FileDialogHandler handler = new(app, state, viewManager, _ => throw new InvalidOperationException("load failed"), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        await session.InvokeAsync((_, ctx) =>
+        {
+            LoadThenReplaceSession(ctx.Handler, ctx.State, _jsonLinesFile);
+            return Task.CompletedTask;
+        });
+        (ViewMode mode, Type? viewType) = await session.InvokeAsync((_, ctx) =>
+            Task.FromResult((ctx.State.CurrentMode, ctx.ViewManager.GetCurrentView()?.GetType())));
+
+        // Assert
+        mode.Should().Be(ViewMode.FileSelection);
+        viewType.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonArraySessionReplacedAfterErrorIsPosted_ShowsNoStaleError()
+    {
+        // Arrange
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            FileDialogHandler handler = new(app, state, viewManager, _ => throw new InvalidOperationException("load failed"), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        await session.InvokeAsync((_, ctx) =>
+        {
+            LoadThenReplaceSession(ctx.Handler, ctx.State, _jsonArrayFile);
+            return Task.CompletedTask;
+        });
+        (ViewMode mode, Type? viewType) = await session.InvokeAsync((_, ctx) =>
+            Task.FromResult((ctx.State.CurrentMode, ctx.ViewManager.GetCurrentView()?.GetType())));
+
+        // Assert
+        mode.Should().Be(ViewMode.FileSelection);
+        viewType.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonLinesSessionReplacedBeforeFirstCheckpoint_KeepsReplacementFileState()
+    {
+        // Arrange
+        IRowIndexer? capturedIndexer = null;
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            FileDialogHandler handler = new(app, state, viewManager, indexer => capturedIndexer = indexer, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        Task loadTask = await session.InvokeAsync((_, ctx) => Task.FromResult(ctx.Handler.HandleFileSelectedAsync(_jsonLinesFile)));
+        await session.InvokeAsync((_, ctx) =>
+        {
+            ctx.State.RenewCtsWithCancel();
+            return Task.CompletedTask;
+        });
+        IRowIndexer indexer = capturedIndexer ?? throw new InvalidOperationException("The indexer was not captured.");
+        indexer.BuildIndex();
+        await loadTask;
+        (ViewMode mode, Type? viewType) = await session.InvokeAsync((_, ctx) =>
+            Task.FromResult((ctx.State.CurrentMode, ctx.ViewManager.GetCurrentView()?.GetType())));
+
+        // Assert
+        mode.Should().Be(ViewMode.FileSelection);
+        viewType.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonArraySessionReplacedBeforeFirstCheckpoint_KeepsReplacementFileState()
+    {
+        // Arrange
+        IRowIndexer? capturedIndexer = null;
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            FileDialogHandler handler = new(app, state, viewManager, indexer => capturedIndexer = indexer, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        Task loadTask = await session.InvokeAsync((_, ctx) => Task.FromResult(ctx.Handler.HandleFileSelectedAsync(_jsonArrayFile)));
+        await session.InvokeAsync((_, ctx) =>
+        {
+            ctx.State.RenewCtsWithCancel();
+            return Task.CompletedTask;
+        });
+        IRowIndexer indexer = capturedIndexer ?? throw new InvalidOperationException("The indexer was not captured.");
+        indexer.BuildIndex();
+        await loadTask;
+        (ViewMode mode, Type? viewType) = await session.InvokeAsync((_, ctx) =>
+            Task.FromResult((ctx.State.CurrentMode, ctx.ViewManager.GetCurrentView()?.GetType())));
+
+        // Assert
+        mode.Should().Be(ViewMode.FileSelection);
+        viewType.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonLinesLoadFailsAfterSessionReplacement_ShowsNoStaleError()
+    {
+        // Arrange
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            FileDialogHandler handler = new(app, state, viewManager,
+                _ =>
+                {
+                    state.RenewCtsWithCancel();
+                    throw new InvalidOperationException("load failed");
+                },
+                () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        await session.InvokeAsync((_, ctx) => ctx.Handler.HandleFileSelectedAsync(_jsonLinesFile));
+        (ViewMode mode, Type? viewType) = await session.InvokeAsync((_, ctx) =>
+            Task.FromResult((ctx.State.CurrentMode, ctx.ViewManager.GetCurrentView()?.GetType())));
+
+        // Assert
+        mode.Should().Be(ViewMode.FileSelection);
+        viewType.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonArrayLoadFailsAfterSessionReplacement_ShowsNoStaleError()
+    {
+        // Arrange
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            FileDialogHandler handler = new(app, state, viewManager,
+                _ =>
+                {
+                    state.RenewCtsWithCancel();
+                    throw new InvalidOperationException("load failed");
+                },
+                () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        await session.InvokeAsync((_, ctx) => ctx.Handler.HandleFileSelectedAsync(_jsonArrayFile));
+        (ViewMode mode, Type? viewType) = await session.InvokeAsync((_, ctx) =>
+            Task.FromResult((ctx.State.CurrentMode, ctx.ViewManager.GetCurrentView()?.GetType())));
+
+        // Assert
+        mode.Should().Be(ViewMode.FileSelection);
+        viewType.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonObjectScanFails_ShowsError()
+    {
+        // Arrange
+        using TempFile malformedJsonFile = TempFile.ReservePath(".json");
+        await File.WriteAllTextAsync(malformedJsonFile.Path, "{\"a\":");
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        await session.InvokeAsync((_, ctx) => ctx.Handler.HandleFileSelectedAsync(malformedJsonFile.Path));
+        (ViewMode mode, Type? viewType, string? errorText) = await session.InvokeAsync((_, ctx) =>
+        {
+            View? view = ctx.ViewManager.GetCurrentView();
+            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            return Task.FromResult((ctx.State.CurrentMode, view?.GetType(), text));
+        });
+
+        // Assert
+        mode.Should().Be(ViewMode.PlaceholderView);
+        viewType.Should().Be<PlaceholderView>();
+        errorText.Should().StartWith("Error loading JSON Object:");
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonLinesLoadFails_ShowsError()
+    {
+        // Arrange
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            FileDialogHandler handler = new(app, state, viewManager, _ => throw new InvalidOperationException("load failed"), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        await session.InvokeAsync((_, ctx) => ctx.Handler.HandleFileSelectedAsync(_jsonLinesFile));
+        (ViewMode mode, Type? viewType, string? errorText) = await session.InvokeAsync((_, ctx) =>
+        {
+            View? view = ctx.ViewManager.GetCurrentView();
+            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            return Task.FromResult((ctx.State.CurrentMode, view?.GetType(), text));
+        });
+
+        // Assert
+        mode.Should().Be(ViewMode.PlaceholderView);
+        viewType.Should().Be<PlaceholderView>();
+        errorText.Should().Be("Error loading JSON Lines: load failed");
+    }
+
+    [Fact]
+    public async Task HandleFileSelectedAsync_JsonArrayLoadFails_ShowsError()
+    {
+        // Arrange
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            FileDialogHandler handler = new(app, state, viewManager, _ => throw new InvalidOperationException("load failed"), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        await session.InvokeAsync((_, ctx) => ctx.Handler.HandleFileSelectedAsync(_jsonArrayFile));
+        (ViewMode mode, Type? viewType, string? errorText) = await session.InvokeAsync((_, ctx) =>
+        {
+            View? view = ctx.ViewManager.GetCurrentView();
+            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            return Task.FromResult((ctx.State.CurrentMode, view?.GetType(), text));
+        });
+
+        // Assert
+        mode.Should().Be(ViewMode.PlaceholderView);
+        viewType.Should().Be<PlaceholderView>();
+        errorText.Should().Be("Error loading JSON Array: load failed");
+    }
+
+    private static void LoadThenReplaceSession(FileDialogHandler handler, AppState state, string path)
+    {
+        Task.Run(() => handler.HandleFileSelectedAsync(path)).GetAwaiter().GetResult();
+        state.RenewCtsWithCancel();
+    }
+
+    [Fact]
     public async Task HandleFileSelectedAsync_JsonArrayFile_SwitchesToTreeViewAfterFirstCheckpoint()
     {
         // Arrange

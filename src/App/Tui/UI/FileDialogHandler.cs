@@ -163,26 +163,55 @@ internal sealed class FileDialogHandler
         _onIndexerStart(indexer);
     }
 
+    /// <summary>
+    /// Runs <paramref name="action"/> on the UI thread only while the file session the load
+    /// started in is still current.
+    /// </summary>
+    /// <param name="action">The UI update to run.</param>
+    /// <param name="sessionToken">The session's token, captured by value when the load started.</param>
+    private void InvokeIfSessionCurrent(Action action, CancellationToken sessionToken)
+    {
+        if (sessionToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        _app.Invoke(() =>
+        {
+            // Re-check on the UI thread: the session can be replaced after posting.
+            if (sessionToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            action();
+        });
+    }
+
     private async Task LoadJsonObjectAsync(string path)
     {
         _stopIndexing();
         _state.BeginJsonObjectLoad();
 
-        CancellationToken ct = _state.Cts.Token;
+        // Capture by value before the scan: see InvokeIfSessionCurrent.
+        CancellationToken sessionToken = _state.Cts.Token;
         try
         {
-            IReadOnlyList<JsonObjectEntry> entries = await JsonObjectScanRunner.RunAsync(path, ct).ConfigureAwait(false);
-            _app.Invoke(() =>
-            {
-                _state.EnterJsonObjectTree(entries);
-                _viewManager.SwitchToJsonObjectTree(entries);
-            });
+            IReadOnlyList<JsonObjectEntry> entries = await JsonObjectScanRunner.RunAsync(path, sessionToken).ConfigureAwait(false);
+            InvokeIfSessionCurrent(
+                () =>
+                {
+                    _state.EnterJsonObjectTree(entries);
+                    _viewManager.SwitchToJsonObjectTree(entries);
+                },
+                sessionToken);
         }
         catch (OperationCanceledException) { /* file reloaded before scan completed */ }
         catch (Exception ex)
         {
-            _app.Invoke(() =>
-                _viewManager.ShowError($"Error loading JSON Object: {ex.Message}"));
+            InvokeIfSessionCurrent(
+                () => _viewManager.ShowError($"Error loading JSON Object: {ex.Message}"),
+                sessionToken);
         }
     }
 
@@ -252,6 +281,8 @@ internal sealed class FileDialogHandler
 
     private async Task LoadJsonLinesAsync(IRowIndexer indexer)
     {
+        // Capture by value before waiting for the first checkpoint: see InvokeIfSessionCurrent.
+        CancellationToken sessionToken = _state.Cts.Token;
         try
         {
             _state.BeginIndexedTreeLoad(indexer);
@@ -263,26 +294,32 @@ internal sealed class FileDialogHandler
             _onIndexerStart(indexer);
             await tcs.Task.ConfigureAwait(false);
 
-            _app.Invoke(() =>
-            {
-                // The error screen for a failed index may already be shown; do not replace it.
-                if (indexer.IndexingStatus is IndexingFailed)
+            InvokeIfSessionCurrent(
+                () =>
                 {
-                    return;
-                }
+                    // The error screen for a failed index may already be shown; do not replace it.
+                    if (indexer.IndexingStatus is IndexingFailed)
+                    {
+                        return;
+                    }
 
-                _state.EnterJsonLinesTree();
-                _viewManager.SwitchToJsonLinesTree(indexer);
-            });
+                    _state.EnterJsonLinesTree();
+                    _viewManager.SwitchToJsonLinesTree(indexer);
+                },
+                sessionToken);
         }
         catch (Exception ex)
         {
-            _app.Invoke(() => _viewManager.ShowError($"Error loading JSON Lines: {ex.Message}"));
+            InvokeIfSessionCurrent(
+                () => _viewManager.ShowError($"Error loading JSON Lines: {ex.Message}"),
+                sessionToken);
         }
     }
 
     private async Task LoadJsonArrayAsync(IRowIndexer indexer)
     {
+        // Capture by value before waiting for the first checkpoint: see InvokeIfSessionCurrent.
+        CancellationToken sessionToken = _state.Cts.Token;
         try
         {
             _state.BeginIndexedTreeLoad(indexer);
@@ -294,21 +331,25 @@ internal sealed class FileDialogHandler
             _onIndexerStart(indexer);
             await tcs.Task.ConfigureAwait(false);
 
-            _app.Invoke(() =>
-            {
-                // The error screen for a failed index may already be shown; do not replace it.
-                if (indexer.IndexingStatus is IndexingFailed)
+            InvokeIfSessionCurrent(
+                () =>
                 {
-                    return;
-                }
+                    // The error screen for a failed index may already be shown; do not replace it.
+                    if (indexer.IndexingStatus is IndexingFailed)
+                    {
+                        return;
+                    }
 
-                _state.EnterJsonArrayTree();
-                _viewManager.SwitchToJsonArrayTree(indexer);
-            });
+                    _state.EnterJsonArrayTree();
+                    _viewManager.SwitchToJsonArrayTree(indexer);
+                },
+                sessionToken);
         }
         catch (Exception ex)
         {
-            _app.Invoke(() => _viewManager.ShowError($"Error loading JSON Array: {ex.Message}"));
+            InvokeIfSessionCurrent(
+                () => _viewManager.ShowError($"Error loading JSON Array: {ex.Message}"),
+                sessionToken);
         }
     }
 }
