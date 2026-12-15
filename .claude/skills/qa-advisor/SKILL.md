@@ -42,8 +42,16 @@ Determine what to analyze:
 - **Test class provided** → review it for quality issues and missing cases
 - **Production class / method provided** → generate a comprehensive test plan
   and stub out the missing test cases
-- **"What am I missing?"** with no file → run `git diff main...HEAD` to find
-  changed production files, then identify which tests are absent or thin
+- **"What am I missing?"** with no file → use the default diff scope below to
+  find changed production files, then identify which tests are absent or thin
+- **QA review of the diff with no target specified** → review the default diff
+  scope below
+
+**Default diff scope**: run `git diff --merge-base main` (all changes from the
+merge base to the working tree, including committed, staged, and unstaged
+changes) and `git ls-files --others --exclude-standard` (untracked new files;
+read each file in full and include it in the analysis). Reviews may happen
+before commit, so always include working-tree changes.
 
 When the target is a production file, also read the corresponding test file
 (if it exists) to understand what's already covered before suggesting more.
