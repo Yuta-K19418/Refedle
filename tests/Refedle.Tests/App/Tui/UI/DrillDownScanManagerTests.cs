@@ -208,7 +208,8 @@ public sealed class DrillDownScanManagerTests
                     token.Register(() => scan.TrySetCanceled(token));
                 return await scan.Task;
             },
-            harness.AppliedResults.Add).AsTask();
+            harness.AppliedResults.Add,
+            CancellationToken.None).AsTask();
 
         // Act
         harness.Manager.Cancel();
@@ -503,6 +504,31 @@ public sealed class DrillDownScanManagerTests
     }
 
     [Fact]
+    public async Task RunAsync_WhenFileSessionReplacedWhileScanRuns_CancelsScanTokenAndRethrows()
+    {
+        // Arrange
+        using Harness harness = new();
+        TaskCompletionSource<Result<DrillDownState>> scan = new();
+        Task run = await harness.StartAsync(scan);
+
+        // Act
+        harness.ReplaceFileSession();
+        CancellationToken scanToken = harness.ScanTokens.Single();
+        bool canceledBySwitch = scanToken.IsCancellationRequested;
+        scan.SetException(new OperationCanceledException(scanToken));
+        Func<Task> act = () => run.WaitAsync(TimeSpan.FromSeconds(30));
+
+        // Assert
+        canceledBySwitch.Should().BeTrue();
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        harness.RunQueued();
+        harness.Errors.Should().BeEmpty();
+        harness.AppliedResults.Should().BeEmpty();
+        harness.Manager.IsScanRunning.Should().BeFalse();
+        harness.RunningAtEachHintRefresh.Should().Equal(true, false);
+    }
+
+    [Fact]
     public async Task RunAsync_WhenFileSessionReplacedAfterScanReturnsFailure_DoesNotApplyFailure()
     {
         // Arrange
@@ -544,23 +570,25 @@ public sealed class DrillDownScanManagerTests
     }
 
     [Fact]
-    public async Task RunAsync_WhenFileSessionReplacedWhileBeginIsQueued_AppliesNewSessionResult()
+    public async Task RunAsync_WhenFileSessionReplacedWhileBeginIsQueued_DoesNotStartScan()
     {
-        // Arrange — Begin is still queued, so the replacement happens before the token is captured
+        // Arrange — the file session token captured at the call site is canceled before Begin runs.
+        // The scan is already complete, so a scan that wrongly starts fails an assertion instead of hanging.
         using Harness harness = new();
         TaskCompletionSource<Result<DrillDownState>> scan = new();
-        (Task run, Task started) = harness.StartQueued(scan);
+        scan.SetResult(Results.Failure<DrillDownState>("none"));
+        (Task run, _) = harness.StartQueued(scan);
 
         // Act
         harness.ReplaceFileSession();
-        harness.RunNext();
-        await started;
-        scan.SetResult(Results.Failure<DrillDownState>("new session"));
-        await run;
         harness.RunQueued();
+        await run;
 
         // Assert
-        harness.AppliedResults.Should().ContainSingle().Which.Error.Should().Be("new session");
+        harness.ScanTokens.Should().BeEmpty();
+        harness.SwappedViews.Should().BeEmpty();
+        harness.RunningAtEachHintRefresh.Should().BeEmpty();
+        harness.AppliedResults.Should().BeEmpty();
         harness.Errors.Should().BeEmpty();
         harness.Manager.IsScanRunning.Should().BeFalse();
     }
@@ -614,7 +642,7 @@ public sealed class DrillDownScanManagerTests
     {
         // A scan resumed on a worker thread queues its end while the test thread runs the queue.
         private readonly ConcurrentQueue<Action> _queued = new();
-        // The last one is the current file session, whose token the manager reads when a scan begins.
+        // The last one is the current file session, whose token each started scan is given.
         private readonly List<CancellationTokenSource> _fileSessions = [new()];
         // Kept so CancelAwaitedDispatch can end a held awaited dispatch, like a UI loop stopping first.
         private TaskCompletionSource? _awaitedDispatch;
@@ -624,7 +652,6 @@ public sealed class DrillDownScanManagerTests
             Manager = new DrillDownScanManager(
                 Dispatch,
                 DispatchAsync,
-                () => _fileSessions[^1].Token,
                 view =>
                 {
                     SwappedViews.Add(view);
@@ -695,7 +722,7 @@ public sealed class DrillDownScanManagerTests
         {
             (Task run, Task started) = StartQueued(scan);
             RunNext();
-            await started;
+            await started.WaitAsync(TimeSpan.FromSeconds(30));
             return run;
         }
 
@@ -714,7 +741,8 @@ public sealed class DrillDownScanManagerTests
                 {
                     Events.Add("applied");
                     AppliedResults.Add(result);
-                }).AsTask();
+                },
+                _fileSessions[^1].Token).AsTask();
             return (run, started.Task);
         }
 

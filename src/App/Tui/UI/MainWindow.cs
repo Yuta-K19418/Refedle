@@ -21,8 +21,7 @@ internal sealed class MainWindow : Window
     private readonly IndexTaskManager _indexTaskManager = new();
     private readonly ViewManager _viewManager;
     private readonly AppKeyHandler _keyHandler;
-    private readonly FileDialogHandler _fileDialogHandler;
-    private readonly RecipeCommandHandler _recipeCommandHandler;
+    private readonly StartupLoader _startupLoader;
     private IRowIndexer? _activeIndexer;
 
     private Action<long, long>? _onProgressChanged;
@@ -45,15 +44,16 @@ internal sealed class MainWindow : Window
 
         _viewManager = new ViewManager(this, state, modeController, new FilterIndexingRunner(), app.Invoke, invokeOnUiThreadAsync);
 
-        _recipeCommandHandler = new RecipeCommandHandler(app, state, _viewManager);
-        _fileDialogHandler = new FileDialogHandler(
+        RecipeCommandHandler recipeCommandHandler = new(app, state, _viewManager);
+        FileDialogHandler fileDialogHandler = new(
             app, state, _viewManager, StartIndexing, StopCurrentIndexing,
             static path => new Workers.Schema.Csv.IncrementalSchemaScanner(path), _filePathBar.SetFilePath,
-            _recipeCommandHandler);
+            recipeCommandHandler);
+        _startupLoader = new StartupLoader(fileDialogHandler, recipeCommandHandler);
 
         InitializeFilePathBar();
         InitializeStatusBar();
-        _keyHandler = new AppKeyHandler(app, state, _viewManager, _fileDialogHandler, _recipeCommandHandler);
+        _keyHandler = new AppKeyHandler(app, state, _viewManager, fileDialogHandler, recipeCommandHandler);
         _viewManager.SwitchToFileSelection();
     }
 
@@ -203,22 +203,6 @@ internal sealed class MainWindow : Window
             return;
         }
 
-        _app.Invoke(() => { _ = ExecuteStartupLoadAsync(options.InputFile, options.RecipeFile); });
-    }
-
-    private async Task ExecuteStartupLoadAsync(string inputFile, string? recipeFile)
-    {
-        // Continuation reads AppState; keep it on the UI thread before delegating to recipe I/O.
-        await _fileDialogHandler.HandleFileSelectedAsync(inputFile).ConfigureAwait(true);
-
-        if (string.IsNullOrWhiteSpace(_state.CurrentFilePath))
-        {
-            return;
-        }
-
-        if (recipeFile is not null)
-        {
-            await _recipeCommandHandler.LoadFromPathAsync(recipeFile).ConfigureAwait(false);
-        }
+        _app.Invoke(() => { _ = _startupLoader.LoadAsync(options.InputFile, options.RecipeFile); });
     }
 }

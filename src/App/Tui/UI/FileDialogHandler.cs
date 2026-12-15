@@ -92,28 +92,44 @@ internal sealed class FileDialogHandler
     {
         if (target == OpenTarget.Recipe)
         {
-            await _recipeCommandHandler.LoadFromPathAsync(path).ConfigureAwait(false);
+            await _recipeCommandHandler.LoadFromPathAsync(path, _state.Cts.Token).ConfigureAwait(false);
             return;
         }
 
         await HandleFileSelectedAsync(path).ConfigureAwait(false);
     }
 
-    internal async Task HandleFileSelectedAsync(string path)
+    /// <summary>
+    /// Opens a data file: starts a new file session for it and loads its view.
+    /// </summary>
+    /// <param name="path">The data file to open.</param>
+    /// <returns>
+    /// The token of the file session started for <paramref name="path"/>, already canceled when
+    /// another file was opened during the load; <c>null</c> when no session was started.
+    /// </returns>
+    internal async Task<CancellationToken?> HandleFileSelectedAsync(string path)
     {
         Result<DataFormat> detectionResult = FormatDetector.DetectInputFile(path);
         if (detectionResult.IsFailure)
         {
             _viewManager.ShowError(detectionResult.Error);
-            return;
+            return null;
         }
 
         DataFormat format = detectionResult.Value;
 
         // Reset state for new file
         _state.StartNewFile(path);
+        // Read before any await: afterwards AppState.Cts may belong to a file opened meanwhile.
+        CancellationToken fileSessionToken = _state.Cts.Token;
         _app.Invoke(() => _onFilePathChanged(path));
 
+        await LoadFileAsync(format, path).ConfigureAwait(false);
+        return fileSessionToken;
+    }
+
+    private async Task LoadFileAsync(DataFormat format, string path)
+    {
         // JSON Object: scan keys via TopLevelScanner, then switch to tree view directly.
         // No IRowIndexer is needed — keys are not rows.
         if (format == DataFormat.JsonObject)

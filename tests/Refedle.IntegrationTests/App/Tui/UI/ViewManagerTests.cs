@@ -353,7 +353,7 @@ public sealed partial class ViewManagerTests : IDisposable
             InitialActionStack: []);
 
         // Act — immediate-execution uiThreadInvoke applies the scanned result synchronously
-        await viewManager.FullAggregationDrillDownAsync(request);
+        await viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token);
 
         // Assert
         state.CurrentMode.Should().Be(ViewMode.FocusedTable);
@@ -379,7 +379,7 @@ public sealed partial class ViewManagerTests : IDisposable
             InitialActionStack: []);
 
         // Act
-        await viewManager.FullAggregationDrillDownAsync(request);
+        await viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token);
 
         // Assert — failure routes through ShowError into a PlaceholderView carrying the message
         state.CurrentMode.Should().Be(ViewMode.PlaceholderView);
@@ -409,7 +409,7 @@ public sealed partial class ViewManagerTests : IDisposable
 
         // Act — the scan starts only once the loading view is shown; it completes and its callback
         // is captured but NOT yet executed
-        Task scan = viewManager.FullAggregationDrillDownAsync(request).AsTask();
+        Task scan = viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token).AsTask();
         capturedCallbacks[0].Invoke();
         await scan;
 
@@ -446,7 +446,7 @@ public sealed partial class ViewManagerTests : IDisposable
             DataFormat.JsonLines,
             [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
             InitialActionStack: []);
-        Task scan = viewManager.FullAggregationDrillDownAsync(request).AsTask();
+        Task scan = viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token).AsTask();
         capturedCallbacks[0].Invoke();
         await scan;
         viewManager.Dispose();
@@ -828,7 +828,7 @@ public sealed partial class ViewManagerTests : IDisposable
             InitialActionStack: []);
 
         // Act
-        await viewManager.FullAggregationDrillDownAsync(request);
+        await viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token);
 
         // Assert
         window.SubViews.OfType<BreadcrumbBar>().Single().Text.Should().Be("list[*]");
@@ -2357,7 +2357,7 @@ public sealed partial class ViewManagerTests : IDisposable
             InitialActionStack: []);
 
         // Act
-        await viewManager.FullAggregationDrillDownAsync(request);
+        await viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token);
 
         // Assert
         state.ActionStack.Should().ContainSingle();
@@ -2384,7 +2384,7 @@ public sealed partial class ViewManagerTests : IDisposable
             InitialActionStack: []);
 
         // Act
-        await viewManager.FullAggregationDrillDownAsync(request);
+        await viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token);
 
         // Assert — the failed scan leaves the previous actions (and error view) in place
         state.CurrentMode.Should().Be(ViewMode.PlaceholderView);

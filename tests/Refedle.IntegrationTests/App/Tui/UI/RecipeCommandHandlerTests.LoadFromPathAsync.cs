@@ -3,9 +3,11 @@ using Refedle.App.Tui;
 using Refedle.App.Tui.UI;
 using Refedle.App.Tui.UI.Views;
 using Refedle.App.Tui.Workers;
+using Refedle.Engine;
 using Refedle.Engine.IO.DrillDown;
 using Refedle.Engine.Models;
 using Refedle.Engine.Models.Actions;
+using Refedle.Engine.Recipes;
 using Refedle.Engine.Types;
 using Refedle.TestHelpers.App.Tui;
 using Refedle.TestHelpers.App.Tui.UI;
@@ -35,7 +37,7 @@ public sealed partial class RecipeCommandHandlerTests
         });
 
         // Act
-        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile).AsTask());
+        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask());
         IMorphAction[] actionStack = await session.InvokeAsync((_, ctx) => Task.FromResult(ctx.State.ActionStack.ToArray()));
 
         // Assert
@@ -62,7 +64,7 @@ public sealed partial class RecipeCommandHandlerTests
         });
 
         // Act
-        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile).AsTask());
+        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask());
         bool hasUnsavedChanges = await session.InvokeAsync(
             (_, ctx) => Task.FromResult(ctx.State.HasUnsavedChanges));
 
@@ -93,7 +95,7 @@ public sealed partial class RecipeCommandHandlerTests
         });
 
         // Act
-        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile).AsTask());
+        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask());
         bool? drillDownFlag = await session.InvokeAsync(
             (_, ctx) => Task.FromResult(ctx.State.GetDrillDownOrNull()?.HasUnsavedChanges));
 
@@ -125,7 +127,7 @@ public sealed partial class RecipeCommandHandlerTests
         });
 
         // Act
-        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile).AsTask());
+        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask());
         (ViewMode mode, KeyPathSegment[]? drillDownKeyPath, IMorphAction[]? drillDownActionStack, bool isFocusedTableTransformer, string[]? columnNames) =
             await session.InvokeAsync((_, ctx) =>
             {
@@ -181,7 +183,7 @@ public sealed partial class RecipeCommandHandlerTests
         });
 
         // Act
-        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile).AsTask());
+        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask());
         (ViewMode mode, KeyPathSegment[]? drillDownKeyPath, IMorphAction[]? drillDownActionStack, bool isFocusedTableTransformer, string[]? columnNames) =
             await session.InvokeAsync((_, ctx) =>
             {
@@ -239,7 +241,7 @@ public sealed partial class RecipeCommandHandlerTests
         });
 
         // Act
-        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile).AsTask());
+        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask());
         (ViewMode mode, bool isPlaceholder, string? placeholderText) = await session.InvokeAsync((_, ctx) =>
         {
             View? view = ctx.ViewManager.GetCurrentView();
@@ -276,7 +278,7 @@ public sealed partial class RecipeCommandHandlerTests
         });
 
         // Act
-        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile).AsTask());
+        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask());
         (ViewMode mode, bool isPlaceholder, string? placeholderText) = await session.InvokeAsync((_, ctx) =>
         {
             View? view = ctx.ViewManager.GetCurrentView();
@@ -314,7 +316,7 @@ public sealed partial class RecipeCommandHandlerTests
 
         // Act
         Func<Task> act = async () =>
-            await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile).AsTask());
+            await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask());
 
         // Assert
         await act.Should().NotThrowAsync();
@@ -361,12 +363,280 @@ public sealed partial class RecipeCommandHandlerTests
         });
 
         // Act
-        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile).AsTask());
+        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask());
         DrillDownState? drillDown = await session.InvokeAsync((_, ctx) => Task.FromResult(ctx.State.GetDrillDownOrNull()));
         ViewMode mode = await session.InvokeAsync((_, ctx) => Task.FromResult(ctx.State.CurrentMode));
 
         // Assert
         drillDown.Should().BeNull();
         mode.Should().Be(ViewMode.PlaceholderView);
+    }
+
+    [Fact]
+    public async Task LoadFromPathAsync_FileSwitchedWhileLoadingNonDrillDownRecipe_LeavesNewFileUnchanged()
+    {
+        // Arrange
+        RenameColumnAction recipeAction = new() { OldName = "old", NewName = "new" };
+        Recipe recipe = new() { Name = "test", Actions = [recipeAction] };
+        RenameColumnAction newFileAction = new() { OldName = "id", NewName = "newFileId" };
+        LoadGatedRecipeManager recipes = new();
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session =
+            await StartRecipeLoadSessionAsync(_jsonLinesFile, recipes);
+
+        // Act — the recipe completes after another file was opened, so its session is already canceled
+        Task load = await session.InvokeAsync(
+            (_, ctx) => Task.FromResult(ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask()));
+        View? switchedView = await session.InvokeAsync(
+            (_, ctx) => Task.FromResult(SwitchToNewFile(ctx, newFileAction)));
+        recipes.CompleteLoad(Results.Success(recipe));
+        await load.WaitAsync(TimeSpan.FromSeconds(30));
+
+        // Assert
+        await AssertNewFileUnchangedAsync(session, switchedView, newFileAction);
+    }
+
+    [Fact]
+    public async Task LoadFromPathAsync_FileSwitchedBeforeLoadFails_ShowsNoError()
+    {
+        // Arrange
+        RenameColumnAction newFileAction = new() { OldName = "id", NewName = "newFileId" };
+        LoadGatedRecipeManager recipes = new();
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session =
+            await StartRecipeLoadSessionAsync(_jsonLinesFile, recipes);
+
+        // Act — the load fails after the switch, so the error of the replaced file session
+        // must never reach the new file's screen
+        Task load = await session.InvokeAsync(
+            (_, ctx) => Task.FromResult(ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask()));
+        View? switchedView = await session.InvokeAsync(
+            (_, ctx) => Task.FromResult(SwitchToNewFile(ctx, newFileAction)));
+        recipes.CompleteLoad(Results.Failure<Recipe>("broken recipe"));
+        await load.WaitAsync(TimeSpan.FromSeconds(30));
+
+        // Assert
+        await AssertNewFileUnchangedAsync(session, switchedView, newFileAction);
+    }
+
+    [Theory]
+    [InlineData(".csv", "id,name\n1,Alice\n")]
+    [InlineData(".jsonl", "")]
+    public async Task LoadFromPathAsync_FileSwitchedBeforeDrillDownFormatError_ShowsNoError(
+        string extension,
+        string content)
+    {
+        // Arrange — the DrillDown recipe cannot replay against this data file: CSV is not a
+        // DrillDown format, and an empty file fails format detection
+        string dataFile = _tempFiles.Create(extension, content);
+        IReadOnlyList<KeyPathSegment> keyPath = [new KeyPathSegment("orders", KeyPathSegmentKind.Key)];
+        Recipe recipe = new() { Name = "test", Actions = [], DrillDownKeyPath = keyPath };
+        RenameColumnAction newFileAction = new() { OldName = "id", NewName = "newFileId" };
+        LoadGatedRecipeManager recipes = new();
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session =
+            await StartRecipeLoadSessionAsync(dataFile, recipes);
+
+        // Act — the format error is raised after the switch, so it must not show on the new file
+        Task load = await session.InvokeAsync(
+            (_, ctx) => Task.FromResult(ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask()));
+        View? switchedView = await session.InvokeAsync(
+            (_, ctx) => Task.FromResult(SwitchToNewFile(ctx, newFileAction)));
+        recipes.CompleteLoad(Results.Success(recipe));
+        await load.WaitAsync(TimeSpan.FromSeconds(30));
+
+        // Assert
+        await AssertNewFileUnchangedAsync(session, switchedView, newFileAction);
+    }
+
+    [Fact]
+    public async Task LoadFromPathAsync_FileSwitchedWhileLoadingSingleDrillDownRecipe_DoesNotApplyToNewFile()
+    {
+        // Arrange — the new file also has an "orders" entry, so an unguarded replay would resolve
+        // the recipe against the new file's entries and silently replace its view
+        File.WriteAllText(_jsonObjectFile, """{"orders":[{"id":"A1"}]}""");
+        IReadOnlyList<KeyPathSegment> keyPath = [new KeyPathSegment("orders", KeyPathSegmentKind.Key)];
+        RenameColumnAction recipeAction = new() { OldName = "id", NewName = "recipeId" };
+        Recipe recipe = new() { Name = "test", Actions = [recipeAction], DrillDownKeyPath = keyPath };
+        RenameColumnAction newFileAction = new() { OldName = "id", NewName = "newFileId" };
+        LoadGatedRecipeManager recipes = new();
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session =
+            await StartRecipeLoadSessionAsync(_jsonObjectFile, recipes);
+
+        // Act
+        Task load = await session.InvokeAsync(
+            (_, ctx) => Task.FromResult(ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask()));
+        View? switchedView = await session.InvokeAsync(
+            (_, ctx) => Task.FromResult(SwitchToNewFile(ctx, newFileAction)));
+        recipes.CompleteLoad(Results.Success(recipe));
+        await load.WaitAsync(TimeSpan.FromSeconds(30));
+
+        // Assert
+        await AssertNewFileUnchangedAsync(session, switchedView, newFileAction);
+    }
+
+    [Fact]
+    public async Task LoadFromPathAsync_FileSwitchedWhileLoadingFullAggregationRecipe_DoesNotStartScan()
+    {
+        // Arrange
+        File.WriteAllText(_jsonLinesFile, "{\"orders\":[{\"id\":\"A1\"}]}");
+        IReadOnlyList<KeyPathSegment> keyPath = [new KeyPathSegment("orders", KeyPathSegmentKind.Key)];
+        Recipe recipe = new() { Name = "test", Actions = [], DrillDownKeyPath = keyPath };
+        RenameColumnAction newFileAction = new() { OldName = "id", NewName = "newFileId" };
+        LoadGatedRecipeManager recipes = new();
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session =
+            await StartRecipeLoadSessionAsync(_jsonLinesFile, recipes);
+
+        // Act — the scan must never start: its loading view would replace the new file's view
+        Task load = await session.InvokeAsync(
+            (_, ctx) => Task.FromResult(ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask()));
+        View? switchedView = await session.InvokeAsync(
+            (_, ctx) => Task.FromResult(SwitchToNewFile(ctx, newFileAction)));
+        recipes.CompleteLoad(Results.Success(recipe));
+        await load.WaitAsync(TimeSpan.FromSeconds(30));
+
+        // Assert
+        await AssertNewFileUnchangedAsync(session, switchedView, newFileAction);
+    }
+
+    [Fact]
+    public async Task LoadFromPathAsync_FileSwitchedBeforeQueuedApplyRuns_LeavesNewFileUnchanged()
+    {
+        // Arrange
+        RenameColumnAction recipeAction = new() { OldName = "old", NewName = "new" };
+        Recipe recipe = new() { Name = "test", Actions = [recipeAction] };
+        RenameColumnAction newFileAction = new() { OldName = "id", NewName = "newFileId" };
+        LoadGatedRecipeManager recipes = new();
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session =
+            await StartRecipeLoadSessionAsync(_jsonLinesFile, recipes);
+
+        // Act — the load has finished, but its apply callback is still queued when the switch
+        // happens: the token recheck inside that callback must discard the recipe
+        Task load = await session.InvokeAsync(
+            (_, ctx) => Task.FromResult(ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask()));
+        View? switchedView = await session.InvokeAsync((_, ctx) =>
+        {
+            recipes.CompleteLoad(Results.Success(recipe));
+            // The UI thread stays blocked for the whole wait, so the recipe's queued apply
+            // callback still has not run when the switch to the new file happens.
+            WaitForLoadToComplete(load);
+            return Task.FromResult(SwitchToNewFile(ctx, newFileAction));
+        });
+
+        // Assert
+        await AssertNewFileUnchangedAsync(session, switchedView, newFileAction);
+    }
+
+    [Fact]
+    public async Task LoadFromPathAsync_WithTokenOfReplacedFileSession_DoesNotLoadRecipe()
+    {
+        // Arrange
+        RenameColumnAction recipeAction = new() { OldName = "old", NewName = "new" };
+        Recipe recipe = new() { Name = "test", Actions = [recipeAction] };
+        RenameColumnAction newFileAction = new() { OldName = "id", NewName = "newFileId" };
+        LoadGatedRecipeManager recipes = new();
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session =
+            await StartRecipeLoadSessionAsync(_jsonLinesFile, recipes);
+        recipes.CompleteLoad(Results.Success(recipe));
+        (CancellationToken fileSessionToken, View? switchedView) = await session.InvokeAsync((_, ctx) =>
+        {
+            CancellationToken token = ctx.State.Cts.Token;
+            View? view = SwitchToNewFile(ctx, newFileAction);
+            return Task.FromResult((token, view));
+        });
+
+        // Act
+        await session.InvokeAsync(
+            (_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile, fileSessionToken).AsTask());
+
+        // Assert
+        recipes.LoadCallCount.Should().Be(0);
+        await AssertNewFileUnchangedAsync(session, switchedView, newFileAction);
+    }
+
+    // Mirrors the setup of the other recipe-load tests, wiring the handler to the given manager.
+    private static Task<LivePumpTestSession<LiveTestContext<RecipeCommandHandler>>> StartRecipeLoadSessionAsync(
+        string dataFile,
+        IRecipeManager recipes) =>
+        LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            state.StartNewFile(dataFile);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            RecipeCommandHandler handler = new(app, state, viewManager, recipes);
+            return new LiveTestContext<RecipeCommandHandler>(state, viewManager, handler);
+        });
+
+    /// <summary>
+    /// Opens a fresh JSON Object file and enters its tree, standing in for the user picking
+    /// another file while a recipe load is in flight. The unsaved action proves the new session
+    /// has its own state, so the completed recipe overwriting any part of it is detectable.
+    /// </summary>
+    private View? SwitchToNewFile(LiveTestContext<RecipeCommandHandler> ctx, RenameColumnAction newFileAction)
+    {
+        string newFilePath = _tempFiles.ReservePath(".json");
+        ctx.State.StartNewFile(newFilePath);
+        Refedle.Engine.IO.JsonObject.JsonObjectEntry[] entries =
+        [
+            new("orders", """[{"id":"B1"}]"""u8.ToArray()),
+        ];
+        ctx.State.EnterJsonObjectTree(entries);
+        ctx.ViewManager.SwitchToJsonObjectTree(entries);
+        ctx.State.AddMorphAction(newFileAction);
+        return ctx.ViewManager.GetCurrentView();
+    }
+
+    // Blocks until the load Task completes while the UI thread stays blocked, keeping the loop
+    // from running the recipe's queued apply callback before the switch. The blocking wait
+    // lives here because xUnit forbids it inside a test method (xUnit1031).
+    private static void WaitForLoadToComplete(Task load)
+    {
+        if (!load.Wait(TimeSpan.FromSeconds(30)))
+        {
+            throw new TimeoutException("The recipe load did not complete within 30 seconds.");
+        }
+    }
+
+    // The new file's view and state must be exactly what the switch left behind: a recipe that
+    // completed against the replaced file session changed nothing.
+    private static async Task AssertNewFileUnchangedAsync(
+        LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session,
+        View? switchedView,
+        RenameColumnAction newFileAction)
+    {
+        (ViewMode mode, View? currentView, IMorphAction[] actionStack, bool hasUnsavedChanges, DrillDownState? drillDown) =
+            await session.InvokeAsync((_, ctx) => Task.FromResult((
+                ctx.State.CurrentMode,
+                ctx.ViewManager.GetCurrentView(),
+                ctx.State.ActionStack.ToArray(),
+                ctx.State.HasUnsavedChanges,
+                ctx.State.GetDrillDownOrNull())));
+
+        mode.Should().Be(ViewMode.JsonObjectTree);
+        currentView.Should().BeSameAs(switchedView);
+        actionStack.Should().Equal(newFileAction);
+        hasUnsavedChanges.Should().BeTrue();
+        drillDown.Should().BeNull();
+    }
+
+    /// <summary>
+    /// A recipe manager whose load blocks until the test completes it with a chosen result,
+    /// letting a test switch files while the load is in flight.
+    /// </summary>
+    private sealed class LoadGatedRecipeManager : IRecipeManager
+    {
+        private readonly TaskCompletionSource<Result<Recipe>> _load = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int LoadCallCount { get; private set; }
+
+        public void CompleteLoad(Result<Recipe> result) => _load.SetResult(result);
+
+        // The token is ignored on purpose: the load must not react to the file switch the test performs.
+        public ValueTask<Result<Recipe>> LoadAsync(string filePath, CancellationToken ct = default)
+        {
+            LoadCallCount++;
+            return new(_load.Task);
+        }
+
+        public ValueTask<Result> SaveAsync(Recipe recipe, string filePath, CancellationToken ct = default) =>
+            throw new NotSupportedException();
     }
 }

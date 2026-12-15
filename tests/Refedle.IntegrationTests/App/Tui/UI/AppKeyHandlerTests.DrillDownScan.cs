@@ -205,7 +205,7 @@ public sealed partial class AppKeyHandlerTests
         Result saveResult = await new RecipeManager().SaveAsync(recipe, recipePath);
         saveResult.IsSuccess.Should().BeTrue();
         RecipeCommandHandler recipeCommandHandler = new(fixture.App, fixture.State, fixture.ViewManager);
-        Task load = recipeCommandHandler.LoadFromPathAsync(recipePath).AsTask();
+        Task load = recipeCommandHandler.LoadFromPathAsync(recipePath, fixture.State.Cts.Token).AsTask();
         await fixture.WaitForScanStartAsync(load);
 
         // Act

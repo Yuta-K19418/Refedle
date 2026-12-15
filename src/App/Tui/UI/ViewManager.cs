@@ -101,7 +101,6 @@ internal sealed class ViewManager : IDisposable
         _drillDownScanManager = new DrillDownScanManager(
             uiThreadInvoke,
             uiThreadInvokeAsync,
-            () => state.Cts.Token,
             SwapView,
             RefreshStatusBarHints,
             ShowError,
@@ -445,11 +444,18 @@ internal sealed class ViewManager : IDisposable
     /// A loading view replaces the content while the scan runs. A scan that throws shows the error and
     /// is not rethrown. A canceled scan rethrows, unless the user canceled it through
     /// <see cref="CancelDrillDownScan"/>.
+    /// Nothing changes when <paramref name="fileSessionToken"/> is already canceled, and the scan's
+    /// outcome is discarded when it is canceled later.
     /// </summary>
-    internal ValueTask FullAggregationDrillDownAsync(FullAggregationDrillDownRequest request) =>
+    /// <param name="request">The DrillDown to perform.</param>
+    /// <param name="fileSessionToken">The token of the file session the request was made for.</param>
+    internal ValueTask FullAggregationDrillDownAsync(
+        FullAggregationDrillDownRequest request,
+        CancellationToken fileSessionToken) =>
         _drillDownScanManager.RunAsync(
             scanToken => _modeController.FullAggregationDrillDownAsync(request, scanToken),
-            result => ApplyFullAggregationDrillDown(request.KeyPath, result));
+            result => ApplyFullAggregationDrillDown(request.KeyPath, result),
+            fileSessionToken);
 
     /// <summary>
     /// Cancels the pending DrillDown scan at the user's request and rebuilds the view it was started

@@ -272,7 +272,7 @@ internal sealed class AppKeyHandler(
             InitialActionStack: []);
 
         void onDrillDownConfirmed(string actionName) =>
-            _ = _viewManager.FullAggregationDrillDownAsync(request)
+            _ = _viewManager.FullAggregationDrillDownAsync(request, _state.Cts.Token)
                 .AsTask()
                 .ContinueWith(HandleTaskError, TaskScheduler.Default);
 
