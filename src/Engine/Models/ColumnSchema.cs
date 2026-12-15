@@ -16,7 +16,7 @@ public sealed record ColumnSchema
         get;
         init
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(value);
+            ArgumentNullException.ThrowIfNull(value);
             field = value;
         }
     }

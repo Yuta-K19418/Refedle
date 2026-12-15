@@ -202,4 +202,50 @@ public sealed partial class RunnerTests
         logger.Errors.Should().ContainSingle().Which.Should().StartWith("Error validating recipe:");
         File.Exists(outputFile).Should().BeFalse();
     }
+
+    [Theory]
+    [InlineData("\"\"", "{\"\":5,\" \":0,\"a\":2}\n")]
+    [InlineData("\" \"", "{\"\":0,\" \":3,\"a\":2}\n")]
+    public async Task RunAsync_JsonObjectToJsonLines_WithDrillDownFilterOnEmptyOrWhitespaceKey_KeepsOnlyMatchingRowsAndTheKeysAsIs(string columnName, string expectedOutput)
+    {
+        // Arrange
+        string inputFile = CreateTestFile("input.json", """{"items":[{"":0," ":0,"a":1},{"":5," ":0,"a":2},{"":0," ":3,"a":2}]}""");
+        string recipeFile = CreateTestFile(
+            "recipe.yaml",
+            $"name: DrillDown Filter blank key\nactions:\n  - type: Filter\n    columnName: {columnName}\n    operator: GreaterThan\n    comparisonType: Number\n    value: 0\ndrillDownKeyPath:\n  - key: items");
+        string outputFile = Path.Combine(_testDir, "output.jsonl");
+        Arguments args = new() { InputFile = inputFile, RecipeFile = recipeFile, OutputFile = outputFile };
+        TestAppLogger logger = new();
+
+        // Act
+        ExitCode exitCode = await Runner.RunAsync(args, logger, new GeneratedFormatDispatcher(), new TempOutputPathProvider(), new TestStatusReporter());
+
+        // Assert
+        exitCode.Should().Be(ExitCode.Success);
+        logger.Errors.Count.Should().Be(0);
+        string output = await File.ReadAllTextAsync(outputFile);
+        output.Should().Be(expectedOutput);
+    }
+
+    [Theory]
+    [InlineData("\"\"", """[{"":5," ":0,"a":2}]""")]
+    [InlineData("\" \"", """[{"":0," ":3,"a":2}]""")]
+    public async Task RunAsync_JsonArrayToJson_FilteringOnEmptyOrWhitespaceKey_KeepsOnlyMatchingRowsAndTheKeysAsIs(string columnName, string expectedOutput)
+    {
+        // Arrange
+        string inputFile = CreateTestFile("input.json", """[{"":0," ":0,"a":1},{"":5," ":0,"a":2},{"":0," ":3,"a":2}]""");
+        string recipeFile = CreateTestFile("recipe.yaml", $"name: Filter blank key\nactions:\n  - type: Filter\n    columnName: {columnName}\n    operator: GreaterThan\n    comparisonType: Number\n    value: 0\ndrillDownKeyPath: []");
+        string outputFile = Path.Combine(_testDir, "output.json");
+        Arguments args = new() { InputFile = inputFile, RecipeFile = recipeFile, OutputFile = outputFile };
+        TestAppLogger logger = new();
+
+        // Act
+        ExitCode exitCode = await Runner.RunAsync(args, logger, new GeneratedFormatDispatcher(), new TempOutputPathProvider(), new TestStatusReporter());
+
+        // Assert
+        exitCode.Should().Be(ExitCode.Success);
+        logger.Errors.Count.Should().Be(0);
+        string output = await File.ReadAllTextAsync(outputFile);
+        output.Should().Be(expectedOutput);
+    }
 }

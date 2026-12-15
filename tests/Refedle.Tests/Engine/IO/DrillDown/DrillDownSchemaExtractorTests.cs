@@ -25,6 +25,24 @@ public sealed class DrillDownSchemaExtractorTests
     }
 
     [Fact]
+    public void ExtractFromNode_EmptyAndWhitespaceKeys_ReturnsSeparateColumnsNamedAfterTheKeys()
+    {
+        // Arrange
+        JsonRawBytes nodeBytes = "[{\"\": 1, \" \": \"x\", \"a\": true}, {\"\": 2, \"a\": false}]"u8.ToArray();
+
+        // Act
+        Result<(TableSchema schema, IReadOnlyList<JsonRawBytes> childRawValues)> result = DrillDownSchemaExtractor.ExtractFromNode(nodeBytes, DataFormat.JsonLines);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        IReadOnlyList<ColumnSchema> columns = result.Value.schema.Columns;
+        columns.Select(c => c.Name).Should().Equal("", " ", "a");
+        columns.Select(c => c.ColumnIndex).Should().Equal(0, 1, 2);
+        columns.Select(c => c.Type).Should().Equal(ColumnType.WholeNumber, ColumnType.Text, ColumnType.Boolean);
+        columns.Select(c => c.IsNullable).Should().Equal(false, true, false);
+    }
+
+    [Fact]
     public void ExtractFromNode_ArrayOfObjectsWithVaryingKeys_ReturnsNullableColumnsForMissingKeys()
     {
         // Arrange

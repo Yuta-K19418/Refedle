@@ -100,17 +100,28 @@ public sealed class SchemaTests
         act.Should().Throw<ArgumentException>().WithParameterName("value");
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void ColumnSchema_WithoutValidName_ThrowsArgumentException(string? name)
+    [Fact]
+    public void ColumnSchema_WithNullName_ThrowsArgumentNullException()
     {
         // Arrange & Act
-        Func<ColumnSchema> act = () => new ColumnSchema { Name = name!, Type = ColumnType.Text, ColumnIndex = 0 };
+        Func<ColumnSchema> act = () => new ColumnSchema { Name = null!, Type = ColumnType.Text, ColumnIndex = 0 };
 
         // Assert
-        act.Should().Throw<ArgumentException>();
+        act.Should().Throw<ArgumentNullException>().WithParameterName("value");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("   ")]
+    [InlineData("\t")]
+    public void ColumnSchema_WithEmptyOrWhitespaceName_KeepsTheNameAsIs(string name)
+    {
+        // Arrange & Act
+        ColumnSchema column = new() { Name = name, Type = ColumnType.Text, ColumnIndex = 0 };
+
+        // Assert
+        column.Name.Should().Be(name);
     }
 
     [Fact]

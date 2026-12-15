@@ -33,6 +33,40 @@ public sealed partial class SchemaScannerTests
         AssertColumn(result.Value, 0, "a", expectedType, expectedNullable);
     }
 
+    [Fact]
+    public void ScanSchema_EmptyAndWhitespaceKeys_CreatesSeparateColumnsNamedAfterTheKeys()
+    {
+        // Arrange
+        JsonRawBytes[] lines = [Line("{\"\": 1, \" \": \"x\", \"a\": true}")];
+
+        // Act
+        Result<TableSchema> result = SchemaScanner.ScanSchema(lines);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Columns.Should().HaveCount(3);
+        AssertColumn(result.Value, 0, "", ColumnType.WholeNumber, false);
+        AssertColumn(result.Value, 1, " ", ColumnType.Text, false);
+        AssertColumn(result.Value, 2, "a", ColumnType.Boolean, false);
+        result.Value.Columns.Select(c => c.ColumnIndex).Should().Equal(0, 1, 2);
+    }
+
+    [Fact]
+    public void ScanSchema_EscapedWhitespaceKey_CreatesColumnNamedAfterTheUnescapedKey()
+    {
+        // Arrange
+        JsonRawBytes[] lines = [Line("{\"\\t\": 1, \" \": 2}")];
+
+        // Act
+        Result<TableSchema> result = SchemaScanner.ScanSchema(lines);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Columns.Should().HaveCount(2);
+        AssertColumn(result.Value, 0, "\t", ColumnType.WholeNumber, false);
+        AssertColumn(result.Value, 1, " ", ColumnType.WholeNumber, false);
+    }
+
     [Theory]
     [InlineData("1", "1.5", ColumnType.FloatingPoint)]
     [InlineData("1", "\"text\"", ColumnType.Text)]
