@@ -7,10 +7,6 @@ paths:
 
 ## Modern Syntax (MANDATORY)
 
-### Namespaces
-- Use **File-scoped namespaces** (`namespace X;`)
-- ❌ Block-scoped namespaces (`namespace X { ... }`) are **STRICTLY FORBIDDEN**
-
 ### Constructors
 - Use a **conventional constructor** (with a body) if any of the following applies:
   1. It validates arguments — even a single check is enough (e.g.,
@@ -232,11 +228,10 @@ paths:
 ## Error Handling
 - **Engine-level**: Use the `Result<T>` pattern for expected failures in hot paths to avoid exception overhead
 - Do NOT use Exceptions for flow control
-- **Non-recoverable errors**: Use explicit, custom Exception types. Avoid generic `Exception`
+- **Non-recoverable errors**: Use explicit, custom Exception types
 
 ## Legacy Patterns (STRICTLY FORBIDDEN)
 - ❌ `new List<T>()` or `new T[] { ... }` (Use `[]`)
-- ❌ Block-scoped namespaces (`namespace X { ... }`)
 - ❌ `System.Reflection` and `System.Reflection.Emit` (Due to Native AOT constraints)
 
 ## Naming
