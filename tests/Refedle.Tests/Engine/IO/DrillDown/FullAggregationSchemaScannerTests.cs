@@ -209,6 +209,93 @@ public sealed class FullAggregationSchemaScannerTests : IDisposable
         result.Value.Columns.Single(c => c.Name == "note").IsNullable.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("\t")]
+    public void Scan_JsonLinesWithBlankLine_FoldsBothRecordsAndIgnoresBlankForNullability(string blankLine)
+    {
+        // Arrange
+        string first = "{\"orders\":[{\"id\":1}]}";
+        string second = "{\"orders\":[{\"id\":2,\"note\":\"x\"}]}";
+        string file = CreateRawFile($"{first}\n{blankLine}\n{second}");
+
+        // Act
+        Result<TableSchema> result = FullAggregationSchemaScanner.Scan(file, DataFormat.JsonLines, KeyPath("orders"), CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Columns.Select(column => column.Name).Should().Equal(["id", "note"]);
+        result.Value.Columns.Single(column => column.Name == "id").IsNullable.Should().BeFalse();
+        result.Value.Columns.Single(column => column.Name == "note").IsNullable.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Scan_JsonLinesWithCrlfBlankLine_FoldsBothRecordsAndIgnoresBlankForNullability()
+    {
+        // Arrange
+        string content = "{\"orders\":[{\"id\":1}]}\r\n\r\n{\"orders\":[{\"id\":2,\"note\":\"x\"}]}\r\n";
+        string file = CreateRawFile(content);
+
+        // Act
+        Result<TableSchema> result = FullAggregationSchemaScanner.Scan(file, DataFormat.JsonLines, KeyPath("orders"), CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Columns.Select(column => column.Name).Should().Equal(["id", "note"]);
+        result.Value.Columns.Single(column => column.Name == "id").IsNullable.Should().BeFalse();
+        result.Value.Columns.Single(column => column.Name == "note").IsNullable.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Scan_JsonLinesWithTrailingEmptyLines_FoldsSchema()
+    {
+        // Arrange
+        string content = "{\"orders\":[{\"id\":1}]}\n{\"orders\":[{\"id\":2}]}\n\n\n";
+        string file = CreateRawFile(content);
+
+        // Act
+        Result<TableSchema> result = FullAggregationSchemaScanner.Scan(file, DataFormat.JsonLines, KeyPath("orders"), CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Columns.Select(column => column.Name).Should().Equal(["id"]);
+        result.Value.Columns.Single().IsNullable.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("\n   \n\t\n")]
+    [InlineData("\n")]
+    public void Scan_JsonLinesWhitespaceOnlyFile_ReturnsNoMatchingRecordsFailure(string content)
+    {
+        // Arrange
+        string file = CreateRawFile(content);
+
+        // Act
+        Result<TableSchema> result = FullAggregationSchemaScanner.Scan(file, DataFormat.JsonLines, KeyPath("orders"), CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be("No matching records found.");
+    }
+
+    [Fact]
+    public void Scan_JsonLinesWithFullWidthSpaceOnlyLine_ThrowsJsonException()
+    {
+        // Arrange
+        string file = CreateJsonLines(
+            "{\"orders\":[{\"id\":1}]}",
+            "\u3000",
+            "{\"orders\":[{\"id\":2}]}"
+        );
+
+        // Act
+        Func<Result<TableSchema>> act = () => FullAggregationSchemaScanner.Scan(file, DataFormat.JsonLines, KeyPath("orders"), CancellationToken.None);
+
+        // Assert
+        act.Should().Throw<JsonException>();
+    }
+
     [Fact]
     public void Scan_JsonLinesSpanningMultipleBatches_IncludesColumnsFromEveryBatch()
     {

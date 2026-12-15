@@ -78,6 +78,23 @@ public sealed partial class FullAggregationRecordReaderTests
         rows.Should().Equal(["1", "2"]);
     }
 
+    [Theory]
+    [InlineData("{\"orders\":[{\"id\":1}]}\n\n{\"orders\":[{\"id\":2}]}")]
+    [InlineData("{\"orders\":[{\"id\":1}]}\n   \n{\"orders\":[{\"id\":2}]}")]
+    [InlineData("{\"orders\":[{\"id\":1}]}\n\t\n{\"orders\":[{\"id\":2}]}")]
+    [InlineData("{\"orders\":[{\"id\":1}]}\n{\"orders\":[{\"id\":2}]}\n\n")]
+    public async Task ReadAsync_JsonLinesWithBlankLines_YieldsRowsFromNonBlankLines(string content)
+    {
+        // Arrange
+        using IRecordReader reader = BuildJsonLinesReader([content], KeyPath("orders"), ["id"]);
+
+        // Act
+        List<string> rows = await DrainColumnsAsync(reader, 1);
+
+        // Assert
+        rows.Should().Equal(["1", "2"]);
+    }
+
     [Fact]
     public async Task JsonLines_GetCellData_DelegatesToTypedCellReaderByOutputColumn()
     {
@@ -185,4 +202,5 @@ public sealed partial class FullAggregationRecordReaderTests
         return new FullAggregationRecordReader<JsonLinesBatchSourceReader>(
             new JsonLinesBatchSourceReader(rowReader), keyPath, columns, outputSchema);
     }
+
 }

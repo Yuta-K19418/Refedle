@@ -36,6 +36,94 @@ public sealed class JsonLinesBatchSourceReaderTests : IDisposable
             .Should().Equal(["""{"id":1}""", """{"id":2}""", """{"id":3}"""]);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("\t")]
+    public void ReadNextBatch_BlankLinesBetweenRecords_ReturnsOnlyNonBlankLines(string blankLine)
+    {
+        // Arrange
+        string content = $"{{\"id\":1}}\n{blankLine}\n{{\"id\":2}}\n";
+        string path = CreateFile(content);
+        using RowReader reader = new(path);
+        using JsonLinesBatchSourceReader source = new(reader);
+
+        // Act
+        List<string> batch = ReadStrings(source, 3);
+
+        // Assert
+        batch.Should().Equal(["""{"id":1}""", """{"id":2}"""]);
+    }
+
+    [Fact]
+    public void ReadNextBatch_CrlfBlankLine_ReturnsOnlyNonBlankLines()
+    {
+        // Arrange
+        string content = "{\"id\":1}\r\n\r\n{\"id\":2}\r\n";
+        string path = CreateFile(content);
+        using RowReader reader = new(path);
+        using JsonLinesBatchSourceReader source = new(reader);
+
+        // Act
+        List<string> batch = ReadStrings(source, 3);
+
+        // Assert
+        batch.Should().Equal(["""{"id":1}""", """{"id":2}"""]);
+    }
+
+    [Fact]
+    public void ReadNextBatch_TrailingEmptyLines_ReturnsOnlyNonBlankLines()
+    {
+        // Arrange
+        string content = "{\"id\":1}\n{\"id\":2}\n\n\n";
+        string path = CreateFile(content);
+        using RowReader reader = new(path);
+        using JsonLinesBatchSourceReader source = new(reader);
+
+        // Act
+        List<string> batch = ReadStrings(source, 3);
+
+        // Assert
+        batch.Should().Equal(["""{"id":1}""", """{"id":2}"""]);
+    }
+
+    [Fact]
+    public void ReadNextBatch_BlankLinesSpanningBatchBoundary_FillsBatchWithNonBlankLines()
+    {
+        // Arrange
+        string content = "{\"id\":1}\n\n{\"id\":2}\n   \n{\"id\":3}\n";
+        string path = CreateFile(content);
+        using RowReader reader = new(path);
+        using JsonLinesBatchSourceReader source = new(reader);
+
+        // Act
+        List<string> first = ReadStrings(source, 2);
+        List<string> second = ReadStrings(source, 2);
+        List<string> third = ReadStrings(source, 2);
+
+        // Assert
+        first.Should().Equal(["""{"id":1}""", """{"id":2}"""]);
+        second.Should().Equal(["""{"id":3}"""]);
+        third.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("\n   \n\t\n")]
+    [InlineData("\n")]
+    public void ReadNextBatch_WhitespaceOnlyFile_ReturnsEmptyBatch(string content)
+    {
+        // Arrange
+        string path = CreateFile(content);
+        using RowReader reader = new(path);
+        using JsonLinesBatchSourceReader source = new(reader);
+
+        // Act
+        List<string> batch = ReadStrings(source, 3);
+
+        // Assert
+        batch.Should().BeEmpty();
+    }
+
     [Fact]
     public void ReadNextBatch_WithUtf8Bom_FirstRecordExcludesTheBom()
     {

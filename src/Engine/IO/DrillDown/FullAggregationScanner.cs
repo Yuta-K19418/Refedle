@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Refedle.Engine.Models;
 using Refedle.Engine.Types;
+using Refedle.Engine.Utilities;
 
 namespace Refedle.Engine.IO.DrillDown;
 
@@ -145,7 +146,7 @@ public static class FullAggregationScanner
         Dictionary<string, int> keyObservedCount)
     {
         ReadOnlySpan<byte> trimmed = FileChunkReader.TrimTrailingCr(lineSpan);
-        if (trimmed.IsEmpty)
+        if (StringUtility.IsWhiteSpace(trimmed))
         {
             return;
         }
