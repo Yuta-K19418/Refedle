@@ -1,4 +1,3 @@
-using System.Globalization;
 using Refedle.Engine.Types;
 
 namespace Refedle.Engine.IO.Csv;
@@ -54,20 +53,15 @@ public static class TypeInferrer
     }
 
     /// <summary>
-    /// Tries to parse value as Timestamp (DateTime).
+    /// Tries to parse value as Timestamp (DateTimeOffset).
     /// Supports ISO 8601 and common date formats.
     /// </summary>
     /// <param name="value">The char span to parse.</param>
-    /// <param name="result">The parsed DateTime value if successful.</param>
+    /// <param name="result">The parsed DateTimeOffset value if successful.</param>
     /// <returns>True if parsing succeeded, false otherwise.</returns>
-    public static bool TryParseTimestamp(ReadOnlySpan<char> value, out DateTime result)
+    public static bool TryParseTimestamp(ReadOnlySpan<char> value, out DateTimeOffset result)
     {
-        return DateTime.TryParse(
-            value,
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out result
-        );
+        return TimestampParser.TryParse(value, out result);
     }
 
     /// <summary>

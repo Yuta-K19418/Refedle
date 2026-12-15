@@ -1,5 +1,4 @@
 using System.Buffers;
-using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Refedle.Engine.Types;
@@ -64,13 +63,13 @@ public static class TypeInferrer
         tokenType == JsonTokenType.Null;
 
     /// <summary>
-    /// Tries to parse UTF-8 bytes as Timestamp (DateTime).
+    /// Tries to parse UTF-8 bytes as Timestamp (DateTimeOffset).
     /// Supports ISO 8601 and common date formats.
     /// </summary>
     /// <param name="valueSpan">The UTF-8 byte span to parse.</param>
-    /// <param name="result">The parsed DateTime value if successful.</param>
+    /// <param name="result">The parsed DateTimeOffset value if successful.</param>
     /// <returns>True if parsing succeeded, false otherwise.</returns>
-    public static bool TryParseTimestamp(ReadOnlySpan<byte> valueSpan, out DateTime result)
+    public static bool TryParseTimestamp(ReadOnlySpan<byte> valueSpan, out DateTimeOffset result)
     {
         if (valueSpan.IsEmpty)
         {
@@ -83,12 +82,7 @@ public static class TypeInferrer
         try
         {
             Span<char> charSpan = buffer.AsSpan(0, Encoding.UTF8.GetChars(valueSpan, buffer));
-            return DateTime.TryParse(
-                charSpan.Trim(),
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.None,
-                out result
-            );
+            return TimestampParser.TryParse(charSpan.Trim(), out result);
         }
         finally
         {

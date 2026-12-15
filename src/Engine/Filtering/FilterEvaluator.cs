@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using Refedle.Engine.IO;
 using Refedle.Engine.Models.Actions;
 using Refedle.Engine.Types;
@@ -145,8 +144,8 @@ public static class FilterEvaluator
     )
     {
         if (
-            !DateTime.TryParse(rawValue, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime tv)
-            || !DateTime.TryParse(specValue, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime ts)
+            !TimestampParser.TryParse(rawValue, out DateTimeOffset tv)
+            || !TimestampParser.TryParse(specValue, out DateTimeOffset ts)
         )
         {
             return false;

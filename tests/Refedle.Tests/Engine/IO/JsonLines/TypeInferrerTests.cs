@@ -89,6 +89,9 @@ public sealed class TypeInferrerTests
     [InlineData("   ", false)]
     [InlineData("\t\t\t", false)]
     [InlineData("2024-13-01", false)]
+    [InlineData("0001-01-01T00:00:00+09:00", false)]
+    [InlineData("9999-12-31T23:00:00-05:00", false)]
+    [InlineData("2026-01-01T00:00:01+09:00", true)]
     public void TryParseTimestamp_ValueScenarios_ReturnsExpected(string value, bool expected)
     {
         // Arrange
@@ -99,5 +102,20 @@ public sealed class TypeInferrerTests
 
         // Assert
         result.Should().Be(expected);
+    }
+
+    [Fact]
+    public void TryParseTimestamp_OffsetValue_KeepsOffset()
+    {
+        // Arrange
+        byte[] bytes = Encoding.UTF8.GetBytes("2026-01-01T00:00:01+09:00");
+
+        // Act
+        bool success = TypeInferrer.TryParseTimestamp(bytes, out DateTimeOffset result);
+
+        // Assert
+        success.Should().BeTrue();
+        result.Offset.Should().Be(TimeSpan.FromHours(9));
+        result.DateTime.Should().Be(new DateTime(2026, 1, 1, 0, 0, 1));
     }
 }

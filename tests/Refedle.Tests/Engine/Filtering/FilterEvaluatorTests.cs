@@ -900,4 +900,87 @@ public sealed class FilterEvaluatorTests
         // Assert
         result.Should().Be(expected);
     }
+
+    [Theory]
+    [InlineData(FilterOperator.GreaterThanOrEqual, "2026-01-01T00:00:00Z", "2026-01-01T09:00:00+09:00", true)]
+    [InlineData(FilterOperator.LessThanOrEqual, "2026-01-01T00:00:00Z", "2026-01-01T09:00:00+09:00", true)]
+    [InlineData(FilterOperator.GreaterThan, "2026-01-01T00:00:00Z", "2026-01-01T09:00:00+09:00", false)]
+    [InlineData(FilterOperator.LessThan, "2026-01-01T00:00:00Z", "2026-01-01T09:00:00+09:00", false)]
+    public void EvaluateFilter_Timestamp_SameInstantDifferentOffsets_TreatedAsEqual(
+        FilterOperator op, string rawValue, string threshold, bool expected)
+    {
+        // Arrange
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Timestamp,
+            Operator: op,
+            Value: threshold);
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(FilterOperator.GreaterThan, "2026-01-01T00:00:00+09:00", "2026-01-01T00:00:00Z", false)]
+    [InlineData(FilterOperator.LessThan, "2026-01-01T00:00:00+09:00", "2026-01-01T00:00:00Z", true)]
+    public void EvaluateFilter_Timestamp_DifferentInstantsDifferentOffsets_ComparesByInstant(
+        FilterOperator op, string rawValue, string threshold, bool expected)
+    {
+        // Arrange
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Timestamp,
+            Operator: op,
+            Value: threshold);
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(FilterOperator.GreaterThanOrEqual, "2026-01-01T00:00:00Z", "2026-01-01T05:00:00", false)]
+    [InlineData(FilterOperator.LessThan, "2026-01-01T00:00:00Z", "2026-01-01T05:00:00", true)]
+    [InlineData(FilterOperator.GreaterThanOrEqual, "2026-01-01T05:00:00", "2026-01-01T05:00:00Z", true)]
+    [InlineData(FilterOperator.GreaterThanOrEqual, "2026-01-01T05:00:00", "2026-01-01T14:00:00+09:00", true)]
+    public void EvaluateFilter_Timestamp_NoOffsetIsTreatedAsUtc(
+        FilterOperator op, string rawValue, string threshold, bool expected)
+    {
+        // Arrange
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Timestamp,
+            Operator: op,
+            Value: threshold);
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("0001-01-01T00:00:00+09:00", "2026-01-01T00:00:00Z")]
+    [InlineData("2026-01-01T00:00:00Z", "0001-01-01T00:00:00+09:00")]
+    public void EvaluateFilter_Timestamp_OutOfRangeAfterUtcConversion_ReturnsFalse(string rawValue, string threshold)
+    {
+        // Arrange
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Timestamp,
+            Operator: FilterOperator.LessThan,
+            Value: threshold);
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().BeFalse();
+    }
 }

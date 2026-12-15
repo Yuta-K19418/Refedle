@@ -52,6 +52,51 @@ public sealed class CellDisplayFormatterTests
     }
 
     [Theory]
+    [InlineData("2026-01-01T00:00:01Z", "2026/01/01 00:00")]
+    [InlineData("2026-01-01T00:00:01+09:00", "2026/01/01 00:00")]
+    [InlineData("2026-01-01T00:00:01-05:00", "2026/01/01 00:00")]
+    [InlineData("2026-01-01T00:00:01", "2026/01/01 00:00")]
+    public void FormatCellValue_TimestampWithOffset_KeepsWrittenClockTime(string raw, string expected)
+    {
+        // Arrange
+
+        // Act
+        string result = CellDisplayFormatter.FormatCellValue(raw, ColumnType.Timestamp, "yyyy/MM/dd HH:mm");
+
+        // Assert
+        result.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("2026-01-01T00:00:01Z", "2026-01-01 00:00 +00:00")]
+    [InlineData("2026-01-01T00:00:01+09:00", "2026-01-01 00:00 +09:00")]
+    [InlineData("2026-01-01T00:00:01-05:00", "2026-01-01 00:00 -05:00")]
+    [InlineData("2026-01-01T00:00:01", "2026-01-01 00:00 +00:00")]
+    public void FormatCellValue_TimestampOffsetSpecifier_EmitsOriginalOffset(string raw, string expected)
+    {
+        // Arrange
+
+        // Act
+        string result = CellDisplayFormatter.FormatCellValue(raw, ColumnType.Timestamp, "yyyy-MM-dd HH:mm zzz");
+
+        // Assert
+        result.Should().Be(expected);
+    }
+
+    [Fact]
+    public void FormatCellValue_TimestampOutOfRangeAfterUtcConversion_ReturnsParseFailureLabel()
+    {
+        // Arrange
+        const string raw = "0001-01-01T00:00:00+09:00";
+
+        // Act
+        string result = CellDisplayFormatter.FormatCellValue(raw, ColumnType.Timestamp, "yyyy/MM/dd HH:mm");
+
+        // Assert
+        result.Should().Be("<invalid>");
+    }
+
+    [Theory]
     [InlineData("1,000", "1000")]
     [InlineData("1e5", "100000")]
     [InlineData("(5)", "<invalid>")]

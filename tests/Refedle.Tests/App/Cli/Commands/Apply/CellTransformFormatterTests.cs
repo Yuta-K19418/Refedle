@@ -131,6 +131,65 @@ public sealed class CellTransformFormatterTests
         result.Presence.Should().Be(CellPresence.Value);
     }
 
+    [Theory]
+    [InlineData("2026-01-01T00:00:01Z", "2026/01/01 00:00")]
+    [InlineData("2026-01-01T00:00:01+09:00", "2026/01/01 00:00")]
+    [InlineData("2026-01-01T00:00:01-05:00", "2026/01/01 00:00")]
+    [InlineData("2026-01-01T00:00:01", "2026/01/01 00:00")]
+    public void TimestampFormat_InputWithOffset_KeepsWrittenClockTime(string raw, string expected)
+    {
+        // Arrange
+        CellData cell = new(raw, CellPresence.Value);
+        TimestampFormatSpec transform = new("yyyy/MM/dd HH:mm");
+
+        // Act
+        bool success = CellTransformFormatter.TryFormat(transform, cell, out CellData result, out string? reason);
+
+        // Assert
+        success.Should().BeTrue();
+        reason.Should().BeEmpty();
+        result.Value.ToString().Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("2026-01-01T00:00:01Z", "2026-01-01 00:00 +00:00")]
+    [InlineData("2026-01-01T00:00:01+09:00", "2026-01-01 00:00 +09:00")]
+    [InlineData("2026-01-01T00:00:01-05:00", "2026-01-01 00:00 -05:00")]
+    [InlineData("2026-01-01T00:00:01", "2026-01-01 00:00 +00:00")]
+    public void TimestampFormat_OffsetSpecifier_EmitsOriginalOffset(string raw, string expected)
+    {
+        // Arrange
+        CellData cell = new(raw, CellPresence.Value);
+        TimestampFormatSpec transform = new("yyyy-MM-dd HH:mm zzz");
+
+        // Act
+        bool success = CellTransformFormatter.TryFormat(transform, cell, out CellData result, out string? reason);
+
+        // Assert
+        success.Should().BeTrue();
+        reason.Should().BeEmpty();
+        result.Value.ToString().Should().Be(expected);
+    }
+
+    [Fact]
+    public void TimestampFormat_OutOfRangeAfterUtcConversion_ReturnsFalse()
+    {
+        // Arrange
+        const string raw = "0001-01-01T00:00:00+09:00";
+        CellData cell = new(raw, CellPresence.Value, CellEncoding.Raw);
+        TimestampFormatSpec transform = new("yyyy/MM/dd HH:mm");
+
+        // Act
+        bool success = CellTransformFormatter.TryFormat(transform, cell, out CellData result, out string? reason);
+
+        // Assert
+        success.Should().BeFalse();
+        reason.Should().Be("not recognized as a timestamp");
+        result.Value.ToString().Should().Be(raw);
+        result.Presence.Should().Be(CellPresence.Value);
+        result.Encoding.Should().Be(CellEncoding.Raw);
+    }
+
     // -------------------------------------------------------------------------
     // TryFormat — TimestampFormatSpec: unparseable values pass through with a reason
     // -------------------------------------------------------------------------
