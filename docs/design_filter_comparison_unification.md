@@ -19,7 +19,7 @@
 
 ### 3. Numeric filters fall back to floating point
 
-- **Decision:** In a Number filter with an ordering operator (such as `GreaterThan`), when the value or the threshold cannot be read as an integer (such as `1e3` or `1.0`), both are compared as floating point, in line with batch evaluation. If either of them cannot be read as floating point either, the row is excluded. String operators such as `Equals` still compare the text. The decisions on the displayed representation and on Cast do not change.
+- **Decision:** In a Number filter, when the value or the threshold cannot be read as an integer (such as `1e3` or `1.0`), both are compared as floating point, in line with batch evaluation. If either of them cannot be read as floating point either, the row is excluded. This applies to `Equals` and `NotEquals` as well as to ordering operators such as `GreaterThan`. The decisions on the displayed representation and on Cast do not change.
 - **Rationale:** Cast is Cast, and Filter is Filter. It is acceptable for casting `1e3` to an integer to display `<invalid>`, but it is wrong for a filter not to match because the value cannot be read as an integer.
 - **Rejected alternative:** Keep excluding such values on integer columns, for the same reason.
 
