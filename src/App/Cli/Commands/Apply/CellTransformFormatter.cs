@@ -52,7 +52,7 @@ internal static class CellTransformFormatter
             return true;
         }
 
-        if (!DateTime.TryParse(cell.Value, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsed))
+        if (!TimestampParser.TryParse(cell.Value, out DateTimeOffset parsed))
         {
             result = cell;
             reason = "not recognized as a timestamp";

@@ -119,6 +119,36 @@ public sealed class FilterActionTests
         result.Error.Should().Contain("not parseable");
     }
 
+    [Theory]
+    [InlineData("2026-01-01T00:00:00+09:00")]
+    [InlineData("2026-01-01T00:00:00Z")]
+    [InlineData("2026-01-01T00:00:00")]
+    public void Validate_TimestampWithOffsetValue_ReturnsSuccess(string value)
+    {
+        // Arrange
+
+        // Act
+        Result result = FilterAction.Validate(FilterOperator.GreaterThan, ComparisonType.Timestamp, value);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("0001-01-01T00:00:00+09:00")]
+    [InlineData("9999-12-31T23:00:00-05:00")]
+    public void Validate_TimestampOutOfRangeAfterUtcConversion_ReturnsFailure(string value)
+    {
+        // Arrange
+
+        // Act
+        Result result = FilterAction.Validate(FilterOperator.GreaterThan, ComparisonType.Timestamp, value);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("not parseable");
+    }
+
     // -------------------------------------------------------------------------
     // Create
     // -------------------------------------------------------------------------

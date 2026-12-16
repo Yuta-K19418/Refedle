@@ -52,7 +52,7 @@ public sealed class TypeInferrerTests
         DateTimeKind kind
     )
     {
-        TypeInferrer.TryParseTimestamp(input.AsSpan(), out DateTime result).Should().BeTrue();
+        TypeInferrer.TryParseTimestamp(input.AsSpan(), out DateTimeOffset result).Should().BeTrue();
         DateTime expected = new(year, month, day, hour, minute, second, kind);
         result.Date.Should().Be(expected.Date);
     }
@@ -193,11 +193,40 @@ public sealed class TypeInferrerTests
         ReadOnlySpan<char> value = input.AsSpan();
 
         // Act
-        bool success = TypeInferrer.TryParseTimestamp(value, out DateTime result);
+        bool success = TypeInferrer.TryParseTimestamp(value, out DateTimeOffset result);
 
         // Assert
         success.Should().BeTrue();
-        result.Should().Be(new DateTime(2024, 1, 15));
+        result.Should().Be(new DateTimeOffset(2024, 1, 15, 0, 0, 0, TimeSpan.Zero));
+    }
+
+    [Theory]
+    [InlineData("0001-01-01T00:00:00+09:00")]
+    [InlineData("9999-12-31T23:00:00-05:00")]
+    public void TryParseTimestamp_OutOfRangeAfterUtcConversion_ReturnsFalse(string input)
+    {
+        // Arrange
+        ReadOnlySpan<char> value = input.AsSpan();
+
+        // Act
+        bool success = TypeInferrer.TryParseTimestamp(value, out _);
+
+        // Assert
+        success.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TryParseTimestamp_OffsetValue_KeepsOffset()
+    {
+        // Arrange
+        ReadOnlySpan<char> value = "2026-01-01T00:00:01+09:00".AsSpan();
+
+        // Act
+        bool success = TypeInferrer.TryParseTimestamp(value, out DateTimeOffset result);
+
+        // Assert
+        success.Should().BeTrue();
+        result.Offset.Should().Be(TimeSpan.FromHours(9));
     }
 
     [Theory]

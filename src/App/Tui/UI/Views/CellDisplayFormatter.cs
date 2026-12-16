@@ -56,7 +56,7 @@ internal static class CellDisplayFormatter
 
     private static string FormatTimestamp(string rawValue, string? formatString)
     {
-        if (!DateTime.TryParse(rawValue, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime dt))
+        if (!TimestampParser.TryParse(rawValue, out DateTimeOffset dt))
         {
             return ParseFailureLabel;
         }
