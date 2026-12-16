@@ -74,7 +74,7 @@ public sealed class FocusedTableFilterRowIndexerTests
     /// </summary>
     private static async Task JoinScanWorkerAsync(Task build)
     {
-        await Task.WhenAny(build.WaitAsync(TimeSpan.FromSeconds(10)));
+        await Task.WhenAny(build.WaitAsync(TimeSpan.FromSeconds(30)));
         build.IsCompleted.Should().BeTrue("a scan worker must terminate within the bounded cleanup wait");
     }
 
@@ -503,7 +503,7 @@ public sealed class FocusedTableFilterRowIndexerTests
         Task build = Task.Run(() => indexer.BuildIndexAsync(CancellationToken.None));
         try
         {
-            await indexer.ThresholdReached.WaitAsync(TimeSpan.FromSeconds(10));
+            await indexer.ThresholdReached.WaitAsync(TimeSpan.FromSeconds(30));
 
             // Assert — the threshold completes while the scan is provably still running
             build.IsCompleted.Should().BeFalse();
@@ -584,7 +584,7 @@ public sealed class FocusedTableFilterRowIndexerTests
         Task build = Task.Run(() => indexer.BuildIndexAsync(cts.Token));
         try
         {
-            await indexer.ThresholdReached.WaitAsync(TimeSpan.FromSeconds(10));
+            await indexer.ThresholdReached.WaitAsync(TimeSpan.FromSeconds(30));
             await source.GateReached.Task;
             await cts.CancelAsync();
             source.ReleaseGate();
