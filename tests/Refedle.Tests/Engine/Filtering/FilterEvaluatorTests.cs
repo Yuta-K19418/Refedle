@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using AwesomeAssertions;
 using Refedle.Engine.Filtering;
 using Refedle.Engine.Models.Actions;
@@ -758,11 +759,11 @@ public sealed class FilterEvaluatorTests
     }
 
     // -------------------------------------------------------------------------
-    // Text column with numeric operators — fallback to false
+    // Text column with numeric operators — unsupported, throws
     // -------------------------------------------------------------------------
 
     [Fact]
-    public void EvaluateFilter_GreaterThan_TextColumn_ReturnsFalse()
+    public void EvaluateFilter_GreaterThan_TextColumn_ThrowsUnreachableException()
     {
         // Arrange
         FilterSpec spec = new(
@@ -773,14 +774,14 @@ public sealed class FilterEvaluatorTests
         );
 
         // Act
-        bool result = FilterEvaluator.EvaluateFilter("world".AsSpan(), spec);
+        Action act = () => FilterEvaluator.EvaluateFilter("world".AsSpan(), spec);
 
         // Assert
-        result.Should().BeFalse();
+        act.Should().Throw<UnreachableException>().WithMessage($"{FilterOperator.GreaterThan} is not supported*");
     }
 
     [Fact]
-    public void EvaluateFilter_LessThan_TextColumn_ReturnsFalse()
+    public void EvaluateFilter_LessThan_TextColumn_ThrowsUnreachableException()
     {
         // Arrange
         FilterSpec spec = new(
@@ -791,10 +792,10 @@ public sealed class FilterEvaluatorTests
         );
 
         // Act
-        bool result = FilterEvaluator.EvaluateFilter("world".AsSpan(), spec);
+        Action act = () => FilterEvaluator.EvaluateFilter("world".AsSpan(), spec);
 
         // Assert
-        result.Should().BeFalse();
+        act.Should().Throw<UnreachableException>().WithMessage($"{FilterOperator.LessThan} is not supported*");
     }
 
     // -------------------------------------------------------------------------
@@ -1214,5 +1215,52 @@ public sealed class FilterEvaluatorTests
 
         // Assert
         result.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(ComparisonType.Number, FilterOperator.Contains, "1", "1")]
+    [InlineData(ComparisonType.Number, FilterOperator.NotContains, "1", "1")]
+    [InlineData(ComparisonType.Number, FilterOperator.StartsWith, "1.5", "1")]
+    [InlineData(ComparisonType.Number, FilterOperator.EndsWith, "1.5", "1")]
+    [InlineData(ComparisonType.Timestamp, FilterOperator.Contains, "2026-01-01", "2026-01-01")]
+    [InlineData(ComparisonType.Timestamp, FilterOperator.NotContains, "2026-01-01", "2026-01-01")]
+    [InlineData(ComparisonType.Timestamp, FilterOperator.StartsWith, "2026-01-01", "2026-01-01")]
+    [InlineData(ComparisonType.Timestamp, FilterOperator.EndsWith, "2026-01-01", "2026-01-01")]
+    public void EvaluateFilter_TypedSubstringOperator_ThrowsUnreachableException(
+        ComparisonType comparisonType, FilterOperator op, string rawValue, string value)
+    {
+        // Arrange
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: comparisonType,
+            Operator: op,
+            Value: value);
+
+        // Act
+        Action act = () => FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        act.Should().Throw<UnreachableException>().WithMessage($"{op} is not supported*");
+    }
+
+    [Theory]
+    [InlineData(ComparisonType.Number, "not-a-number", "1")]
+    [InlineData(ComparisonType.Number, "NaN", "1")]
+    [InlineData(ComparisonType.Timestamp, "not-a-date", "2026-01-01")]
+    public void EvaluateFilter_TypedSubstringOperator_UnreadableRawValue_ReturnsFalse(
+        ComparisonType comparisonType, string rawValue, string value)
+    {
+        // Arrange
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: comparisonType,
+            Operator: FilterOperator.Contains,
+            Value: value);
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().BeFalse();
     }
 }

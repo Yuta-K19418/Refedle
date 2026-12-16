@@ -17,12 +17,12 @@ public static class FilterEvaluator
     /// <summary>
     /// Evaluates a single filter condition against a raw cell value represented as a
     /// <see cref="ReadOnlySpan{T}"/> of <see cref="char"/>.
-    /// Substring operators, and <see cref="FilterOperator.Equals"/> / <see cref="FilterOperator.NotEquals"/>
-    /// for <see cref="ComparisonType.Text"/>, compare the text as written, ignoring case. Otherwise
+    /// For <see cref="ComparisonType.Text"/>, substring operators, <see cref="FilterOperator.Equals"/> and
+    /// <see cref="FilterOperator.NotEquals"/> compare the text as written, ignoring case. Otherwise
     /// <paramref name="rawValue"/> and <see cref="FilterSpec.Value"/> are parsed as directed by
     /// <see cref="FilterSpec.ComparisonType"/>; a row that cannot be parsed is excluded, even for
-    /// <see cref="FilterOperator.NotEquals"/>. Ordering operators always return <see langword="false"/>
-    /// for <see cref="ComparisonType.Text"/>.
+    /// <see cref="FilterOperator.NotEquals"/>. An operator that the comparison type does not support
+    /// (ordering for Text, substring otherwise, once both sides parse) throws <see cref="UnreachableException"/>.
     /// Numeric comparison resolves per row to <see cref="ColumnType.WholeNumber"/> only when
     /// both the row value and the threshold parse as whole numbers; otherwise it falls back to
     /// <see cref="ColumnType.FloatingPoint"/> so a mixed integer/decimal pair still compares.
@@ -52,26 +52,16 @@ public static class FilterEvaluator
         ReadOnlySpan<char> specValue,
         ColumnType columnType)
     {
-        if (IsStringOperator(op, columnType))
-        {
-            return EvaluateStringOperator(rawValue, specValue, op);
-        }
-
-        // Numeric/Timestamp comparison
         return columnType switch
         {
+            ColumnType.Text => EvaluateStringOperator(rawValue, specValue, op),
             ColumnType.WholeNumber => EvaluateNumericLong(rawValue, specValue, op),
             ColumnType.FloatingPoint => EvaluateNumericDouble(rawValue, specValue, op),
             ColumnType.Timestamp => EvaluateTimestamp(rawValue, specValue, op),
-            // Text or other types: numeric/timestamp operators are not supported; exclude the row
+            // Other column types cannot be compared; exclude the row
             _ => false,
         };
     }
-
-    private static bool IsStringOperator(FilterOperator op, ColumnType columnType) =>
-        op is FilterOperator.Contains or FilterOperator.NotContains
-            or FilterOperator.StartsWith or FilterOperator.EndsWith
-        || (columnType is ColumnType.Text && op is FilterOperator.Equals or FilterOperator.NotEquals);
 
     private static bool EvaluateStringOperator(
         ReadOnlySpan<char> rawValue,
@@ -88,8 +78,8 @@ public static class FilterEvaluator
             FilterOperator.EndsWith => rawValue.EndsWith(specValue, ignoreCase),
             FilterOperator.Equals => rawValue.Equals(specValue, ignoreCase),
             FilterOperator.NotEquals => !rawValue.Equals(specValue, ignoreCase),
-            // Non-string operators are handled by the numeric/timestamp path; defensive fallback.
-            _ => false,
+            _ => throw new UnreachableException(
+                $"{op} is not supported for text comparison; FilterAction.Validate rejects it."),
         };
     }
 
@@ -143,6 +133,7 @@ public static class FilterEvaluator
             return false;
         }
 
+        // DateTimeOffset does not implement IComparisonOperators; UtcTicks compares the same instants.
         return Compare(tv.UtcTicks, ts.UtcTicks, op);
     }
 
@@ -156,6 +147,7 @@ public static class FilterEvaluator
             FilterOperator.LessThanOrEqual => left <= right,
             FilterOperator.Equals => left == right,
             FilterOperator.NotEquals => left != right,
-            _ => false,
+            _ => throw new UnreachableException(
+                $"{op} is not supported for typed comparison; FilterAction.Validate rejects it."),
         };
 }
