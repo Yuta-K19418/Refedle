@@ -983,4 +983,236 @@ public sealed class FilterEvaluatorTests
         // Assert
         result.Should().BeFalse();
     }
+
+    // -------------------------------------------------------------------------
+    // Typed equality — Equals / NotEquals by ComparisonType
+    // -------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(FilterOperator.Equals, "1.0", "1", true)]
+    [InlineData(FilterOperator.NotEquals, "1.0", "1", false)]
+    [InlineData(FilterOperator.Equals, "1", "1.0", true)]
+    [InlineData(FilterOperator.NotEquals, "1", "1.0", false)]
+    [InlineData(FilterOperator.Equals, "1e3", "1000", true)]
+    [InlineData(FilterOperator.NotEquals, "1e3", "1000", false)]
+    [InlineData(FilterOperator.Equals, "1,000", "1000", true)]
+    [InlineData(FilterOperator.NotEquals, "1,000", "1000", false)]
+    [InlineData(FilterOperator.Equals, " 42 ", "42", true)]
+    [InlineData(FilterOperator.NotEquals, " 42 ", "42", false)]
+    [InlineData(FilterOperator.Equals, "2", "1", false)]
+    [InlineData(FilterOperator.NotEquals, "2", "1", true)]
+    [InlineData(FilterOperator.Equals, "1.5", "1", false)]
+    [InlineData(FilterOperator.NotEquals, "1.5", "1", true)]
+    public void EvaluateFilter_Number_EqualityOperators_ComparesNumerically(
+        FilterOperator op, string rawValue, string value, bool expected)
+    {
+        // Arrange
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Number,
+            Operator: op,
+            Value: value);
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(FilterOperator.Equals, "9007199254740993", "9007199254740992", false)]
+    [InlineData(FilterOperator.NotEquals, "9007199254740993", "9007199254740992", true)]
+    [InlineData(FilterOperator.Equals, "9007199254740993", "9007199254740993", true)]
+    [InlineData(FilterOperator.NotEquals, "9007199254740993", "9007199254740993", false)]
+    public void EvaluateFilter_Number_EqualityOperators_LargeIntegers_ComparesAsLong(
+        FilterOperator op, string rawValue, string value, bool expected)
+    {
+        // Arrange — beyond 2^53, a double comparison would report these as equal
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Number,
+            Operator: op,
+            Value: value);
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(FilterOperator.Equals, "9007199254740993", "9007199254740992.0", true)]
+    [InlineData(FilterOperator.NotEquals, "9007199254740993", "9007199254740992.0", false)]
+    [InlineData(FilterOperator.Equals, "9007199254740992.0", "9007199254740993", true)]
+    [InlineData(FilterOperator.NotEquals, "9007199254740992.0", "9007199254740993", false)]
+    public void EvaluateFilter_Number_EqualityOperators_LargeIntegerAgainstDecimalForm_ComparesAsDouble(
+        FilterOperator op, string rawValue, string value, bool expected)
+    {
+        // Arrange — when one side is written in decimal form, the comparison is as double,
+        // and 9007199254740993 is rounded to 9007199254740992 and reported as equal. This is accepted.
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Number,
+            Operator: op,
+            Value: value);
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(FilterOperator.Equals, "abc")]
+    [InlineData(FilterOperator.NotEquals, "abc")]
+    [InlineData(FilterOperator.Equals, "")]
+    [InlineData(FilterOperator.NotEquals, "")]
+    [InlineData(FilterOperator.Equals, "<null>")]
+    [InlineData(FilterOperator.NotEquals, "<null>")]
+    public void EvaluateFilter_Number_EqualityOperators_UnreadableRawValue_ReturnsFalse(
+        FilterOperator op, string rawValue)
+    {
+        // Arrange
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Number,
+            Operator: op,
+            Value: "1");
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(FilterOperator.Equals)]
+    [InlineData(FilterOperator.NotEquals)]
+    [InlineData(FilterOperator.GreaterThan)]
+    [InlineData(FilterOperator.LessThan)]
+    [InlineData(FilterOperator.GreaterThanOrEqual)]
+    [InlineData(FilterOperator.LessThanOrEqual)]
+    public void EvaluateFilter_Number_NaNRawValue_ReturnsFalseForEveryOperator(FilterOperator op)
+    {
+        // Arrange
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Number,
+            Operator: op,
+            Value: "1");
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter("NaN".AsSpan(), spec);
+
+        // Assert
+        result.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(FilterOperator.Equals, "Infinity", false)]
+    [InlineData(FilterOperator.NotEquals, "Infinity", true)]
+    [InlineData(FilterOperator.GreaterThan, "Infinity", true)]
+    [InlineData(FilterOperator.NotEquals, "-Infinity", true)]
+    [InlineData(FilterOperator.LessThan, "-Infinity", true)]
+    public void EvaluateFilter_Number_InfinityRawValue_ComparesAsNumber(
+        FilterOperator op, string rawValue, bool expected)
+    {
+        // Arrange
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Number,
+            Operator: op,
+            Value: "1");
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(FilterOperator.Equals, "2026-01-01T09:00:00+09:00", "2026-01-01T00:00:00Z", true)]
+    [InlineData(FilterOperator.NotEquals, "2026-01-01T09:00:00+09:00", "2026-01-01T00:00:00Z", false)]
+    [InlineData(FilterOperator.Equals, "2026-01-01T00:00:00+09:00", "2026-01-01T00:00:00Z", false)]
+    [InlineData(FilterOperator.NotEquals, "2026-01-01T00:00:00+09:00", "2026-01-01T00:00:00Z", true)]
+    [InlineData(FilterOperator.Equals, "2026-01-01T00:00:00", "2026-01-01T00:00:00Z", true)]         // no offset reads as UTC
+    [InlineData(FilterOperator.NotEquals, "2026-01-01T00:00:00", "2026-01-01T00:00:00Z", false)]
+    [InlineData(FilterOperator.Equals, "2026-01-01T00:00:00Z", "2026-01-01", true)]                  // date-only value is midnight UTC
+    [InlineData(FilterOperator.NotEquals, "2026-01-01T00:00:00Z", "2026-01-01", false)]
+    [InlineData(FilterOperator.Equals, "2026-01-01T09:00:00+09:00", "2026-01-01", true)]
+    [InlineData(FilterOperator.NotEquals, "2026-01-01T09:00:00+09:00", "2026-01-01", false)]
+    [InlineData(FilterOperator.Equals, "2026-01-01", "2026-01-01T00:00:00Z", true)]
+    [InlineData(FilterOperator.NotEquals, "2026-01-01", "2026-01-01T00:00:00Z", false)]
+    [InlineData(FilterOperator.Equals, "2026-01-01T00:00:01Z", "2026-01-01", false)]
+    [InlineData(FilterOperator.NotEquals, "2026-01-01T00:00:01Z", "2026-01-01", true)]
+    [InlineData(FilterOperator.Equals, "2026-01-01T00:00:00+09:00", "2026-01-01", false)]
+    [InlineData(FilterOperator.NotEquals, "2026-01-01T00:00:00+09:00", "2026-01-01", true)]
+    public void EvaluateFilter_Timestamp_EqualityOperators_ComparesByInstant(
+        FilterOperator op, string rawValue, string value, bool expected)
+    {
+        // Arrange
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Timestamp,
+            Operator: op,
+            Value: value);
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(FilterOperator.Equals, "not-a-date")]
+    [InlineData(FilterOperator.NotEquals, "not-a-date")]
+    [InlineData(FilterOperator.Equals, "")]
+    [InlineData(FilterOperator.NotEquals, "")]
+    [InlineData(FilterOperator.Equals, "0001-01-01T00:00:00+09:00")] // out of range after UTC conversion
+    [InlineData(FilterOperator.NotEquals, "0001-01-01T00:00:00+09:00")]
+    public void EvaluateFilter_Timestamp_EqualityOperators_UnreadableRawValue_ReturnsFalse(
+        FilterOperator op, string rawValue)
+    {
+        // Arrange
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Timestamp,
+            Operator: op,
+            Value: "2026-01-01");
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(FilterOperator.Equals, "1.0", "1", false)]
+    [InlineData(FilterOperator.NotEquals, "1.0", "1", true)]
+    [InlineData(FilterOperator.Equals, "2026-01-01T09:00:00+09:00", "2026-01-01T00:00:00Z", false)]
+    [InlineData(FilterOperator.NotEquals, "2026-01-01T09:00:00+09:00", "2026-01-01T00:00:00Z", true)]
+    [InlineData(FilterOperator.Equals, "NaN", "NaN", true)]
+    public void EvaluateFilter_Text_EqualityOperators_ComparesTextAsWritten(
+        FilterOperator op, string rawValue, string value, bool expected)
+    {
+        // Arrange
+        FilterSpec spec = new(
+            SourceColumnIndex: 0,
+            ComparisonType: ComparisonType.Text,
+            Operator: op,
+            Value: value);
+
+        // Act
+        bool result = FilterEvaluator.EvaluateFilter(rawValue.AsSpan(), spec);
+
+        // Assert
+        result.Should().Be(expected);
+    }
 }
