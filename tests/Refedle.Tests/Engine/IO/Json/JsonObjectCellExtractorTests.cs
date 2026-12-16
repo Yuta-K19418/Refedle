@@ -385,4 +385,34 @@ public sealed class JsonObjectCellExtractorTests
         presence.Should().Be(CellPresence.Invalid);
         text.Should().Be("<error>");
     }
+
+    [Theory]
+    [InlineData("", "1")]
+    [InlineData(" ", "x")]
+    public void ExtractCell_EmptyOrWhitespaceColumnName_ReturnsThatKeysValue(string columnName, string expected)
+    {
+        // Arrange
+        byte[] line = "{\"\": 1, \" \": \"x\", \"a\": 2}"u8.ToArray();
+
+        // Act
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, Encoding.UTF8.GetBytes(columnName));
+
+        // Assert
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be(expected);
+    }
+
+    [Fact]
+    public void ExtractCell_EscapedWhitespaceKey_MatchesTheUnescapedColumnName()
+    {
+        // Arrange
+        byte[] line = "{\"\\t\": 1, \" \": 2}"u8.ToArray();
+
+        // Act
+        (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(line, "\t"u8);
+
+        // Assert
+        presence.Should().Be(CellPresence.Value);
+        text.Should().Be("1");
+    }
 }

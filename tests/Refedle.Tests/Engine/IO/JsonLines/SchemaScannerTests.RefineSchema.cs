@@ -9,6 +9,55 @@ namespace Refedle.Tests.Engine.IO.JsonLines;
 public sealed partial class SchemaScannerTests
 {
     [Fact]
+    public void RefineSchema_NewEmptyAndWhitespaceKeysInLine_AddsNullableColumnsNamedAfterTheKeys()
+    {
+        // Arrange
+        TableSchema initialSchema = new()
+        {
+            Columns =
+            [
+                new ColumnSchema
+                {
+                    Name = "a",
+                    Type = ColumnType.WholeNumber,
+                    IsNullable = false,
+                    ColumnIndex = 0,
+                },
+            ],
+            SourceFormat = DataFormat.JsonLines,
+        };
+        JsonRawBytes line = Line("{\"a\": 1, \"\": 2, \" \": \"x\"}");
+
+        // Act
+        Result<TableSchema> result = SchemaScanner.RefineSchema(initialSchema, line.Span);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Columns.Should().HaveCount(3);
+        AssertColumn(result.Value, 0, "a", ColumnType.WholeNumber, false);
+        AssertColumn(result.Value, 1, "", ColumnType.WholeNumber, true);
+        AssertColumn(result.Value, 2, " ", ColumnType.Text, true);
+        result.Value.Columns.Select(c => c.ColumnIndex).Should().Equal(0, 1, 2);
+    }
+
+    [Fact]
+    public void RefineSchema_ExistingEmptyAndWhitespaceColumns_UpdatesTheirTypeAndNullability()
+    {
+        // Arrange
+        TableSchema initialSchema = SchemaScanner.ScanSchema([Line("{\"\": 1, \" \": 2}")]).Value;
+        JsonRawBytes line = Line("{\"\": 1.5}");
+
+        // Act
+        Result<TableSchema> result = SchemaScanner.RefineSchema(initialSchema, line.Span);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Columns.Should().HaveCount(2);
+        AssertColumn(result.Value, 0, "", ColumnType.FloatingPoint, false);
+        AssertColumn(result.Value, 1, " ", ColumnType.WholeNumber, true);
+    }
+
+    [Fact]
     public void RefineSchema_NewKeyInLine_AddsNullableColumn()
     {
         // Arrange
