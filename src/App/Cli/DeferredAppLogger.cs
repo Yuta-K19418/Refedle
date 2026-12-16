@@ -34,7 +34,7 @@ internal sealed class DeferredAppLogger : IAppLogger
     {
         ArgumentNullException.ThrowIfNull(target);
 
-        (Level Level, string Message)[] snapshot;
+        (Level Level, string Message)[] snapshot = [];
         lock (_gate)
         {
             snapshot = [.. _messages];

@@ -83,7 +83,7 @@ internal sealed class ArchiveBinaryReplacer : IBinaryReplacer
     private static async ValueTask<Result> ExtractBinaryEntryAsync(
         TarReader tarReader, string tempPath, CancellationToken cancellationToken)
     {
-        TarEntry? entry;
+        TarEntry? entry = null;
         while ((entry = await tarReader.GetNextEntryAsync(cancellationToken: cancellationToken).ConfigureAwait(false)) is not null)
         {
             if (entry.EntryType is not TarEntryType.RegularFile

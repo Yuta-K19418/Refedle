@@ -34,7 +34,7 @@ internal static class DryRunner
         {
             // Messages are held while the spinner owns the terminal, then replayed in order.
             DeferredAppLogger deferredLogger = new();
-            Result<ApplyPreparation> preparationResult;
+            Result<ApplyPreparation> preparationResult = default;
             try
             {
                 preparationResult = await statusReporter.RunAsync(

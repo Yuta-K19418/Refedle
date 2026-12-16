@@ -59,7 +59,7 @@ internal sealed class JsonArrayTreeNode : TreeNode
 
         Utf8JsonReader reader = new(_rawJson.Span);
 
-        bool isValidArrayStart;
+        bool isValidArrayStart = false;
         try
         {
             isValidArrayStart = reader.Read() && reader.TokenType == JsonTokenType.StartArray;
@@ -111,7 +111,7 @@ internal sealed class JsonArrayTreeNode : TreeNode
     {
         Utf8JsonReader reader = new(_rawJson.Span);
 
-        bool isValidArrayStart;
+        bool isValidArrayStart = false;
         try
         {
             isValidArrayStart = reader.Read() && reader.TokenType == JsonTokenType.StartArray;
