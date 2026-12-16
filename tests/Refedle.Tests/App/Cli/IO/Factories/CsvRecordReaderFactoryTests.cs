@@ -47,4 +47,23 @@ public sealed class CsvRecordReaderFactoryTests : IDisposable
         (await reader.MoveNextAsync(default)).Should().BeTrue();
         reader.GetCellData(0).Value.ToString().Should().Be("say \"hi\"");
     }
+
+    [Fact]
+    public async Task CreateAsync_WithBlankHeader_ReturnsValueByResolvedColumnName()
+    {
+        // Arrange
+        string inputFile = Path.Combine(_testDir, "input.csv");
+        string csvContent = ",a\n1,2\n";
+        await File.WriteAllTextAsync(inputFile, csvContent);
+        CsvRecordReaderFactory factory = new();
+        BatchOutputSchema outputSchema = new([new BatchOutputColumn("Column1", "Column1")], []);
+
+        // Act
+        using CsvRecordReader reader = await factory.CreateAsync(
+            inputFile, drillDownKeyPath: null, ["Column1", "a"], outputSchema, new TestAppLogger(), CancellationToken.None);
+
+        // Assert
+        (await reader.MoveNextAsync(default)).Should().BeTrue();
+        reader.GetCellData(0).Value.ToString().Should().Be("1");
+    }
 }

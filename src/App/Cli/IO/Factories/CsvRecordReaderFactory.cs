@@ -19,6 +19,6 @@ internal readonly struct CsvRecordReaderFactory : IRecordReaderFactory<CsvRecord
         CancellationToken ct)
     {
         SepReader sepReader = await CsvSep.FromFileAsync(inputFile, cancellationToken: ct).ConfigureAwait(false);
-        return new CsvRecordReader(sepReader, outputSchema);
+        return new CsvRecordReader(sepReader, inputColumnNames, outputSchema);
     }
 }
