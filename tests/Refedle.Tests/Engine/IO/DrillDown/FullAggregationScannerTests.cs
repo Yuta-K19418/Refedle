@@ -31,6 +31,14 @@ public sealed class FullAggregationScannerTests : IDisposable
     private string CreateTempFileWithUtf8Bom(DataFormat format, params string[] records) =>
         WriteTempFile(format, withUtf8Bom: true, records);
 
+    private string CreateJsonLinesFile(string content)
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.jsonl");
+        File.WriteAllText(path, content);
+        _tempFiles.Add(path);
+        return path;
+    }
+
     private string WriteTempFile(DataFormat format, bool withUtf8Bom, string[] records)
     {
         string extension = format == DataFormat.JsonLines ? ".jsonl" : ".json";
@@ -486,6 +494,93 @@ public sealed class FullAggregationScannerTests : IDisposable
         result.Value.rows.Should().HaveCount(2);
         result.Value.rows[0].HashValue.Should().Be("1");
         result.Value.rows[1].HashValue.Should().Be("3");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("\t")]
+    public void Scan_JsonLinesWithBlankLine_SkipsBlankAndReturnsRows(string blankLine)
+    {
+        // Arrange
+        string first = "{\"orders\":[{\"id\":1}]}";
+        string second = "{\"orders\":[{\"id\":2}]}";
+        string path = CreateJsonLinesFile($"{first}\n{blankLine}\n{second}");
+
+        // Act
+        Result<(TableSchema schema, IReadOnlyList<FocusedTableRow> rows)> result = FullAggregationScanner.Scan(path, DataFormat.JsonLines, KeyPath("orders"));
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.rows.Should().HaveCount(2);
+        result.Value.rows.Select(row => GetProperty(row.Bytes, "id").GetInt32()).Should().Equal(1, 2);
+    }
+
+    [Fact]
+    public void Scan_JsonLinesWithCrlfBlankLine_SkipsBlank()
+    {
+        // Arrange
+        string content = "{\"orders\":[{\"id\":1}]}\r\n\r\n{\"orders\":[{\"id\":2}]}\r\n";
+        string path = CreateJsonLinesFile(content);
+
+        // Act
+        Result<(TableSchema schema, IReadOnlyList<FocusedTableRow> rows)> result = FullAggregationScanner.Scan(path, DataFormat.JsonLines, KeyPath("orders"));
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.rows.Should().HaveCount(2);
+        result.Value.rows.Select(row => GetProperty(row.Bytes, "id").GetInt32()).Should().Equal(1, 2);
+    }
+
+    [Fact]
+    public void Scan_JsonLinesWithTrailingEmptyLines_SkipsBlank()
+    {
+        // Arrange
+        string content = "{\"orders\":[{\"id\":1}]}\n{\"orders\":[{\"id\":2}]}\n\n\n";
+        string path = CreateJsonLinesFile(content);
+
+        // Act
+        Result<(TableSchema schema, IReadOnlyList<FocusedTableRow> rows)> result = FullAggregationScanner.Scan(path, DataFormat.JsonLines, KeyPath("orders"));
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.rows.Should().HaveCount(2);
+        result.Value.rows.Select(row => GetProperty(row.Bytes, "id").GetInt32()).Should().Equal(1, 2);
+    }
+
+    [Fact]
+    public void Scan_JsonLinesWithFullWidthSpaceOnlyLine_ThrowsJsonException()
+    {
+        // Arrange
+        string path = CreateTempFile(
+            DataFormat.JsonLines,
+            "{\"orders\":[{\"id\":1}]}",
+            "\u3000",
+            "{\"orders\":[{\"id\":2}]}"
+        );
+
+        // Act
+        Func<Result<(TableSchema schema, IReadOnlyList<FocusedTableRow> rows)>> act =
+            () => FullAggregationScanner.Scan(path, DataFormat.JsonLines, KeyPath("orders"));
+
+        // Assert
+        act.Should().Throw<JsonException>();
+    }
+
+    [Theory]
+    [InlineData("\n   \n\t\n")]
+    [InlineData("\n")]
+    public void Scan_JsonLinesWhitespaceOnlyFile_ReturnsNoRowsFailure(string content)
+    {
+        // Arrange
+        string path = CreateJsonLinesFile(content);
+
+        // Act
+        Result<(TableSchema schema, IReadOnlyList<FocusedTableRow> rows)> result = FullAggregationScanner.Scan(path, DataFormat.JsonLines, KeyPath("orders"));
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be("No matching records found.");
     }
 
     [Theory]

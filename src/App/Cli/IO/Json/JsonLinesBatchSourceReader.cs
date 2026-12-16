@@ -1,3 +1,4 @@
+using Refedle.Engine.IO.DrillDown;
 using Refedle.Engine.IO.JsonLines;
 
 namespace Refedle.App.Cli.IO.Json;
@@ -16,7 +17,7 @@ internal struct JsonLinesBatchSourceReader : IBatchSourceReader
     public JsonLinesBatchSourceReader(RowReader reader)
     {
         _reader = reader;
-        _lines = reader.EnumerateLines(0).GetEnumerator();
+        _lines = BlankLineFilter.SkipBlankLines(reader.EnumerateLines(0)).GetEnumerator();
         _disposed = false;
     }
 
