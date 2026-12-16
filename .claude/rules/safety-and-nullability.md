@@ -16,15 +16,10 @@ paths:
 - ❌ Do NOT use recursion to traverse structures whose depth is determined by untrusted or unbounded input — a `StackOverflowException` cannot be caught and crashes the process
 - When traversal depth is unbounded, convert it to an iterative equivalent (e.g., a loop for linear cases, or an explicit stack for tree/graph-like traversals) instead
 
-## Null-Forgiving Operator (`!`) in Production Code
-- **STRICTLY FORBIDDEN**
-- Never use `!` to silence nullable warnings
-- Fix the logic or use `UnreachableException` instead
-
 ## Nullable Reference Types (NRT)
 - Must be `enabled` in all projects
 - Strictly follow nullable annotations
-- Do not suppress warnings with `!` operator in production code
+- When a value cannot be null by construction, fix the logic or throw `UnreachableException` instead of suppressing the warning
 
 ## Justify Every Nullable Annotation
 - Every `?` annotation must have a clear reason for the value to be genuinely absent

@@ -34,9 +34,7 @@ paths:
 ### Pattern Matching & Type Handling
 - Use `switch` expressions and `is` patterns (e.g., `is not null`)
 - Use declaration patterns (`if (obj is Type t)`) or recursive patterns instead of the `as` operator
-- ❌ The `as` operator is **STRICTLY FORBIDDEN** (except when required by external APIs)
 - Use LINQ `OfType<T>()` for filtering and casting collections by type
-- ❌ Do NOT use `Select(x => x as T).Where(x => x is not null)` or similar manual filtering patterns
 - Avoid legacy `switch` statements or `==` checks for null
 
 ### Strings
@@ -55,8 +53,7 @@ paths:
 - Return a tuple or a dedicated result type instead of using `ref`/`out` to propagate computed values back to the caller
 
 ### `out` parameters
-- Use `out` **only** when implementing a `TryParse`-style method — i.e., when the method returns `bool` to signal success and needs to hand back a parsed value on success
-- Do NOT use `out` for any other purpose; returning a `Result<T>` or tuple is always preferable
+- A `TryXxx` method's `out` parameter must hand back the result of an operation that can fail (`TryParse`-style); do not name a method `TryXxx` just to use `out`
 
 ### `ref` parameters
 - Use `ref` **only** as a performance optimization: when a large value-type (`struct`) would otherwise be copied repeatedly on every call, passing it by `ref` avoids that overhead
@@ -178,9 +175,8 @@ paths:
 - If a test needs to control or observe a collaborator, introduce an **interface** and inject it via DI (constructor injection). The production implementation is registered in production; the test supplies a test double from the test project
 - The interface must represent a real responsibility of the design, not a test-only concern
 
-### No `else` Clause
-- Do NOT use `else` clauses
-- Use **Guard Clauses** (early return) or `continue` to keep the logic flat
+### Guard Clauses
+- Keep the logic flat with guard clauses (early return) or `continue`
 
 ### Loop Termination
 - If a `while` loop's termination condition can be expressed in the loop's own condition clause, do so — do NOT write it as an `if (condition) { break; }` in the body instead
@@ -189,10 +185,6 @@ paths:
 ### Max Nesting
 - Limit indentation to a maximum of **2 levels**
 - If logic requires deeper nesting, refactor by extracting methods
-
-### Variable Declaration
-- Do NOT declare a variable without an initializer (e.g., `int count;`)
-- Always assign a value at the point of declaration, even if the real value is computed later (e.g., inside a `try` block) — keeping declaration and meaning together avoids forcing the reader to scan forward to find the first assignment
 
 ### Group Fields That Change Together
 - Treat multiple fields that are created, updated, and discarded together as a state group, and
