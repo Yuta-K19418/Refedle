@@ -39,6 +39,20 @@ public sealed class ColumnNameResolverTests : IDisposable
     }
 
     [Fact]
+    public async Task ResolveColumnNames_WithCsvInputAndTwoBlankHeaderCells_ReturnsGeneratedNames()
+    {
+        // Arrange
+        string inputFile = CreateTestFile("input.csv", ",,a\n1,2,3");
+
+        // Act
+        Result<IReadOnlyList<string>> namesResult = await ColumnNameResolver.ResolveColumnNamesAsync(DataFormat.Csv, inputFile, drillDownKeyPath: null, CancellationToken.None);
+
+        // Assert
+        namesResult.IsSuccess.Should().BeTrue();
+        namesResult.Value.Should().Equal(["Column1", "Column2", "a"]);
+    }
+
+    [Fact]
     public async Task ResolveColumnNames_WithJsonLinesSpanningMultipleBatches_IncludesColumnsFromEveryBatch()
     {
         // Arrange — 1001 rows spans two batches (BatchSize = 1000); "b" only appears in the second.

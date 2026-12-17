@@ -66,4 +66,77 @@ public sealed class CsvRecordReaderFactoryTests : IDisposable
         (await reader.MoveNextAsync(default)).Should().BeTrue();
         reader.GetCellData(0).Value.ToString().Should().Be("1");
     }
+
+    [Fact]
+    public async Task CreateAsync_WithBlankHeaderCells_FirstMoveNextReturnsFirstDataRow()
+    {
+        // Arrange
+        string inputFile = Path.Combine(_testDir, "input.csv");
+        await File.WriteAllTextAsync(inputFile, ",,a\n1,2,3\n");
+        CsvRecordReaderFactory factory = new();
+        BatchOutputSchema outputSchema = new([new BatchOutputColumn("Column1", "Column1")], []);
+
+        // Act
+        using CsvRecordReader reader = await factory.CreateAsync(
+            inputFile, drillDownKeyPath: null, ["Column1", "Column2", "a"], outputSchema, new TestAppLogger(), CancellationToken.None);
+
+        // Assert
+        (await reader.MoveNextAsync(default)).Should().BeTrue();
+        reader.GetCellData(0).Value.ToString().Should().Be("1");
+        (await reader.MoveNextAsync(default)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithHeaderOnlyFile_FirstMoveNextReturnsFalse()
+    {
+        // Arrange
+        string inputFile = Path.Combine(_testDir, "input.csv");
+        await File.WriteAllTextAsync(inputFile, "a,b\n");
+        CsvRecordReaderFactory factory = new();
+        BatchOutputSchema outputSchema = new([], []);
+
+        // Act
+        using CsvRecordReader reader = await factory.CreateAsync(
+            inputFile, drillDownKeyPath: null, ["a", "b"], outputSchema, new TestAppLogger(), CancellationToken.None);
+
+        // Assert
+        (await reader.MoveNextAsync(default)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithEmptyFile_FirstMoveNextReturnsFalse()
+    {
+        // Arrange
+        string inputFile = Path.Combine(_testDir, "input.csv");
+        await File.WriteAllTextAsync(inputFile, string.Empty);
+        CsvRecordReaderFactory factory = new();
+        BatchOutputSchema outputSchema = new([], []);
+
+        // Act
+        using CsvRecordReader reader = await factory.CreateAsync(
+            inputFile, drillDownKeyPath: null, [], outputSchema, new TestAppLogger(), CancellationToken.None);
+
+        // Assert
+        (await reader.MoveNextAsync(default)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithQuotedNewlineInHeader_FirstMoveNextReturnsFirstDataRow()
+    {
+        // Arrange - The header cell "a\nb" contains a quoted newline; the header skip
+        // must consume the whole record, leaving the reader on the first data row
+        string inputFile = Path.Combine(_testDir, "input.csv");
+        await File.WriteAllTextAsync(inputFile, "\"a\nb\",c\n1,2\n");
+        CsvRecordReaderFactory factory = new();
+        BatchOutputSchema outputSchema = new([new BatchOutputColumn("c", "c")], []);
+
+        // Act
+        using CsvRecordReader reader = await factory.CreateAsync(
+            inputFile, drillDownKeyPath: null, ["a\nb", "c"], outputSchema, new TestAppLogger(), CancellationToken.None);
+
+        // Assert
+        (await reader.MoveNextAsync(default)).Should().BeTrue();
+        reader.GetCellData(0).Value.ToString().Should().Be("2");
+        (await reader.MoveNextAsync(default)).Should().BeFalse();
+    }
 }

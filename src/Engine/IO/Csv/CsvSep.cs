@@ -4,6 +4,7 @@ namespace Refedle.Engine.IO.Csv;
 
 /// <summary>
 /// Creates Sep readers configured for comma-separated files, with quoted values unescaped.
+/// Readers never treat the first row as a header, so it is returned as an ordinary row.
 /// </summary>
 public static class CsvSep
 {
@@ -11,11 +12,10 @@ public static class CsvSep
     /// Opens a CSV file for reading.
     /// </summary>
     /// <param name="filePath">Path to the CSV file.</param>
-    /// <param name="hasHeader">Whether the first row is a header.</param>
     /// <returns>The reader over the file.</returns>
-    public static SepReader FromFile(string filePath, bool hasHeader = true)
+    public static SepReader FromFile(string filePath)
     {
-        SepReaderOptions options = CreateOptions(hasHeader);
+        SepReaderOptions options = CreateOptions();
         return options.FromFile(filePath);
     }
 
@@ -23,15 +23,13 @@ public static class CsvSep
     /// Opens a CSV file for reading asynchronously.
     /// </summary>
     /// <param name="filePath">Path to the CSV file.</param>
-    /// <param name="hasHeader">Whether the first row is a header.</param>
     /// <param name="cancellationToken">Token to cancel the open operation.</param>
     /// <returns>The reader over the file.</returns>
     public static ValueTask<SepReader> FromFileAsync(
         string filePath,
-        bool hasHeader = true,
         CancellationToken cancellationToken = default)
     {
-        SepReaderOptions options = CreateOptions(hasHeader);
+        SepReaderOptions options = CreateOptions();
         return options.FromFileAsync(filePath, cancellationToken);
     }
 
@@ -39,14 +37,13 @@ public static class CsvSep
     /// Reads CSV data from a stream reader.
     /// </summary>
     /// <param name="streamReader">The reader to read from.</param>
-    /// <param name="hasHeader">Whether the first row is a header.</param>
     /// <returns>The reader over the stream.</returns>
-    public static SepReader From(StreamReader streamReader, bool hasHeader = true)
+    public static SepReader From(StreamReader streamReader)
     {
-        SepReaderOptions options = CreateOptions(hasHeader);
+        SepReaderOptions options = CreateOptions();
         return options.From(streamReader);
     }
 
-    private static SepReaderOptions CreateOptions(bool hasHeader) =>
-        new(Sep.New(',')) { HasHeader = hasHeader, Unescape = true };
+    private static SepReaderOptions CreateOptions() =>
+        new(Sep.New(',')) { HasHeader = false, Unescape = true };
 }

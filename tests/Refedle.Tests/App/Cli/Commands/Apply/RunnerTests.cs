@@ -106,6 +106,89 @@ public sealed partial class RunnerTests : IDisposable
         lines.Should().Equal("Column1,a", "1,2");
     }
 
+    [Theory]
+    [InlineData(",,a", "Column1,Column2,a")]
+    [InlineData(" , ,a", "Column1,Column2,a")]
+    [InlineData(",,", "Column1,Column2,Column3")]
+    public async Task RunAsync_CsvToCsv_WithTwoBlankHeaderColumns_WritesValuesUnderGeneratedNames(
+        string header,
+        string expectedHeader)
+    {
+        // Arrange
+        string inputFile = CreateTestFile("input.csv", $"{header}\n1,2,3\n");
+        string recipeFile = CreateTestFile("recipe.yaml", "name: Empty\nactions: []");
+        string outputFile = Path.Combine(_testDir, "output.csv");
+        Arguments args = new() { InputFile = inputFile, RecipeFile = recipeFile, OutputFile = outputFile };
+        TestAppLogger logger = new();
+
+        // Act
+        ExitCode exitCode = await Runner.RunAsync(args, logger, new GeneratedFormatDispatcher(), new TempOutputPathProvider(), new TestStatusReporter());
+
+        // Assert
+        exitCode.Should().Be(ExitCode.Success);
+        logger.Errors.Count.Should().Be(0);
+        string[] lines = await File.ReadAllLinesAsync(outputFile);
+        lines.Should().Equal(expectedHeader, "1,2,3");
+    }
+
+    [Fact]
+    public async Task RunAsync_CsvToCsv_WithTwoBlankHeaderColumnsAndDeleteAction_KeepsOtherGeneratedColumn()
+    {
+        // Arrange
+        string inputFile = CreateTestFile("input.csv", ",,a\n1,2,3\n");
+        string recipeFile = CreateTestFile("recipe.yaml", "name: Delete\nactions:\n  - type: Delete\n    columnName: Column1");
+        string outputFile = Path.Combine(_testDir, "output.csv");
+        Arguments args = new() { InputFile = inputFile, RecipeFile = recipeFile, OutputFile = outputFile };
+        TestAppLogger logger = new();
+
+        // Act
+        ExitCode exitCode = await Runner.RunAsync(args, logger, new GeneratedFormatDispatcher(), new TempOutputPathProvider(), new TestStatusReporter());
+
+        // Assert
+        exitCode.Should().Be(ExitCode.Success);
+        logger.Errors.Count.Should().Be(0);
+        string[] lines = await File.ReadAllLinesAsync(outputFile);
+        lines.Should().Equal("Column2,a", "2,3");
+    }
+
+    [Fact]
+    public async Task RunAsync_CsvToCsv_WithExplicitDuplicateHeader_ReturnsFailureWithDuplicateName()
+    {
+        // Arrange
+        string inputFile = CreateTestFile("input.csv", "name,age,name\nAlice,30,x\n");
+        string recipeFile = CreateTestFile("recipe.yaml", "name: Empty\nactions: []");
+        string outputFile = Path.Combine(_testDir, "output.csv");
+        Arguments args = new() { InputFile = inputFile, RecipeFile = recipeFile, OutputFile = outputFile };
+        TestAppLogger logger = new();
+
+        // Act
+        ExitCode exitCode = await Runner.RunAsync(args, logger, new GeneratedFormatDispatcher(), new TempOutputPathProvider(), new TestStatusReporter());
+
+        // Assert
+        exitCode.Should().Be(ExitCode.Failure);
+        logger.Errors.Should().Contain(e => e.Contains("Duplicate column name found: 'name'"));
+        File.Exists(outputFile).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RunAsync_CsvToCsv_WithAutoNameCollidingWithExplicitHeader_ReturnsFailureWithDuplicateName()
+    {
+        // Arrange
+        string inputFile = CreateTestFile("input.csv", "Column2,,age\n1,2,3\n");
+        string recipeFile = CreateTestFile("recipe.yaml", "name: Empty\nactions: []");
+        string outputFile = Path.Combine(_testDir, "output.csv");
+        Arguments args = new() { InputFile = inputFile, RecipeFile = recipeFile, OutputFile = outputFile };
+        TestAppLogger logger = new();
+
+        // Act
+        ExitCode exitCode = await Runner.RunAsync(args, logger, new GeneratedFormatDispatcher(), new TempOutputPathProvider(), new TestStatusReporter());
+
+        // Assert
+        exitCode.Should().Be(ExitCode.Failure);
+        logger.Errors.Should().Contain(e => e.Contains("Duplicate column name found: 'Column2'"));
+        File.Exists(outputFile).Should().BeFalse();
+    }
+
     [Fact]
     public async Task RunAsync_CsvToCsv_WithRenameAction_WritesRenamedHeader()
     {

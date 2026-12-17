@@ -59,7 +59,7 @@ public sealed class DataRowReader : IDisposable
             _fileStream.Seek(byteOffset, SeekOrigin.Begin);
 
             using StreamReader streamReader = new(_fileStream, Encoding.UTF8, leaveOpen: true);
-            using SepReader reader = CsvSep.From(streamReader, hasHeader: false);
+            using SepReader reader = CsvSep.From(streamReader);
 
             SkipRows(reader, rowsToSkip);
             ReadRowsInto(reader, rowsToRead, rows);
@@ -102,7 +102,7 @@ public sealed class DataRowReader : IDisposable
         // Open a dedicated stream per enumeration so it never moves the shared stream's position
         using FileStream fileStream = new(_filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
         using StreamReader streamReader = new(fileStream, Encoding.UTF8);
-        using SepReader reader = CsvSep.From(streamReader, hasHeader: true);
+        using SepReader reader = CsvSep.From(streamReader);
 
         // Checking disposal before every advance keeps it observable even after the final row,
         // where the underlying reader would otherwise just report the end of input.
@@ -110,6 +110,12 @@ public sealed class DataRowReader : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             return reader.MoveNext();
+        }
+
+        // The header is the reader's first row because CsvSep never treats a row as a header
+        if (!advance())
+        {
+            yield break;
         }
 
         int skipped = 0;

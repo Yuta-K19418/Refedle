@@ -27,7 +27,7 @@ public sealed class CsvRecordReaderTests
         try
         {
             await File.WriteAllTextAsync(filePath, $"value,filler\n{input},x\n");
-            SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+            SepReader sepReader = await OpenSkippingHeaderAsync(filePath);
             BatchOutputSchema outputSchema = new([new BatchOutputColumn("value", "value")], []);
             using CsvRecordReader recordReader = new(sepReader, ["value", "filler"], outputSchema);
             await recordReader.MoveNextAsync(default);
@@ -57,7 +57,7 @@ public sealed class CsvRecordReaderTests
         try
         {
             await File.WriteAllTextAsync(filePath, $"{header}\n1,2\n");
-            SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+            SepReader sepReader = await OpenSkippingHeaderAsync(filePath);
             BatchOutputSchema outputSchema = new([new BatchOutputColumn("Column1", "Column1"), new BatchOutputColumn("a", "a")], []);
             using CsvRecordReader recordReader = new(sepReader, ["Column1", "a"], outputSchema);
             (await recordReader.MoveNextAsync(default)).Should().BeTrue();
@@ -84,7 +84,7 @@ public sealed class CsvRecordReaderTests
         try
         {
             await File.WriteAllTextAsync(filePath, "a,, \n1,2,3\n");
-            SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+            SepReader sepReader = await OpenSkippingHeaderAsync(filePath);
             BatchOutputSchema outputSchema = new(
             [
                 new BatchOutputColumn("Column3", "Column3"),
@@ -110,6 +110,36 @@ public sealed class CsvRecordReaderTests
         }
     }
 
+    [Fact]
+    public async Task GetCellData_TwoBlankHeaderColumns_ReturnsValuesByResolvedColumnName()
+    {
+        // Arrange
+        string filePath = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(filePath, ",,a\n1,2,3\n");
+            SepReader sepReader = await OpenSkippingHeaderAsync(filePath);
+            BatchOutputSchema outputSchema = new(
+                [new BatchOutputColumn("Column1", "Column1"), new BatchOutputColumn("Column2", "Column2")], []);
+            using CsvRecordReader recordReader = new(sepReader, ["Column1", "Column2", "a"], outputSchema);
+            (await recordReader.MoveNextAsync(default)).Should().BeTrue();
+
+            // Act
+            CellData cell0 = recordReader.GetCellData(0);
+            CellData cell1 = recordReader.GetCellData(1);
+
+            // Assert
+            cell0.Value.ToString().Should().Be("1");
+            cell1.Value.ToString().Should().Be("2");
+            cell0.Presence.Should().Be(CellPresence.Value);
+            cell1.Presence.Should().Be(CellPresence.Value);
+        }
+        finally
+        {
+            File.Delete(filePath);
+        }
+    }
+
     // The CLI must keep rejecting rows whose column count differs from the header.
     [Fact]
     public async Task MoveNextAsync_WithMismatchedColumnCount_ThrowsInvalidDataException()
@@ -119,7 +149,7 @@ public sealed class CsvRecordReaderTests
         try
         {
             await File.WriteAllTextAsync(filePath, "value,filler\nhello\n");
-            SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+            SepReader sepReader = await OpenSkippingHeaderAsync(filePath);
             BatchOutputSchema outputSchema = new([new BatchOutputColumn("value", "value")], []);
             using CsvRecordReader recordReader = new(sepReader, ["value", "filler"], outputSchema);
 
@@ -143,7 +173,7 @@ public sealed class CsvRecordReaderTests
         try
         {
             await File.WriteAllTextAsync(filePath, "value\nhello\n");
-            SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+            SepReader sepReader = await OpenSkippingHeaderAsync(filePath);
             BatchOutputSchema outputSchema = new([new BatchOutputColumn("value", "value")], []);
             CsvRecordReader recordReader = new(sepReader, ["value"], outputSchema);
             recordReader.Dispose();
@@ -172,7 +202,7 @@ public sealed class CsvRecordReaderTests
         try
         {
             await File.WriteAllTextAsync(filePath, "value,filler\nhello,x\n");
-            SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+            SepReader sepReader = await OpenSkippingHeaderAsync(filePath);
             using CsvRecordReader recordReader = new(sepReader, ["value", "filler"], BuildOutputSchema(5, FilterOperator.Equals, "hello"));
             await recordReader.MoveNextAsync(default);
 
@@ -196,7 +226,7 @@ public sealed class CsvRecordReaderTests
         try
         {
             await File.WriteAllTextAsync(filePath, "value,filler\nhello,x\n");
-            SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+            SepReader sepReader = await OpenSkippingHeaderAsync(filePath);
             using CsvRecordReader recordReader = new(sepReader, ["value", "filler"], BuildOutputSchema(0, FilterOperator.Equals, "hello"));
             await recordReader.MoveNextAsync(default);
 
@@ -220,7 +250,7 @@ public sealed class CsvRecordReaderTests
         try
         {
             await File.WriteAllTextAsync(filePath, "value,filler\nhello,x\n");
-            SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+            SepReader sepReader = await OpenSkippingHeaderAsync(filePath);
             using CsvRecordReader recordReader = new(sepReader, ["value", "filler"], BuildOutputSchema(0, FilterOperator.Equals, "world"));
             await recordReader.MoveNextAsync(default);
 
@@ -234,5 +264,12 @@ public sealed class CsvRecordReaderTests
         {
             File.Delete(filePath);
         }
+    }
+
+    private static async Task<SepReader> OpenSkippingHeaderAsync(string filePath)
+    {
+        SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+        await sepReader.MoveNextAsync(default);
+        return sepReader;
     }
 }

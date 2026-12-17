@@ -311,4 +311,83 @@ public sealed class IncrementalSchemaScannerTests : IDisposable
         refinedSchema.Columns[0].Type.Should().Be(ColumnType.WholeNumber);
         refinedSchema.Columns[0].IsNullable.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task InitialScanAsync_WithTwoBlankHeaderCells_NamesColumnsAndKeepsValues()
+    {
+        // Arrange
+        await File.WriteAllTextAsync(_tempFilePath, ",,a\n1,2,3\n");
+        IncrementalSchemaScanner scanner = new(_tempFilePath);
+
+        // Act
+        TableSchema schema = await scanner.InitialScanAsync();
+
+        // Assert
+        schema.ColumnCount.Should().Be(3);
+        schema.Columns.Select(c => c.Name).Should().Equal(["Column1", "Column2", "a"]);
+        schema.Columns[0].Type.Should().Be(ColumnType.WholeNumber);
+        schema.Columns[1].Type.Should().Be(ColumnType.WholeNumber);
+        schema.Columns[2].Type.Should().Be(ColumnType.WholeNumber);
+        schema.Columns[0].IsNullable.Should().BeFalse();
+        schema.Columns[1].IsNullable.Should().BeFalse();
+        schema.Columns[2].IsNullable.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task InitialScanAsync_WithTwoWhitespaceOnlyHeaderCells_NamesColumns()
+    {
+        // Arrange
+        await File.WriteAllTextAsync(_tempFilePath, " , ,a\n1,2,3\n");
+        IncrementalSchemaScanner scanner = new(_tempFilePath);
+
+        // Act
+        TableSchema schema = await scanner.InitialScanAsync();
+
+        // Assert
+        schema.ColumnCount.Should().Be(3);
+        schema.Columns.Select(c => c.Name).Should().Equal(["Column1", "Column2", "a"]);
+    }
+
+    [Fact]
+    public async Task InitialScanAsync_WithExplicitDuplicateHeader_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        await File.WriteAllTextAsync(_tempFilePath, "name,age,name\nAlice,30,x\n");
+        IncrementalSchemaScanner scanner = new(_tempFilePath);
+
+        // Act
+        Func<Task<TableSchema>> act = async () => await scanner.InitialScanAsync();
+
+        // Assert
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*'name'*");
+    }
+
+    [Fact]
+    public async Task InitialScanAsync_WithAutoNameCollidingWithExplicitName_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        await File.WriteAllTextAsync(_tempFilePath, "Column2,,age\n1,2,3\n");
+        IncrementalSchemaScanner scanner = new(_tempFilePath);
+
+        // Act
+        Func<Task<TableSchema>> act = async () => await scanner.InitialScanAsync();
+
+        // Assert
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*'Column2'*");
+    }
+
+    [Fact]
+    public async Task InitialScanAsync_WithLeadingBlankLineOnly_ReturnsSingleColumnSchema()
+    {
+        // Arrange
+        await File.WriteAllTextAsync(_tempFilePath, "\n");
+        IncrementalSchemaScanner scanner = new(_tempFilePath);
+
+        // Act
+        TableSchema schema = await scanner.InitialScanAsync();
+
+        // Assert
+        schema.ColumnCount.Should().Be(1);
+        schema.Columns[0].Name.Should().Be("Column1");
+    }
 }
