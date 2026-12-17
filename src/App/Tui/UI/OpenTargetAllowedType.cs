@@ -9,13 +9,13 @@ namespace Refedle.App.Tui.UI;
 /// </summary>
 internal sealed class OpenTargetAllowedType : IAllowedType
 {
-    private static readonly AllowedType DataType = new("Data file", ".csv", ".json", ".jsonl");
-    private static readonly AllowedType RecipeType = new("YAML file", ".yaml");
+    private static readonly AllowedType _dataType = new("Data file", ".csv", ".json", ".jsonl");
+    private static readonly AllowedType _recipeType = new("YAML file", ".yaml");
 
     // Written on the UI thread, read by FileDialog while it lists a directory (a search lists on another thread).
-    private volatile AllowedType _current = DataType;
+    private volatile AllowedType _current = _dataType;
 
-    internal void Select(OpenTarget target) => _current = target == OpenTarget.Recipe ? RecipeType : DataType;
+    internal void Select(OpenTarget target) => _current = target == OpenTarget.Recipe ? _recipeType : _dataType;
 
     public bool IsAllowed(string path) => _current.IsAllowed(path);
 

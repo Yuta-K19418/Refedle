@@ -15,7 +15,7 @@ namespace Refedle.App.Tui.UI.Views;
 internal sealed class FilePathBar : View
 {
     private const string Ellipsis = "…";
-    private static readonly Attribute PathAttribute = new(Color.Black, Color.White);
+    private static readonly Attribute _pathAttribute = new(Color.Black, Color.White);
 
     private string _path = string.Empty;
 
@@ -63,7 +63,7 @@ internal sealed class FilePathBar : View
             return true;
         }
 
-        SetAttribute(PathAttribute);
+        SetAttribute(_pathAttribute);
         int width = Viewport.Width;
         int col = 0;
         foreach (Rune rune in Text.EnumerateRunes())
