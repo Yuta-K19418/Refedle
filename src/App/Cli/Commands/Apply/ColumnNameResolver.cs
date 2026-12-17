@@ -88,7 +88,7 @@ internal static class ColumnNameResolver
     {
         using RowReader rowReader = new(inputFile);
 
-        HashSet<string> seen = new(StringComparer.Ordinal);
+        HashSet<string> seen = [with(StringComparer.Ordinal)];
         List<string> order = [];
         PropertyNameScanner.ScanPropertyNames(
             ThrowIfCancelledBeforeEachLine(rowReader.EnumerateLines(0), ct), seen, order);

@@ -33,7 +33,7 @@ internal struct JsonObjectRecordReader : IRecordReader
         _columnNameUtf8Bytes = [.. outputSchema.Columns
             .Select(static c => Encoding.UTF8.GetBytes(c.SourceName).AsMemory())];
 
-        _filterIndexToNameBytes = new Dictionary<int, ReadOnlyMemory<byte>>(inputColumnNames.Count);
+        _filterIndexToNameBytes = [with(inputColumnNames.Count)];
         for (int i = 0; i < inputColumnNames.Count; i++)
         {
             _filterIndexToNameBytes[i] = Encoding.UTF8.GetBytes(inputColumnNames[i]).AsMemory();

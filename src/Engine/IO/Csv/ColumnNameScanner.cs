@@ -32,7 +32,7 @@ public static class ColumnNameScanner
         using SepReader reader = CsvSep.FromFile(filePath);
         SepReaderHeader header = reader.Header;
 
-        HashSet<string> seen = new(StringComparer.Ordinal);
+        HashSet<string> seen = [with(StringComparer.Ordinal)];
         string[] names = new string[header.ColNames.Count];
         for (int i = 0; i < header.ColNames.Count; i++)
         {

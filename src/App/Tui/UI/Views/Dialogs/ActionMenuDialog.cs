@@ -45,7 +45,7 @@ internal sealed class ActionMenuDialog : Dialog
         Width = Dim.Percent(50);
         Height = Dim.Percent(50);
 
-        ObservableCollection<string> collection = new(availableActions);
+        ObservableCollection<string> collection = [with(availableActions)];
         _listView = new ListView
         {
             X = 0,

@@ -34,7 +34,7 @@ internal static class KeyPathLeafCollector
         if (reader.TokenType == JsonTokenType.StartObject)
         {
             rows.Add(new FocusedTableRow(leafBytes, posHash));
-            HashSet<string> observedKeys = new(StringComparer.Ordinal);
+            HashSet<string> observedKeys = [with(StringComparer.Ordinal)];
             SchemaScanner.ScanObject(leafBytes.Span, keyOrder, keySet, columnTypes, observedKeys);
             SchemaScanner.IncrementObservationCounts(observedKeys, keyObservedCount);
             return;
@@ -53,7 +53,7 @@ internal static class KeyPathLeafCollector
         JsonRawBytes synthBytes = SynthesizeObject(colNameUtf8, leafBytes.Span);
         rows.Add(new FocusedTableRow(synthBytes, posHash));
         SchemaScanner.RegisterKeyIfNew(colName, keyOrder, keySet);
-        SchemaScanner.IncrementObservationCounts(new HashSet<string>(StringComparer.Ordinal) { colName }, keyObservedCount);
+        SchemaScanner.IncrementObservationCounts([with(StringComparer.Ordinal), colName], keyObservedCount);
     }
 
     internal static void CollectArrayLeafRows(
@@ -91,7 +91,7 @@ internal static class KeyPathLeafCollector
             if (isObjectElement)
             {
                 rows.Add(new FocusedTableRow(elementBytes, elementHash));
-                HashSet<string> observedKeys = new(StringComparer.Ordinal);
+                HashSet<string> observedKeys = [with(StringComparer.Ordinal)];
                 SchemaScanner.ScanObject(elementBytes.Span, keyOrder, keySet, columnTypes, observedKeys);
                 SchemaScanner.IncrementObservationCounts(observedKeys, keyObservedCount);
                 elementIndex++;
@@ -102,7 +102,7 @@ internal static class KeyPathLeafCollector
             JsonRawBytes synthBytes = SynthesizeObject("value"u8, elementBytes.Span);
             rows.Add(new FocusedTableRow(synthBytes, elementHash));
             SchemaScanner.RegisterKeyIfNew("value", keyOrder, keySet);
-            SchemaScanner.IncrementObservationCounts(new HashSet<string>(StringComparer.Ordinal) { "value" }, keyObservedCount);
+            SchemaScanner.IncrementObservationCounts([with(StringComparer.Ordinal), "value"], keyObservedCount);
             elementIndex++;
         }
     }

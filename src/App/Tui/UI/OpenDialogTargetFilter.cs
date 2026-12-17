@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using Terminal.Gui.Views;
 
 namespace Refedle.App.Tui.UI;
@@ -21,7 +20,7 @@ internal sealed class OpenDialogTargetFilter
 
         DropDownList typeList = dialog.SubViews.OfType<DropDownList>().Single();
         string label = _allowedType.ToString();
-        typeList.Source = new ListWrapper<string>(new ObservableCollection<string>([label]));
+        typeList.Source = new ListWrapper<string>([with([label])]);
         typeList.Value = label;
 
         Rebuild(dialog);

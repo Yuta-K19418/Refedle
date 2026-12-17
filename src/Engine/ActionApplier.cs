@@ -34,7 +34,7 @@ public static class ActionApplier
         // Build working columns copy for tracking state changes
         List<(string Name, int ColumnIndex, string OutputName)> workingColumns = [.. columnNames
             .Select(static (name, index) => (Name: name, ColumnIndex: index, OutputName: name))];
-        Dictionary<string, int> nameToWorkingIndex = new(StringComparer.Ordinal);
+        Dictionary<string, int> nameToWorkingIndex = [with(StringComparer.Ordinal)];
         for (int i = 0; i < workingColumns.Count; i++)
         {
             nameToWorkingIndex[workingColumns[i].Name] = i;

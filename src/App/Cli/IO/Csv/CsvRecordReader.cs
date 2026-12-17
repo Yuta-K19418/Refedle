@@ -25,7 +25,7 @@ internal struct CsvRecordReader : IRecordReader
     {
         _reader = reader;
 
-        Dictionary<string, int> sourceNameToIndex = new(StringComparer.Ordinal);
+        Dictionary<string, int> sourceNameToIndex = [with(StringComparer.Ordinal)];
         for (int i = 0; i < inputColumnNames.Count; i++)
         {
             sourceNameToIndex[inputColumnNames[i]] = i;

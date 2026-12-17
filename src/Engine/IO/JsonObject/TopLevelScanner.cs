@@ -40,7 +40,7 @@ public static class TopLevelScanner
             JsonScanState state = new(fileSize, handle.GetOffsetAfterUtf8Bom());
             bool rootCompleted = false;
             List<JsonObjectEntry> result = [];
-            Dictionary<string, int> keyIndex = new(StringComparer.Ordinal);
+            Dictionary<string, int> keyIndex = [with(StringComparer.Ordinal)];
 
             while (true)
             {
