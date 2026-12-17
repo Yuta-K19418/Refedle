@@ -1,18 +1,18 @@
 using AwesomeAssertions;
 using Refedle.Engine.IO.JsonLines;
+using Refedle.TestHelpers.IO;
 
 namespace Refedle.Tests.Engine.IO.JsonLines;
 
 public sealed partial class RowByteCacheTests : IDisposable
 {
-    private readonly string _testFilePath;
+    private readonly TempFile _testFile = TempFile.CreateEmpty(".tmp");
     private readonly RowIndexer _indexer;
     private bool _disposed;
 
     public RowByteCacheTests()
     {
         // Arrange
-        _testFilePath = Path.GetTempFileName();
 
         // Create JSON Lines file for testing
         string[] lines =
@@ -29,10 +29,10 @@ public sealed partial class RowByteCacheTests : IDisposable
             "{\"id\":10,\"name\":\"Jack\"}",
         ];
 
-        File.WriteAllLines(_testFilePath, lines);
+        File.WriteAllLines(_testFile.Path, lines);
 
         // Create RowIndexer and build index - MmapService is not used
-        _indexer = new RowIndexer(_testFilePath);
+        _indexer = new RowIndexer(_testFile.Path);
         _indexer.BuildIndex();
     }
 
@@ -110,7 +110,7 @@ public sealed partial class RowByteCacheTests : IDisposable
     public void Constructor_WithEmptyFile_ThrowsInvalidOperationException()
     {
         // Arrange
-        using TempFile tempFile = new();
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
         File.WriteAllText(tempFile.Path, string.Empty);
 
         RowIndexer indexer = new(tempFile.Path);
@@ -284,15 +284,8 @@ public sealed partial class RowByteCacheTests : IDisposable
     {
         if (!_disposed)
         {
-            File.Delete(_testFilePath);
+            _testFile.Dispose();
             _disposed = true;
         }
     }
-}
-
-sealed file class TempFile : IDisposable
-{
-    private readonly string _path = System.IO.Path.GetTempFileName();
-    public string Path => _path;
-    public void Dispose() => System.IO.File.Delete(_path);
 }

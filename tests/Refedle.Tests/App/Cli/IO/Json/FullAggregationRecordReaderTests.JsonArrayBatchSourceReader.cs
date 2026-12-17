@@ -6,23 +6,15 @@ using Refedle.Engine;
 using Refedle.Engine.Filtering;
 using Refedle.Engine.IO.DrillDown;
 using Refedle.Engine.Models.Actions;
+using Refedle.TestHelpers.IO;
 
 namespace Refedle.Tests.App.Cli.IO.Json;
 
 public sealed partial class FullAggregationRecordReaderTests : IDisposable
 {
-    private readonly List<string> _tempFiles = [];
+    private readonly TempFileCollection _tempFiles = new();
 
-    public void Dispose()
-    {
-        foreach (string path in _tempFiles)
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-    }
+    public void Dispose() => _tempFiles.Dispose();
 
     [Fact]
     public async Task MoveNextAsync_IteratesEveryRowAcrossBatchBoundaryThenStops()
@@ -335,9 +327,8 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
         IReadOnlyList<string> columns,
         IReadOnlyList<FilterSpec> filters)
     {
-        string path = Path.ChangeExtension(Path.GetTempFileName(), ".json");
+        string path = _tempFiles.ReservePath(".json");
         File.WriteAllText(path, $"[{string.Join(",", records)}]");
-        _tempFiles.Add(path);
 
         BatchOutputSchema outputSchema = new([.. columns.Select(c => new BatchOutputColumn(c, c))], filters);
         return await new JsonArrayRecordReaderFactory().CreateAsync(

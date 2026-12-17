@@ -1,0 +1,3 @@
+# Banned syntax queries read by Meziantou MA0240 for test projects only.
+# Format: query;message. Severity comes from the MA0240 setting in the globalconfig each project reads (warning).
+//IdentifierName[@semantic:Symbol='System.IO.Path.GetTempFileName'];Do not use Path.GetTempFileName; it creates a .tmp file that is easily left behind, for example after ChangeExtension. Use TempFile or TempFileCollection (Refedle.TestHelpers.IO), or TestDirectory in E2E tests

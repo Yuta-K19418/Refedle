@@ -5,6 +5,7 @@ using Refedle.Engine;
 using Refedle.Engine.Filtering;
 using Refedle.Engine.IO.DrillDown;
 using Refedle.Engine.Models.Actions;
+using Refedle.TestHelpers.IO;
 
 namespace Refedle.Tests.App.Cli.IO.Json;
 
@@ -13,18 +14,9 @@ namespace Refedle.Tests.App.Cli.IO.Json;
 // exercised here in both modes, with fixtures built so both modes yield the same rows.
 public sealed class JsonLinesRecordReaderTests : IDisposable
 {
-    private readonly List<string> _tempFiles = [];
+    private readonly TempFileCollection _tempFiles = new();
 
-    public void Dispose()
-    {
-        foreach (string path in _tempFiles)
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-    }
+    public void Dispose() => _tempFiles.Dispose();
 
     [Theory]
     [InlineData(false)]
@@ -104,9 +96,8 @@ public sealed class JsonLinesRecordReaderTests : IDisposable
             ? [new KeyPathSegment("orders", KeyPathSegmentKind.Key)]
             : null;
 
-        string path = Path.ChangeExtension(Path.GetTempFileName(), ".jsonl");
+        string path = _tempFiles.ReservePath(".jsonl");
         File.WriteAllText(path, content);
-        _tempFiles.Add(path);
 
         BatchOutputSchema outputSchema = new([.. columns.Select(c => new BatchOutputColumn(c, c))], filters);
         return await new JsonLinesRecordReaderFactory().CreateAsync(
