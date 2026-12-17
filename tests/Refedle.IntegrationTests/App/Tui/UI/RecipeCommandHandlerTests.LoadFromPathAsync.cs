@@ -14,6 +14,7 @@ using Refedle.TestHelpers.App.Tui.UI;
 using Refedle.TestHelpers.App.Tui.Workers.Schema;
 using Terminal.Gui.App;
 using Terminal.Gui.ViewBase;
+using static Refedle.IntegrationTests.App.Tui.UI.PlaceholderViewText;
 
 namespace Refedle.IntegrationTests.App.Tui.UI;
 
@@ -136,12 +137,7 @@ public sealed partial class RecipeCommandHandlerTests
                 {
                     Table: PagedTableSource { Inner: ColumnWidthStabilizingTableSource { Inner: FocusedTableTransformer } }
                 };
-                string[]? columns = view is FocusedTableView
-                {
-                    Table: PagedTableSource { Inner: ColumnWidthStabilizingTableSource { Inner: FocusedTableTransformer } decoratedTable }
-                }
-                    ? [.. decoratedTable.ColumnNames]
-                    : null;
+                string[]? columns = FocusedTransformerColumnNamesOrNull(view);
                 DrillDownState? drillDown = ctx.State.GetDrillDownOrNull();
                 return Task.FromResult((
                     ctx.State.CurrentMode,
@@ -192,12 +188,7 @@ public sealed partial class RecipeCommandHandlerTests
                 {
                     Table: PagedTableSource { Inner: ColumnWidthStabilizingTableSource { Inner: FocusedTableTransformer } }
                 };
-                string[]? columns = view is FocusedTableView
-                {
-                    Table: PagedTableSource { Inner: ColumnWidthStabilizingTableSource { Inner: FocusedTableTransformer } decoratedTable }
-                }
-                    ? [.. decoratedTable.ColumnNames]
-                    : null;
+                string[]? columns = FocusedTransformerColumnNamesOrNull(view);
                 DrillDownState? drillDown = ctx.State.GetDrillDownOrNull();
                 return Task.FromResult((
                     ctx.State.CurrentMode,
@@ -245,7 +236,7 @@ public sealed partial class RecipeCommandHandlerTests
         (ViewMode mode, bool isPlaceholder, string? placeholderText) = await session.InvokeAsync((_, ctx) =>
         {
             View? view = ctx.ViewManager.GetCurrentView();
-            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            string? text = PlaceholderTextOrNull(view);
             return Task.FromResult((ctx.State.CurrentMode, view is PlaceholderView, text));
         });
 
@@ -282,7 +273,7 @@ public sealed partial class RecipeCommandHandlerTests
         (ViewMode mode, bool isPlaceholder, string? placeholderText) = await session.InvokeAsync((_, ctx) =>
         {
             View? view = ctx.ViewManager.GetCurrentView();
-            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            string? text = PlaceholderTextOrNull(view);
             return Task.FromResult((ctx.State.CurrentMode, view is PlaceholderView, text));
         });
 
@@ -323,7 +314,7 @@ public sealed partial class RecipeCommandHandlerTests
         (bool isPlaceholder, string? placeholderText) = await session.InvokeAsync((_, ctx) =>
         {
             View? view = ctx.ViewManager.GetCurrentView();
-            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            string? text = PlaceholderTextOrNull(view);
             return Task.FromResult((view is PlaceholderView, text));
         });
         isPlaceholder.Should().BeTrue();

@@ -479,18 +479,15 @@ public sealed partial class SchemaScannerTests
     {
         // Arrange
         string[] columnNames = ["id", "value"];
+        // Even rows: floating point values, odd rows: whole numbers
+        double[] fractions = [0.5, 0];
         List<ReadOnlyMemory<char>[]> rows = [.. Enumerable
             .Range(0, 300)
             .Select(i =>
                 new[]
                 {
                     i.ToString(CultureInfo.InvariantCulture).AsMemory(),
-                    // Even rows: floating point values, odd rows: whole numbers
-                    (
-                        i % 2 == 0
-                            ? (i * 10 + 0.5).ToString(CultureInfo.InvariantCulture)
-                            : (i * 10).ToString(CultureInfo.InvariantCulture)
-                    ).AsMemory(),
+                    (i * 10 + fractions[i % 2]).ToString(CultureInfo.InvariantCulture).AsMemory(),
                 }
             )];
 

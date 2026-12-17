@@ -298,7 +298,8 @@ public sealed class FocusedTableFilterRowIndexerTests
     public async Task BuildIndexAsync_WithMoreRowsThanOneBatch_ScansAllRows()
     {
         // Arrange
-        string[][] rows = [.. Enumerable.Range(0, 2500).Select(i => new[] { $"[{i}]", i % 2 == 0 ? "A" : "B" })];
+        string[] labels = ["A", "B"];
+        string[][] rows = [.. Enumerable.Range(0, 2500).Select(i => new[] { $"[{i}]", labels[i % 2] })];
         FocusedTableFilterRowIndexer indexer = new(Rows(rows), ColumnNames, [MakeSpec(0, "A")], RevealThreshold);
 
         // Act
