@@ -2,23 +2,15 @@ using System.Text;
 using AwesomeAssertions;
 using Refedle.App.Cli.IO.Json;
 using Refedle.Engine.IO.JsonArray;
+using Refedle.TestHelpers.IO;
 
 namespace Refedle.Tests.App.Cli.IO.Json;
 
 public sealed class JsonArrayBatchSourceReaderTests : IDisposable
 {
-    private readonly List<string> _tempFiles = [];
+    private readonly TempFileCollection _tempFiles = new();
 
-    public void Dispose()
-    {
-        foreach (string path in _tempFiles)
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-    }
+    public void Dispose() => _tempFiles.Dispose();
 
     [Fact]
     public void ReadNextBatch_ReturnsRawElementBytes()
@@ -40,10 +32,8 @@ public sealed class JsonArrayBatchSourceReaderTests : IDisposable
     public void ReadNextBatch_WithUtf8Bom_FirstRecordExcludesTheBom()
     {
         // Arrange — a UTF-8 BOM prefixes the root array and must not appear in the first element's bytes.
-        // GetTempFileName would leave its 0-byte tmp file behind, so build the path from a Guid instead.
-        string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.json");
+        string path = _tempFiles.ReservePath(".json");
         File.WriteAllBytes(path, [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes("""[{"id":1},{"id":2}]""")]);
-        _tempFiles.Add(path);
         using ElementReader reader = new(path);
         using JsonArrayBatchSourceReader source = new(reader);
 
@@ -146,9 +136,8 @@ public sealed class JsonArrayBatchSourceReaderTests : IDisposable
 
     private string CreateFile(string content)
     {
-        string path = Path.ChangeExtension(Path.GetTempFileName(), ".json");
+        string path = _tempFiles.ReservePath(".json");
         File.WriteAllText(path, content);
-        _tempFiles.Add(path);
         return path;
     }
 }

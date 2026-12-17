@@ -7,6 +7,7 @@ using Refedle.Engine.Filtering;
 using Refedle.Engine.IO;
 using Refedle.Engine.IO.Csv;
 using Refedle.Engine.Models.Actions;
+using Refedle.TestHelpers.IO;
 
 namespace Refedle.Tests.App.Cli.IO.Csv;
 
@@ -23,27 +24,21 @@ public sealed class CsvRecordReaderTests
     internal async Task GetCellData_CsvText_ReturnsValuePresenceAndClassifiedEncoding(string input, CellEncoding expectedEncoding)
     {
         // Arrange
-        string filePath = Path.GetTempFileName();
-        try
-        {
-            await File.WriteAllTextAsync(filePath, $"value,filler\n{input},x\n");
-            SepReader sepReader = await CsvSep.FromFileAsync(filePath);
-            BatchOutputSchema outputSchema = new([new BatchOutputColumn("value", "value")], []);
-            using CsvRecordReader recordReader = new(sepReader, ["value", "filler"], outputSchema);
-            await recordReader.MoveNextAsync(default);
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        await File.WriteAllTextAsync(filePath, $"value,filler\n{input},x\n");
+        SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+        BatchOutputSchema outputSchema = new([new BatchOutputColumn("value", "value")], []);
+        using CsvRecordReader recordReader = new(sepReader, ["value", "filler"], outputSchema);
+        await recordReader.MoveNextAsync(default);
 
-            // Act
-            CellData cell = recordReader.GetCellData(0);
+        // Act
+        CellData cell = recordReader.GetCellData(0);
 
-            // Assert
-            cell.Presence.Should().Be(CellPresence.Value);
-            cell.Encoding.Should().Be(expectedEncoding);
-            cell.Value.ToString().Should().Be(input);
-        }
-        finally
-        {
-            File.Delete(filePath);
-        }
+        // Assert
+        cell.Presence.Should().Be(CellPresence.Value);
+        cell.Encoding.Should().Be(expectedEncoding);
+        cell.Value.ToString().Should().Be(input);
     }
 
     // The caller resolves blank header cells to generated names; the reader must map through them.
@@ -53,61 +48,49 @@ public sealed class CsvRecordReaderTests
     public async Task GetCellData_BlankHeaderColumn_ReturnsValueByResolvedColumnName(string header)
     {
         // Arrange
-        string filePath = Path.GetTempFileName();
-        try
-        {
-            await File.WriteAllTextAsync(filePath, $"{header}\n1,2\n");
-            SepReader sepReader = await CsvSep.FromFileAsync(filePath);
-            BatchOutputSchema outputSchema = new([new BatchOutputColumn("Column1", "Column1"), new BatchOutputColumn("a", "a")], []);
-            using CsvRecordReader recordReader = new(sepReader, ["Column1", "a"], outputSchema);
-            (await recordReader.MoveNextAsync(default)).Should().BeTrue();
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        await File.WriteAllTextAsync(filePath, $"{header}\n1,2\n");
+        SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+        BatchOutputSchema outputSchema = new([new BatchOutputColumn("Column1", "Column1"), new BatchOutputColumn("a", "a")], []);
+        using CsvRecordReader recordReader = new(sepReader, ["Column1", "a"], outputSchema);
+        (await recordReader.MoveNextAsync(default)).Should().BeTrue();
 
-            // Act
-            CellData cell0 = recordReader.GetCellData(0);
-            CellData cell1 = recordReader.GetCellData(1);
+        // Act
+        CellData cell0 = recordReader.GetCellData(0);
+        CellData cell1 = recordReader.GetCellData(1);
 
-            // Assert
-            cell0.Value.ToString().Should().Be("1");
-            cell1.Value.ToString().Should().Be("2");
-        }
-        finally
-        {
-            File.Delete(filePath);
-        }
+        // Assert
+        cell0.Value.ToString().Should().Be("1");
+        cell1.Value.ToString().Should().Be("2");
     }
 
     [Fact]
     public async Task GetCellData_MultipleBlankHeaderColumnsAfterNamedColumn_MapsEachByPosition()
     {
         // Arrange
-        string filePath = Path.GetTempFileName();
-        try
-        {
-            await File.WriteAllTextAsync(filePath, "a,, \n1,2,3\n");
-            SepReader sepReader = await CsvSep.FromFileAsync(filePath);
-            BatchOutputSchema outputSchema = new(
-            [
-                new BatchOutputColumn("Column3", "Column3"),
-                new BatchOutputColumn("Column2", "Column2"),
-                new BatchOutputColumn("a", "a"),
-            ], []);
-            using CsvRecordReader recordReader = new(sepReader, ["a", "Column2", "Column3"], outputSchema);
-            (await recordReader.MoveNextAsync(default)).Should().BeTrue();
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        await File.WriteAllTextAsync(filePath, "a,, \n1,2,3\n");
+        SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+        BatchOutputSchema outputSchema = new(
+        [
+            new BatchOutputColumn("Column3", "Column3"),
+            new BatchOutputColumn("Column2", "Column2"),
+            new BatchOutputColumn("a", "a"),
+        ], []);
+        using CsvRecordReader recordReader = new(sepReader, ["a", "Column2", "Column3"], outputSchema);
+        (await recordReader.MoveNextAsync(default)).Should().BeTrue();
 
-            // Act
-            CellData cell0 = recordReader.GetCellData(0);
-            CellData cell1 = recordReader.GetCellData(1);
-            CellData cell2 = recordReader.GetCellData(2);
+        // Act
+        CellData cell0 = recordReader.GetCellData(0);
+        CellData cell1 = recordReader.GetCellData(1);
+        CellData cell2 = recordReader.GetCellData(2);
 
-            // Assert
-            cell0.Value.ToString().Should().Be("3");
-            cell1.Value.ToString().Should().Be("2");
-            cell2.Value.ToString().Should().Be("1");
-        }
-        finally
-        {
-            File.Delete(filePath);
-        }
+        // Assert
+        cell0.Value.ToString().Should().Be("3");
+        cell1.Value.ToString().Should().Be("2");
+        cell2.Value.ToString().Should().Be("1");
     }
 
     // The CLI must keep rejecting rows whose column count differs from the header.
@@ -115,50 +98,38 @@ public sealed class CsvRecordReaderTests
     public async Task MoveNextAsync_WithMismatchedColumnCount_ThrowsInvalidDataException()
     {
         // Arrange
-        string filePath = Path.GetTempFileName();
-        try
-        {
-            await File.WriteAllTextAsync(filePath, "value,filler\nhello\n");
-            SepReader sepReader = await CsvSep.FromFileAsync(filePath);
-            BatchOutputSchema outputSchema = new([new BatchOutputColumn("value", "value")], []);
-            using CsvRecordReader recordReader = new(sepReader, ["value", "filler"], outputSchema);
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        await File.WriteAllTextAsync(filePath, "value,filler\nhello\n");
+        SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+        BatchOutputSchema outputSchema = new([new BatchOutputColumn("value", "value")], []);
+        using CsvRecordReader recordReader = new(sepReader, ["value", "filler"], outputSchema);
 
-            // Act - Sep enforces the header column count on the first data row
-            Func<Task<bool>> act = () => recordReader.MoveNextAsync(default).AsTask();
+        // Act - Sep enforces the header column count on the first data row
+        Func<Task<bool>> act = () => recordReader.MoveNextAsync(default).AsTask();
 
-            // Assert
-            await act.Should().ThrowAsync<InvalidDataException>();
-        }
-        finally
-        {
-            File.Delete(filePath);
-        }
+        // Assert
+        await act.Should().ThrowAsync<InvalidDataException>();
     }
 
     [Fact]
     public async Task ThrowIfDisposed_AfterDispose_ThrowsWithConcreteTypeName()
     {
         // Arrange
-        string filePath = Path.GetTempFileName();
-        try
-        {
-            await File.WriteAllTextAsync(filePath, "value\nhello\n");
-            SepReader sepReader = await CsvSep.FromFileAsync(filePath);
-            BatchOutputSchema outputSchema = new([new BatchOutputColumn("value", "value")], []);
-            CsvRecordReader recordReader = new(sepReader, ["value"], outputSchema);
-            recordReader.Dispose();
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        await File.WriteAllTextAsync(filePath, "value\nhello\n");
+        SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+        BatchOutputSchema outputSchema = new([new BatchOutputColumn("value", "value")], []);
+        CsvRecordReader recordReader = new(sepReader, ["value"], outputSchema);
+        recordReader.Dispose();
 
-            // Act
-            Action act = () => recordReader.ThrowIfDisposed();
+        // Act
+        Action act = () => recordReader.ThrowIfDisposed();
 
-            // Assert
-            ObjectDisposedException exception = act.Should().Throw<ObjectDisposedException>().Which;
-            exception.ObjectName.Should().Be(typeof(CsvRecordReader).FullName);
-        }
-        finally
-        {
-            File.Delete(filePath);
-        }
+        // Assert
+        ObjectDisposedException exception = act.Should().Throw<ObjectDisposedException>().Which;
+        exception.ObjectName.Should().Be(typeof(CsvRecordReader).FullName);
     }
 
     private static BatchOutputSchema BuildOutputSchema(int filterColumnIndex, FilterOperator op, string value) =>
@@ -168,71 +139,53 @@ public sealed class CsvRecordReaderTests
     public async Task EvaluateFilters_FilterColumnBeyondCurrentRowColCount_ReturnsFalse()
     {
         // Arrange
-        string filePath = Path.GetTempFileName();
-        try
-        {
-            await File.WriteAllTextAsync(filePath, "value,filler\nhello,x\n");
-            SepReader sepReader = await CsvSep.FromFileAsync(filePath);
-            using CsvRecordReader recordReader = new(sepReader, ["value", "filler"], BuildOutputSchema(5, FilterOperator.Equals, "hello"));
-            await recordReader.MoveNextAsync(default);
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        await File.WriteAllTextAsync(filePath, "value,filler\nhello,x\n");
+        SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+        using CsvRecordReader recordReader = new(sepReader, ["value", "filler"], BuildOutputSchema(5, FilterOperator.Equals, "hello"));
+        await recordReader.MoveNextAsync(default);
 
-            // Act
-            bool result = recordReader.EvaluateFilters();
+        // Act
+        bool result = recordReader.EvaluateFilters();
 
-            // Assert
-            result.Should().BeFalse();
-        }
-        finally
-        {
-            File.Delete(filePath);
-        }
+        // Assert
+        result.Should().BeFalse();
     }
 
     [Fact]
     public async Task EvaluateFilters_MatchingStringFilter_ReturnsTrue()
     {
         // Arrange
-        string filePath = Path.GetTempFileName();
-        try
-        {
-            await File.WriteAllTextAsync(filePath, "value,filler\nhello,x\n");
-            SepReader sepReader = await CsvSep.FromFileAsync(filePath);
-            using CsvRecordReader recordReader = new(sepReader, ["value", "filler"], BuildOutputSchema(0, FilterOperator.Equals, "hello"));
-            await recordReader.MoveNextAsync(default);
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        await File.WriteAllTextAsync(filePath, "value,filler\nhello,x\n");
+        SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+        using CsvRecordReader recordReader = new(sepReader, ["value", "filler"], BuildOutputSchema(0, FilterOperator.Equals, "hello"));
+        await recordReader.MoveNextAsync(default);
 
-            // Act
-            bool result = recordReader.EvaluateFilters();
+        // Act
+        bool result = recordReader.EvaluateFilters();
 
-            // Assert
-            result.Should().BeTrue();
-        }
-        finally
-        {
-            File.Delete(filePath);
-        }
+        // Assert
+        result.Should().BeTrue();
     }
 
     [Fact]
     public async Task EvaluateFilters_NonMatchingStringFilter_ReturnsFalse()
     {
         // Arrange
-        string filePath = Path.GetTempFileName();
-        try
-        {
-            await File.WriteAllTextAsync(filePath, "value,filler\nhello,x\n");
-            SepReader sepReader = await CsvSep.FromFileAsync(filePath);
-            using CsvRecordReader recordReader = new(sepReader, ["value", "filler"], BuildOutputSchema(0, FilterOperator.Equals, "world"));
-            await recordReader.MoveNextAsync(default);
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        await File.WriteAllTextAsync(filePath, "value,filler\nhello,x\n");
+        SepReader sepReader = await CsvSep.FromFileAsync(filePath);
+        using CsvRecordReader recordReader = new(sepReader, ["value", "filler"], BuildOutputSchema(0, FilterOperator.Equals, "world"));
+        await recordReader.MoveNextAsync(default);
 
-            // Act
-            bool result = recordReader.EvaluateFilters();
+        // Act
+        bool result = recordReader.EvaluateFilters();
 
-            // Assert
-            result.Should().BeFalse();
-        }
-        finally
-        {
-            File.Delete(filePath);
-        }
+        // Assert
+        result.Should().BeFalse();
     }
 }

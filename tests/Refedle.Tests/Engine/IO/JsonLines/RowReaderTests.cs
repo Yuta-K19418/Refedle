@@ -1,24 +1,22 @@
 using System.Text;
 using AwesomeAssertions;
 using Refedle.Engine.IO.JsonLines;
+using Refedle.TestHelpers.IO;
 
 namespace Refedle.Tests.Engine.IO.JsonLines;
 
 public sealed partial class RowReaderTests : IDisposable
 {
-    private readonly string _testFilePath;
+    private readonly TempFile _testFile = TempFile.CreateEmpty(".tmp");
     private bool _disposed;
 
-    public RowReaderTests()
-    {
-        _testFilePath = Path.GetTempFileName();
-    }
+    private string _testFilePath => _testFile.Path;
 
     public void Dispose()
     {
         if (!_disposed)
         {
-            File.Delete(_testFilePath);
+            _testFile.Dispose();
             _disposed = true;
         }
     }

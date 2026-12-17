@@ -2,23 +2,15 @@ using System.Text;
 using AwesomeAssertions;
 using Refedle.App.Cli.IO.Json;
 using Refedle.Engine.IO.JsonLines;
+using Refedle.TestHelpers.IO;
 
 namespace Refedle.Tests.App.Cli.IO.Json;
 
 public sealed class JsonLinesBatchSourceReaderTests : IDisposable
 {
-    private readonly List<string> _tempFiles = [];
+    private readonly TempFileCollection _tempFiles = new();
 
-    public void Dispose()
-    {
-        foreach (string path in _tempFiles)
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-    }
+    public void Dispose() => _tempFiles.Dispose();
 
     [Fact]
     public void ReadNextBatch_ReturnsRawLineBytes()
@@ -128,10 +120,8 @@ public sealed class JsonLinesBatchSourceReaderTests : IDisposable
     public void ReadNextBatch_WithUtf8Bom_FirstRecordExcludesTheBom()
     {
         // Arrange — a UTF-8 BOM prefixes the first line and must not appear in its raw bytes.
-        // GetTempFileName would leave its 0-byte tmp file behind, so build the path from a Guid instead.
-        string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.jsonl");
+        string path = _tempFiles.ReservePath(".jsonl");
         File.WriteAllBytes(path, [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes("{\"id\":1}\n{\"id\":2}\n")]);
-        _tempFiles.Add(path);
         using RowReader reader = new(path);
         using JsonLinesBatchSourceReader source = new(reader);
 
@@ -234,9 +224,8 @@ public sealed class JsonLinesBatchSourceReaderTests : IDisposable
 
     private string CreateFile(string content)
     {
-        string path = Path.ChangeExtension(Path.GetTempFileName(), ".jsonl");
+        string path = _tempFiles.ReservePath(".jsonl");
         File.WriteAllText(path, content);
-        _tempFiles.Add(path);
         return path;
     }
 }

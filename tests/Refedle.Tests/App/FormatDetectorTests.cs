@@ -2,11 +2,13 @@ using AwesomeAssertions;
 using Refedle.App;
 using Refedle.Engine;
 using Refedle.Engine.Types;
+using Refedle.TestHelpers.IO;
 
 namespace Refedle.Tests.App;
 
 public sealed class FormatDetectorTests : IDisposable
 {
+    private readonly TempFileCollection _tempFiles = new();
     private readonly string _csvFilePath;
     private readonly string _jsonlFilePath;
     private readonly string _jsonArrayFilePath;
@@ -22,35 +24,21 @@ public sealed class FormatDetectorTests : IDisposable
 
     public FormatDetectorTests()
     {
-        _csvFilePath = Path.ChangeExtension(Path.GetTempFileName(), ".csv");
-        _jsonlFilePath = Path.ChangeExtension(Path.GetTempFileName(), ".jsonl");
-        _jsonArrayFilePath = Path.ChangeExtension(Path.GetTempFileName(), ".json");
-        _unsupportedFilePath = Path.ChangeExtension(Path.GetTempFileName(), ".txt");
-        _emptyFilePath = Path.ChangeExtension(Path.GetTempFileName(), ".csv");
+        _csvFilePath = _tempFiles.ReservePath(".csv");
+        _jsonlFilePath = _tempFiles.ReservePath(".jsonl");
+        _jsonArrayFilePath = _tempFiles.ReservePath(".json");
+        _unsupportedFilePath = _tempFiles.ReservePath(".txt");
+        _emptyFilePath = _tempFiles.ReservePath(".csv");
         _nonExistentFilePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.csv");
-        _jsonObjectFilePath = Path.ChangeExtension(Path.GetTempFileName(), ".json");
-        _jsonObjectWithWhitespacePath = Path.ChangeExtension(Path.GetTempFileName(), ".json");
-        _jsonArrayWithWhitespacePath = Path.ChangeExtension(Path.GetTempFileName(), ".json");
-        _jsonUnknownRootPath = Path.ChangeExtension(Path.GetTempFileName(), ".json");
-        _whitespaceOnlyJsonPath = Path.ChangeExtension(Path.GetTempFileName(), ".json");
-        _jsonObjectWithBomPath = Path.ChangeExtension(Path.GetTempFileName(), ".json");
+        _jsonObjectFilePath = _tempFiles.ReservePath(".json");
+        _jsonObjectWithWhitespacePath = _tempFiles.ReservePath(".json");
+        _jsonArrayWithWhitespacePath = _tempFiles.ReservePath(".json");
+        _jsonUnknownRootPath = _tempFiles.ReservePath(".json");
+        _whitespaceOnlyJsonPath = _tempFiles.ReservePath(".json");
+        _jsonObjectWithBomPath = _tempFiles.ReservePath(".json");
     }
 
-    public void Dispose()
-    {
-        foreach (string? path in new[]
-        {
-            _csvFilePath, _jsonlFilePath, _jsonArrayFilePath, _unsupportedFilePath, _emptyFilePath,
-            _jsonObjectFilePath, _jsonObjectWithWhitespacePath, _jsonArrayWithWhitespacePath,
-            _jsonUnknownRootPath, _whitespaceOnlyJsonPath, _jsonObjectWithBomPath,
-        })
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-    }
+    public void Dispose() => _tempFiles.Dispose();
 
     [Theory]
     [InlineData(null)]

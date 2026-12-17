@@ -5,23 +5,15 @@ using Refedle.Engine;
 using Refedle.Engine.IO.DrillDown;
 using Refedle.Engine.Models;
 using Refedle.Engine.Types;
+using Refedle.TestHelpers.IO;
 
 namespace Refedle.Tests.Engine.IO.DrillDown;
 
 public sealed class FullAggregationSchemaScannerTests : IDisposable
 {
-    private readonly List<string> _tempFiles = [];
+    private readonly TempFileCollection _tempFiles = new();
 
-    public void Dispose()
-    {
-        foreach (string path in _tempFiles)
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-    }
+    public void Dispose() => _tempFiles.Dispose();
 
     [Fact]
     public void Scan_ObjectLeafInEveryRecord_FoldsUnionSchemaInFirstSeenOrder()
@@ -67,12 +59,10 @@ public sealed class FullAggregationSchemaScannerTests : IDisposable
     public void Scan_JsonArrayWithUtf8Bom_FoldsSchemaFromAllRecords()
     {
         // Arrange — a UTF-8 BOM prefixes the root array and must not break element scanning.
-        // GetTempFileName would leave its 0-byte tmp file behind, so build the path from a Guid instead.
-        string file = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.json");
+        string file = _tempFiles.ReservePath(".json");
         File.WriteAllBytes(
             file,
             [0xEF, 0xBB, 0xBF, .. System.Text.Encoding.UTF8.GetBytes("""[{"orders":[{"id":1}]},{"orders":[{"id":2,"note":"x"}]}]""")]);
-        _tempFiles.Add(file);
 
         // Act
         Result<TableSchema> result = FullAggregationSchemaScanner.Scan(file, DataFormat.JsonArray, KeyPath("orders"), CancellationToken.None);
@@ -423,9 +413,8 @@ public sealed class FullAggregationSchemaScannerTests : IDisposable
     public void Scan_JsonLinesWithOnlyUtf8BomAndCancelledToken_ThrowsOperationCanceledException()
     {
         // Arrange — a BOM-only file yields no rows, but the token is checked before that conclusion.
-        string file = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.jsonl");
+        string file = _tempFiles.ReservePath(".jsonl");
         File.WriteAllBytes(file, [0xEF, 0xBB, 0xBF]);
-        _tempFiles.Add(file);
         using CancellationTokenSource cts = new();
         cts.Cancel();
 
@@ -447,9 +436,8 @@ public sealed class FullAggregationSchemaScannerTests : IDisposable
 
     private string CreateRawFile(string content)
     {
-        string path = Path.ChangeExtension(Path.GetTempFileName(), ".json");
+        string path = _tempFiles.ReservePath(".json");
         File.WriteAllText(path, content);
-        _tempFiles.Add(path);
         return path;
     }
 }

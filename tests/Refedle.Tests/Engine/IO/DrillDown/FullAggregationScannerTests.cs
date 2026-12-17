@@ -7,23 +7,15 @@ using Refedle.Engine.IO.DrillDown;
 using Refedle.Engine.IO.Json;
 using Refedle.Engine.Models;
 using Refedle.Engine.Types;
+using Refedle.TestHelpers.IO;
 
 namespace Refedle.Tests.Engine.IO.DrillDown;
 
 public sealed class FullAggregationScannerTests : IDisposable
 {
-    private readonly List<string> _tempFiles = [];
+    private readonly TempFileCollection _tempFiles = new();
 
-    public void Dispose()
-    {
-        foreach (string path in _tempFiles)
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-    }
+    public void Dispose() => _tempFiles.Dispose();
 
     private string CreateTempFile(DataFormat format, params string[] records) =>
         WriteTempFile(format, withUtf8Bom: false, records);
@@ -33,16 +25,15 @@ public sealed class FullAggregationScannerTests : IDisposable
 
     private string CreateJsonLinesFile(string content)
     {
-        string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.jsonl");
+        string path = _tempFiles.ReservePath(".jsonl");
         File.WriteAllText(path, content);
-        _tempFiles.Add(path);
         return path;
     }
 
     private string WriteTempFile(DataFormat format, bool withUtf8Bom, string[] records)
     {
         string extension = format == DataFormat.JsonLines ? ".jsonl" : ".json";
-        string path = Path.ChangeExtension(Path.GetTempFileName(), extension);
+        string path = _tempFiles.ReservePath(extension);
         string content = format == DataFormat.JsonArray
             ? $"[{string.Join(",", records)}]"
             : string.Join("\n", records);
@@ -50,8 +41,6 @@ public sealed class FullAggregationScannerTests : IDisposable
             ? [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(content)]
             : Encoding.UTF8.GetBytes(content);
         File.WriteAllBytes(path, bytes);
-
-        _tempFiles.Add(path);
         return path;
     }
 
@@ -611,11 +600,10 @@ public sealed class FullAggregationScannerTests : IDisposable
     public void Scan_JsonLinesFileWithUtf8Bom_SkipsBomAndParsesFirstLine()
     {
         // Arrange
-        string path = Path.ChangeExtension(Path.GetTempFileName(), ".jsonl");
+        string path = _tempFiles.ReservePath(".jsonl");
         byte[] bom = [0xEF, 0xBB, 0xBF];
         byte[] content = Encoding.UTF8.GetBytes("""{"score":88}""");
         File.WriteAllBytes(path, [.. bom, .. content]);
-        _tempFiles.Add(path);
 
         // Act
         Result<(TableSchema schema, IReadOnlyList<FocusedTableRow> rows)> result = FullAggregationScanner.Scan(path, DataFormat.JsonLines, KeyPath("score"));
@@ -680,13 +668,11 @@ public sealed class FullAggregationScannerTests : IDisposable
             : "[" + padElem + "," + target + "]";
         string extension = format == DataFormat.JsonLines ? ".jsonl" : ".json";
 
-        string path = Path.ChangeExtension(Path.GetTempFileName(), extension);
+        string path = _tempFiles.ReservePath(extension);
         byte[] bytes = withUtf8Bom
             ? [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(content)]
             : Encoding.UTF8.GetBytes(content);
         File.WriteAllBytes(path, bytes);
-
-        _tempFiles.Add(path);
         return (path, targetValue);
     }
 

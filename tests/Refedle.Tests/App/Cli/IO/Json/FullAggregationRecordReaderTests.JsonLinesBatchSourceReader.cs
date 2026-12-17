@@ -192,9 +192,8 @@ public sealed partial class FullAggregationRecordReaderTests
         IReadOnlyList<string> columns,
         IReadOnlyList<FilterSpec> filters)
     {
-        string path = Path.ChangeExtension(Path.GetTempFileName(), ".jsonl");
+        string path = _tempFiles.ReservePath(".jsonl");
         File.WriteAllText(path, string.Join("\n", lines) + "\n");
-        _tempFiles.Add(path);
 
         RowReader rowReader = new(path);
 
