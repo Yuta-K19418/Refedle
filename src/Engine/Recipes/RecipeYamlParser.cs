@@ -21,7 +21,7 @@ internal static class RecipeYamlParser
         RecipeYamlParseState parseState = new(string.Empty, null, null, ParseState.Root, DrillDownKeyPathPresent: false);
         List<IMorphAction> actions = [];
         List<KeyPathSegment> drillDownKeyPath = [];
-        Dictionary<string, string> currentItem = new(StringComparer.Ordinal);
+        Dictionary<string, string> currentItem = [with(StringComparer.Ordinal)];
 
         foreach (string rawLine in yaml.Split('\n'))
         {

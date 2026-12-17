@@ -27,7 +27,7 @@ public sealed record TableSchema
             }
 
             // Validate for duplicate column names using HashSet for O(1) lookup
-            HashSet<string> seen = new(StringComparer.Ordinal);
+            HashSet<string> seen = [with(StringComparer.Ordinal)];
             foreach (ColumnSchema column in value)
             {
                 if (!seen.Add(column.Name))

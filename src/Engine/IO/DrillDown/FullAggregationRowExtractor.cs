@@ -29,9 +29,9 @@ public static class FullAggregationRowExtractor
 
         List<FocusedTableRow> rows = [];
         List<string> keyOrder = [];
-        HashSet<string> keySet = new(StringComparer.Ordinal);
-        Dictionary<string, ColumnType> columnTypes = new(StringComparer.Ordinal);
-        Dictionary<string, int> keyObservedCount = new(StringComparer.Ordinal);
+        HashSet<string> keySet = [with(StringComparer.Ordinal)];
+        Dictionary<string, ColumnType> columnTypes = [with(StringComparer.Ordinal)];
+        Dictionary<string, int> keyObservedCount = [with(StringComparer.Ordinal)];
 
         for (int i = 0; i < recordBatch.Count; i++)
         {

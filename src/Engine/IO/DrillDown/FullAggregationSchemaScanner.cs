@@ -76,9 +76,9 @@ public static class FullAggregationSchemaScanner
 
         List<FocusedTableRow> scratchRows = [];
         List<string> keyOrder = [];
-        HashSet<string> keySet = new(StringComparer.Ordinal);
-        Dictionary<string, ColumnType> columnTypes = new(StringComparer.Ordinal);
-        Dictionary<string, int> keyObservedCount = new(StringComparer.Ordinal);
+        HashSet<string> keySet = [with(StringComparer.Ordinal)];
+        Dictionary<string, ColumnType> columnTypes = [with(StringComparer.Ordinal)];
+        Dictionary<string, int> keyObservedCount = [with(StringComparer.Ordinal)];
 
         int totalRows = 0;
         long recordNumber = 0L;

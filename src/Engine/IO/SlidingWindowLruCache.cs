@@ -37,7 +37,7 @@ public abstract class SlidingWindowLruCache<TRow>
         _indexer = indexer;
         _capacity = capacity;
         _prefetchWindow = prefetchWindow;
-        _cache = new Dictionary<long, LinkedListNode<CacheEntry<TRow>>>(capacity);
+        _cache = [with(capacity)];
         _lruList = new LinkedList<CacheEntry<TRow>>();
     }
 

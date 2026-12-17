@@ -93,7 +93,7 @@ public static class SchemaScanner
             return Results.Success(schema);
         }
 
-        Dictionary<string, ColumnType> columnMap = new(StringComparer.Ordinal);
+        Dictionary<string, ColumnType> columnMap = [with(StringComparer.Ordinal)];
         List<string> keyOrder = [];
 
         foreach (ColumnSchema col in schema.Columns)
@@ -102,7 +102,7 @@ public static class SchemaScanner
             keyOrder.Add(col.Name);
         }
 
-        HashSet<string> observedKeys = new(StringComparer.Ordinal);
+        HashSet<string> observedKeys = [with(StringComparer.Ordinal)];
 
         Result scanResult = ScanLine(lineBytes, columnMap, keyOrder, observedKeys);
         if (scanResult.IsFailure)
@@ -127,7 +127,7 @@ public static class SchemaScanner
         Dictionary<string, ColumnType> columnMap,
         HashSet<string> observedKeys)
     {
-        Dictionary<string, ColumnSchema> updatedColumns = new(StringComparer.Ordinal);
+        Dictionary<string, ColumnSchema> updatedColumns = [with(StringComparer.Ordinal)];
 
         for (int i = 0; i < keyOrder.Count; i++)
         {
@@ -198,9 +198,9 @@ public static class SchemaScanner
     /// <returns>Result containing the seeded TableSchema, or an error if the line is invalid.</returns>
     private static Result<TableSchema> TrySeedSchema(ReadOnlySpan<byte> line)
     {
-        Dictionary<string, ColumnType> columnMap = new(StringComparer.Ordinal);
+        Dictionary<string, ColumnType> columnMap = [with(StringComparer.Ordinal)];
         List<string> keyOrder = [];
-        HashSet<string> observedKeys = new(StringComparer.Ordinal);
+        HashSet<string> observedKeys = [with(StringComparer.Ordinal)];
 
         Result scanResult = ScanLine(line, columnMap, keyOrder, observedKeys);
         if (scanResult.IsFailure)

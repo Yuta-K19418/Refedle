@@ -88,13 +88,13 @@ public static class DrillDownSchemaExtractor
     private static Result<TableSchema> BuildSchema(List<JsonRawBytes> childRawValues, DataFormat format)
     {
         List<string> keyOrder = [];
-        HashSet<string> keySet = new(StringComparer.Ordinal);
-        Dictionary<string, ColumnType> columnTypes = new(StringComparer.Ordinal);
-        Dictionary<string, int> keyObservedCount = new(StringComparer.Ordinal);
+        HashSet<string> keySet = [with(StringComparer.Ordinal)];
+        Dictionary<string, ColumnType> columnTypes = [with(StringComparer.Ordinal)];
+        Dictionary<string, int> keyObservedCount = [with(StringComparer.Ordinal)];
 
         foreach (JsonRawBytes childBytes in childRawValues)
         {
-            HashSet<string> observedKeys = new(StringComparer.Ordinal);
+            HashSet<string> observedKeys = [with(StringComparer.Ordinal)];
             SchemaScanner.ScanObject(childBytes.Span, keyOrder, keySet, columnTypes, observedKeys);
             SchemaScanner.IncrementObservationCounts(observedKeys, keyObservedCount);
         }
