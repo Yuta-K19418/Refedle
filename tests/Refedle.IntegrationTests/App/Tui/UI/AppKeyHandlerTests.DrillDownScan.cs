@@ -139,18 +139,22 @@ public sealed partial class AppKeyHandlerTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task KeyDown_WithBackspaceAndDialogOnTopDuringDrillDownScan_DoesNotCancel(bool useFileDialog)
+    [InlineData("ActionMenu")]
+    [InlineData("OpenDialog")]
+    public async Task KeyDown_WithBackspaceAndDialogOnTopDuringDrillDownScan_DoesNotCancel(string dialogKind)
     {
         // Arrange
+        Dictionary<string, Func<Runnable>> dialogFactories = new()
+        {
+            ["ActionMenu"] = () => new ActionMenuDialog(["DrillDown"], _ => { }),
+            ["OpenDialog"] = () => new OpenDialog(),
+        };
         using TempFileCollection tempFiles = new();
         using PendingDrillDownScanFixture fixture = new(tempFiles);
         using AppKeyHandler handler = CreateSubscribedHandler(fixture);
-        using ActionMenuDialog actionMenu = new(["DrillDown"], _ => { });
-        using OpenDialog openDialog = new();
+        using Runnable dialog = dialogFactories[dialogKind]();
         fixture.App.StopAfterFirstIteration = true;
-        SessionToken? session = useFileDialog ? fixture.App.Begin(openDialog) : fixture.App.Begin(actionMenu);
+        SessionToken? session = fixture.App.Begin(dialog);
         // Subscribed after the handler, so it sees whether the handler consumed the key
         bool? consumedByHandler = null;
         fixture.App.Keyboard.KeyDown += (_, key) => consumedByHandler = key.Handled;

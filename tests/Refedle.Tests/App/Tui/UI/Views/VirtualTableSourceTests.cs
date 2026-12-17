@@ -81,7 +81,8 @@ public sealed class VirtualTableSourceTests : IDisposable
     public void Indexer_AfterReadFailure_ReturnsEmptyStringWithoutConsultingCache()
     {
         // Arrange - row 0 is cached by the first window; row 90 sits in a later window that fails
-        IEnumerable<string> lines = Enumerable.Range(0, 100).Select(static i => i == 90 ? "bad" : $"val{i},x");
+        static string Row(int i) => $"val{i},x";
+        IEnumerable<string> lines = [.. Enumerable.Range(0, 90).Select(Row), "bad", .. Enumerable.Range(91, 9).Select(Row)];
         File.WriteAllText(_testFilePath, "col1,col2\n" + string.Join('\n', lines));
         DataRowIndexer indexer = new(_testFilePath);
         indexer.BuildIndex();

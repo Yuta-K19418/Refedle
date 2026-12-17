@@ -6,6 +6,7 @@ using Refedle.App.Tui.UI.Views;
 using Refedle.App.Tui.Workers;
 using Refedle.Engine.IO.DrillDown;
 using Refedle.Engine.Types;
+using Refedle.TestHelpers.App.Tui;
 using Refedle.TestHelpers.App.Tui.UI;
 using Refedle.TestHelpers.App.Tui.Workers.Schema;
 using Terminal.Gui.App;
@@ -59,9 +60,7 @@ public sealed partial class ViewManagerTests
         Task scan = fixture.StartScanAsync("user");
         fixture.ResumeScan();
         await scan;
-        ViewMode? previousMode = fixture.State.TryGetDrillDown(out DrillDownState? drillDown)
-            ? drillDown.PreviousMode
-            : null;
+        ViewMode? previousMode = fixture.State.GetDrillDownOrNull()?.PreviousMode;
 
         // Act
         fixture.ViewManager.ReturnFromDrillDown();

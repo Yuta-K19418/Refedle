@@ -25,6 +25,7 @@ using Terminal.Gui.Drawing;
 using Terminal.Gui.Input;
 using Terminal.Gui.ViewBase;
 using Terminal.Gui.Views;
+using static Refedle.IntegrationTests.App.Tui.UI.PlaceholderViewText;
 using static Refedle.IntegrationTests.App.Tui.UI.TestSchemas;
 
 namespace Refedle.IntegrationTests.App.Tui.UI;
@@ -92,6 +93,21 @@ public sealed class FileDialogHandlerTests : IDisposable
                 }
 
                 dialog.InvokeCommand(Command.Accept);
+                app.Iteration -= handler;
+            }
+        };
+        app.Iteration += handler;
+    }
+
+    /// <summary>Inspects the first open dialog when it becomes the active runnable view.</summary>
+    private static void InspectFirstOpenDialog(IApplication app, Action<OpenDialog> inspect)
+    {
+        EventHandler<EventArgs<IApplication?>>? handler = null;
+        handler = (_, _) =>
+        {
+            if (app.TopRunnableView is OpenDialog dialog)
+            {
+                inspect(dialog);
                 app.Iteration -= handler;
             }
         };
@@ -946,7 +962,7 @@ public sealed class FileDialogHandlerTests : IDisposable
         (ViewMode mode, Type? viewType, string? errorText) = await session.InvokeAsync((_, ctx) =>
         {
             View? view = ctx.ViewManager.GetCurrentView();
-            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            string? text = PlaceholderTextOrNull(view);
             return Task.FromResult((ctx.State.CurrentMode, view?.GetType(), text));
         });
 
@@ -974,7 +990,7 @@ public sealed class FileDialogHandlerTests : IDisposable
         (ViewMode mode, Type? viewType, string? errorText) = await session.InvokeAsync((_, ctx) =>
         {
             View? view = ctx.ViewManager.GetCurrentView();
-            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            string? text = PlaceholderTextOrNull(view);
             return Task.FromResult((ctx.State.CurrentMode, view?.GetType(), text));
         });
 
@@ -1002,7 +1018,7 @@ public sealed class FileDialogHandlerTests : IDisposable
         (ViewMode mode, Type? viewType, string? errorText) = await session.InvokeAsync((_, ctx) =>
         {
             View? view = ctx.ViewManager.GetCurrentView();
-            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            string? text = PlaceholderTextOrNull(view);
             return Task.FromResult((ctx.State.CurrentMode, view?.GetType(), text));
         });
 
@@ -1143,7 +1159,7 @@ public sealed class FileDialogHandlerTests : IDisposable
         (ViewMode mode, bool isPlaceholder, string? errorText) = await session.InvokeAsync((_, ctx) =>
         {
             View? view = ctx.ViewManager.GetCurrentView();
-            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            string? text = PlaceholderTextOrNull(view);
             return Task.FromResult((ctx.State.CurrentMode, view is PlaceholderView, text));
         });
 
@@ -1183,7 +1199,7 @@ public sealed class FileDialogHandlerTests : IDisposable
         (ViewMode mode, bool isPlaceholder, string? errorText) = await session.InvokeAsync((_, ctx) =>
         {
             View? view = ctx.ViewManager.GetCurrentView();
-            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            string? text = PlaceholderTextOrNull(view);
             return Task.FromResult((ctx.State.CurrentMode, view is PlaceholderView, text));
         });
 
@@ -1225,7 +1241,7 @@ public sealed class FileDialogHandlerTests : IDisposable
         (ViewMode mode, bool isPlaceholder, string? errorText) = await session.InvokeAsync((_, ctx) =>
         {
             View? view = ctx.ViewManager.GetCurrentView();
-            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            string? text = PlaceholderTextOrNull(view);
             return Task.FromResult((ctx.State.CurrentMode, view is PlaceholderView, text));
         });
 
@@ -1277,7 +1293,7 @@ public sealed class FileDialogHandlerTests : IDisposable
         (ViewMode mode, Type? viewType, string? errorText) = await session.InvokeAsync((_, ctx) =>
         {
             View? view = ctx.ViewManager.GetCurrentView();
-            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            string? text = PlaceholderTextOrNull(view);
             return Task.FromResult((ctx.State.CurrentMode, view?.GetType(), text));
         });
 
@@ -1326,7 +1342,7 @@ public sealed class FileDialogHandlerTests : IDisposable
         (ViewMode mode, Type? viewType, string? errorText) = await session.InvokeAsync((_, ctx) =>
         {
             View? view = ctx.ViewManager.GetCurrentView();
-            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            string? text = PlaceholderTextOrNull(view);
             return Task.FromResult((ctx.State.CurrentMode, view?.GetType(), text));
         });
 
@@ -1356,7 +1372,7 @@ public sealed class FileDialogHandlerTests : IDisposable
         (ViewMode mode, bool isPlaceholder, string? placeholderText) = await session.InvokeAsync((_, ctx) =>
         {
             View? view = ctx.ViewManager.GetCurrentView();
-            string? text = view is PlaceholderView placeholderView ? placeholderView.Text : null;
+            string? text = PlaceholderTextOrNull(view);
             return Task.FromResult((ctx.State.CurrentMode, view is PlaceholderView, text));
         });
 
@@ -1448,18 +1464,12 @@ public sealed class FileDialogHandlerTests : IDisposable
         // Act
         await session.InvokeAsync((app, ctx) =>
         {
-            EventHandler<EventArgs<IApplication?>>? inspect = null;
-            inspect = (_, _) =>
+            InspectFirstOpenDialog(app, dialog =>
             {
-                if (app.TopRunnableView is OpenDialog dialog)
-                {
-                    hasSelector = dialog.SubViews.OfType<OptionSelector>().Any();
-                    dialog.Path = _jsonLinesFile;
-                    dialog.InvokeCommand(Command.Accept);
-                    app.Iteration -= inspect;
-                }
-            };
-            app.Iteration += inspect;
+                hasSelector = dialog.SubViews.OfType<OptionSelector>().Any();
+                dialog.Path = _jsonLinesFile;
+                dialog.InvokeCommand(Command.Accept);
+            });
             return ctx.Handler.ShowAsync();
         });
 
@@ -1511,20 +1521,14 @@ public sealed class FileDialogHandlerTests : IDisposable
         // Act
         await session.InvokeAsync((app, ctx) =>
         {
-            EventHandler<EventArgs<IApplication?>>? inspect = null;
-            inspect = (_, _) =>
+            InspectFirstOpenDialog(app, dialog =>
             {
-                if (app.TopRunnableView is OpenDialog dialog)
-                {
-                    dialog.Layout();
-                    View list = dialog.SubViews.Single(v => v.Id == "_tableViewContainer");
-                    View selector = dialog.SubViews.OfType<OptionSelector>().Single();
-                    selectorBelowList = selector.Frame.Y >= list.Frame.Y + list.Frame.Height;
-                    app.RequestStop();
-                    app.Iteration -= inspect;
-                }
-            };
-            app.Iteration += inspect;
+                dialog.Layout();
+                View list = dialog.SubViews.Single(v => v.Id == "_tableViewContainer");
+                View selector = dialog.SubViews.OfType<OptionSelector>().Single();
+                selectorBelowList = selector.Frame.Y >= list.Frame.Y + list.Frame.Height;
+                app.RequestStop();
+            });
             return ctx.Handler.ShowAsync();
         });
 
