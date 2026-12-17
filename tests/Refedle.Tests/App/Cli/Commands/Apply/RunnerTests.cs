@@ -84,6 +84,28 @@ public sealed partial class RunnerTests : IDisposable
         output.Should().Contain("Charlie");
     }
 
+    [Theory]
+    [InlineData(",a")]
+    [InlineData(" ,a")]
+    public async Task RunAsync_CsvToCsv_WithBlankHeaderColumn_WritesValueUnderGeneratedName(string header)
+    {
+        // Arrange
+        string inputFile = CreateTestFile("input.csv", $"{header}\n1,2\n");
+        string recipeFile = CreateTestFile("recipe.yaml", "name: Empty\nactions: []");
+        string outputFile = Path.Combine(_testDir, "output.csv");
+        Arguments args = new() { InputFile = inputFile, RecipeFile = recipeFile, OutputFile = outputFile };
+        TestAppLogger logger = new();
+
+        // Act
+        ExitCode exitCode = await Runner.RunAsync(args, logger, new GeneratedFormatDispatcher(), new TempOutputPathProvider(), new TestStatusReporter());
+
+        // Assert
+        exitCode.Should().Be(ExitCode.Success);
+        logger.Errors.Count.Should().Be(0);
+        string[] lines = await File.ReadAllLinesAsync(outputFile);
+        lines.Should().Equal("Column1,a", "1,2");
+    }
+
     [Fact]
     public async Task RunAsync_CsvToCsv_WithRenameAction_WritesRenamedHeader()
     {

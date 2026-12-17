@@ -12,15 +12,23 @@ internal struct CsvRecordReader : IRecordReader
     private SepReader? _reader;
     private bool _disposed;
 
-    public CsvRecordReader(SepReader reader, BatchOutputSchema outputSchema)
+    /// <param name="reader">Sep reader over the input file.</param>
+    /// <param name="inputColumnNames">
+    /// Resolved column names in file column order. Used instead of the raw header, which
+    /// does not carry the names given to blank header cells.
+    /// </param>
+    /// <param name="outputSchema">Columns and filters to apply.</param>
+    public CsvRecordReader(
+        SepReader reader,
+        IReadOnlyList<string> inputColumnNames,
+        BatchOutputSchema outputSchema)
     {
         _reader = reader;
 
-        SepReaderHeader header = _reader.Header;
         Dictionary<string, int> sourceNameToIndex = new(StringComparer.Ordinal);
-        for (int i = 0; i < header.ColNames.Count; i++)
+        for (int i = 0; i < inputColumnNames.Count; i++)
         {
-            sourceNameToIndex[header.ColNames[i]] = i;
+            sourceNameToIndex[inputColumnNames[i]] = i;
         }
 
         _outputToSourceIndexMap = new int[outputSchema.Columns.Count];
