@@ -75,17 +75,16 @@ public sealed class ColumnNameScannerTests : IDisposable
     }
 
     [Fact]
-    public void ScanColumnNames_WithDuplicateHeaderNames_ThrowsArgumentException()
+    public void ScanColumnNames_WithDuplicateHeaderNames_ThrowsInvalidOperationException()
     {
-        // Arrange — Sep itself rejects exact duplicate header names at FromFile time, before
-        // ScanColumnNames' own uniqueness check runs (same behavior as the old IncrementalSchemaScanner path).
+        // Arrange
         File.WriteAllText(_testFilePath, "name,age,name\nAlice,30,NYC");
 
         // Act
         Action act = () => ColumnNameScanner.ScanColumnNames(_testFilePath);
 
         // Assert
-        act.Should().Throw<ArgumentException>().WithMessage("*'name'*");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*'name'*");
     }
 
     [Fact]
@@ -121,5 +120,96 @@ public sealed class ColumnNameScannerTests : IDisposable
         // Assert
         // Expected: say "hi", other
         names.Should().Equal(["say \"hi\"", "other"]);
+    }
+
+    [Fact]
+    public void ScanColumnNames_WithTwoBlankHeaderCells_AutoNamesEachColumn()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, ",,a\n1,2,3");
+
+        // Act
+        IReadOnlyList<string> names = ColumnNameScanner.ScanColumnNames(_testFilePath);
+
+        // Assert
+        names.Should().Equal(["Column1", "Column2", "a"]);
+    }
+
+    [Fact]
+    public void ScanColumnNames_WithTwoWhitespaceOnlyHeaderCells_AutoNamesEachColumn()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, " , ,a\n1,2,3");
+
+        // Act
+        IReadOnlyList<string> names = ColumnNameScanner.ScanColumnNames(_testFilePath);
+
+        // Assert
+        names.Should().Equal(["Column1", "Column2", "a"]);
+    }
+
+    [Fact]
+    public void ScanColumnNames_WithThreeBlankHeaderCells_AutoNamesEachColumn()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, ",,\n1,2,3");
+
+        // Act
+        IReadOnlyList<string> names = ColumnNameScanner.ScanColumnNames(_testFilePath);
+
+        // Assert
+        names.Should().Equal(["Column1", "Column2", "Column3"]);
+    }
+
+    [Fact]
+    public void ScanColumnNames_WithEmptyFile_ReturnsEmptyList()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, string.Empty);
+
+        // Act
+        IReadOnlyList<string> names = ColumnNameScanner.ScanColumnNames(_testFilePath);
+
+        // Assert
+        names.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ScanColumnNames_WithLeadingBlankLine_ReturnsSingleAutoNamedColumn()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, "\n");
+
+        // Act
+        IReadOnlyList<string> names = ColumnNameScanner.ScanColumnNames(_testFilePath);
+
+        // Assert
+        names.Should().Equal(["Column1"]);
+    }
+
+    [Fact]
+    public void ScanColumnNames_WithLeadingBlankLineFollowedByMultiColumnRow_ReturnsFirstRowNamesOnly()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, "\na,b\n1,2\n");
+
+        // Act
+        IReadOnlyList<string> names = ColumnNameScanner.ScanColumnNames(_testFilePath);
+
+        // Assert
+        names.Should().Equal(["Column1"]);
+    }
+
+    [Fact]
+    public void ScanColumnNames_WithMixedExplicitDuplicateAndBlank_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, "a,,a\n1,2,3");
+
+        // Act
+        Action act = () => ColumnNameScanner.ScanColumnNames(_testFilePath);
+
+        // Assert
+        act.Should().Throw<InvalidOperationException>().WithMessage("*'a'*");
     }
 }

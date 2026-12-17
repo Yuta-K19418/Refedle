@@ -1,4 +1,3 @@
-using System.Globalization;
 using nietras.SeparatedValues;
 using Refedle.Engine;
 using Refedle.Engine.IO.Csv;
@@ -80,26 +79,12 @@ internal sealed class IncrementalSchemaScanner(string filePath) : IncrementalSch
     {
         using SepReader reader = CsvSep.FromFile(FilePath);
 
-        // Header column names are automatically available
-        SepReaderHeader header = reader.Header;
-        if (header.ColNames.Count == 0)
+        string[] columnNames = CsvColumnNames.ReadFrom(reader);
+        if (columnNames.Length == 0)
         {
             throw new InvalidOperationException("CSV file has no columns.");
         }
 
-        // Process column names
-        string[] processedNames = new string[header.ColNames.Count];
-        for (int i = 0; i < header.ColNames.Count; i++)
-        {
-            string columnName = header.ColNames[i];
-            if (string.IsNullOrWhiteSpace(columnName))
-            {
-                columnName = string.Create(CultureInfo.InvariantCulture, $"Column{i + 1}");
-            }
-
-            processedNames[i] = columnName;
-        }
-
-        return processedNames;
+        return columnNames;
     }
 }

@@ -643,4 +643,144 @@ public sealed class DataRowReaderTests : IDisposable
         // Assert - The active enumeration's dedicated stream is still open
         act.Should().Throw<IOException>();
     }
+
+    [Fact]
+    public void EnumerateRows_WithBlankHeaderCells_ReturnsDataRowsWithoutHeader()
+    {
+        // Arrange
+        string csvContent = ",,a\n1,2,3\n4,5,6\n";
+        File.WriteAllText(_testFilePath, csvContent);
+        using DataRowReader reader = new(_testFilePath, columnCount: 3);
+
+        // Act
+        List<CsvDataRow> rows = [.. reader.EnumerateRows(rowsToSkip: 0)];
+
+        // Assert
+        rows.Count.Should().Be(2);
+        ToStringArray(rows[0]).Should().Equal(["1", "2", "3"]);
+        ToStringArray(rows[1]).Should().Equal(["4", "5", "6"]);
+    }
+
+    [Fact]
+    public void EnumerateRows_WithRowsToSkip_SkipsHeaderThenSkipsDataRows()
+    {
+        // Arrange
+        string csvContent = "a,b\n1,2\n3,4\n5,6\n";
+        File.WriteAllText(_testFilePath, csvContent);
+        using DataRowReader reader = new(_testFilePath, columnCount: 2);
+
+        // Act
+        List<CsvDataRow> rows = [.. reader.EnumerateRows(rowsToSkip: 2)];
+
+        // Assert
+        rows.Count.Should().Be(1);
+        ToStringArray(rows[0]).Should().Equal(["5", "6"]);
+    }
+
+    [Fact]
+    public void EnumerateRows_WithEmptyFile_ReturnsNoRows()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, string.Empty);
+        using DataRowReader reader = new(_testFilePath, columnCount: 1);
+
+        // Act
+        List<CsvDataRow> rows = [.. reader.EnumerateRows(rowsToSkip: 0)];
+
+        // Assert
+        rows.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void EnumerateRows_WithHeaderOnlyFile_ReturnsNoRows()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, "a,b\n");
+        using DataRowReader reader = new(_testFilePath, columnCount: 2);
+
+        // Act
+        List<CsvDataRow> rows = [.. reader.EnumerateRows(rowsToSkip: 0)];
+
+        // Assert
+        rows.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void EnumerateRows_WithHeaderOnlyFileAndRowsToSkip_ReturnsNoRows()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, "a,b\n");
+        using DataRowReader reader = new(_testFilePath, columnCount: 2);
+
+        // Act
+        List<CsvDataRow> rows = [.. reader.EnumerateRows(rowsToSkip: 1)];
+
+        // Assert
+        rows.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void EnumerateRows_WithRowColumnCountDifferentFromHeader_ThrowsInvalidDataException()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, "a,b\n1,2,3\n");
+        using DataRowReader reader = new(_testFilePath, columnCount: 2);
+
+        // Act
+        Func<List<CsvDataRow>> act = () => [.. reader.EnumerateRows(rowsToSkip: 0)];
+
+        // Assert
+        act.Should().Throw<InvalidDataException>();
+    }
+
+    [Theory]
+    [InlineData("\na,b\n1,2\n")]
+    [InlineData("\r\na,b\r\n1,2\r\n")]
+    public void EnumerateRows_WithLeadingBlankLineFollowedByWiderRow_ThrowsInvalidDataException(string csvContent)
+    {
+        // Arrange - A leading blank line resolves to one column; Sep rejects the wider second row
+        // and EnumerateRows rethrows Sep's exception as-is, so only its type is checked.
+        File.WriteAllText(_testFilePath, csvContent);
+        using DataRowReader reader = new(_testFilePath, columnCount: 1);
+
+        // Act
+        Func<List<CsvDataRow>> act = () => [.. reader.EnumerateRows(rowsToSkip: 0)];
+
+        // Assert
+        act.Should().Throw<InvalidDataException>();
+    }
+
+    [Fact]
+    public void EnumerateRows_WithQuotedNewlineInHeader_SkipsWholeHeaderRecord()
+    {
+        // Arrange - The header cell "a\nb" contains a quoted newline, so the header spans
+        // two physical lines; the first data row must still be read after the whole record
+        string csvContent = "\"a\nb\",c\n1,2\n3,4\n";
+        File.WriteAllText(_testFilePath, csvContent);
+        using DataRowReader reader = new(_testFilePath, columnCount: 2);
+
+        // Act
+        List<CsvDataRow> rows = [.. reader.EnumerateRows(rowsToSkip: 0)];
+
+        // Assert
+        rows.Count.Should().Be(2);
+        ToStringArray(rows[0]).Should().Equal(["1", "2"]);
+        ToStringArray(rows[1]).Should().Equal(["3", "4"]);
+    }
+
+    [Fact]
+    public void EnumerateRows_WithQuotedNewlineInHeaderAndRowsToSkip_SkipsHeaderThenDataRow()
+    {
+        // Arrange
+        string csvContent = "\"a\nb\",c\n1,2\n3,4\n";
+        File.WriteAllText(_testFilePath, csvContent);
+        using DataRowReader reader = new(_testFilePath, columnCount: 2);
+
+        // Act
+        List<CsvDataRow> rows = [.. reader.EnumerateRows(rowsToSkip: 1)];
+
+        // Assert
+        rows.Count.Should().Be(1);
+        ToStringArray(rows[0]).Should().Equal(["3", "4"]);
+    }
 }
