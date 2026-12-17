@@ -10,7 +10,11 @@ namespace Refedle.App.Cli.Parsing;
 /// (<c>--output</c> is optional when <c>--dry-run</c> is present).
 /// Unknown flags are rejected.
 /// </summary>
+// Allowed exception: the private nested ArgumentsParseResult lives in its own file.
+// Suppressed per line: a GlobalSuppressions entry for the type would also hide its other MA0240 diagnostics.
+#pragma warning disable MA0240
 internal static partial class ArgumentParser
+#pragma warning restore MA0240
 {
     private const string InputFlag = "--input";
     private const string RecipeFlag = "--recipe";
