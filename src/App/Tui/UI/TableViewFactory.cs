@@ -10,13 +10,6 @@ using Terminal.Gui.Views;
 namespace Refedle.App.Tui.UI;
 
 /// <summary>
-/// A constructed table view together with the (possibly transformed) source it displays.
-/// </summary>
-/// <param name="View">The table view.</param>
-/// <param name="Source">The source behind the view, before paging and width stabilizing.</param>
-internal readonly record struct TableViewResult(MorphTableView View, IExtendedTableSource Source);
-
-/// <summary>
 /// Builds the table sources and views for CSV, JSON Lines and FocusedTable modes.
 /// </summary>
 /// <param name="state">The application state that holds the Action Stack and session token.</param>

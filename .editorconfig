@@ -372,6 +372,10 @@ dotnet_diagnostic.IDE1006.severity = warning
 dotnet_analyzer_diagnostic.category-Trimming.severity = warning
 dotnet_analyzer_diagnostic.category-AOT.severity = warning
 
+# MA0048 (file name must match type name). Set here rather than in
+# MeziantouAnalyzer.globalconfig so that it also covers src/Generators.
+dotnet_diagnostic.MA0048.severity = warning
+
 # Test files
 [tests/**/*.cs]
 
