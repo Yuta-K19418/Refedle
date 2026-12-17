@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Numerics;
 using Refedle.Engine.IO;
 using Refedle.Engine.Models.Actions;
 using Refedle.Engine.Types;
@@ -16,13 +17,16 @@ public static class FilterEvaluator
     /// <summary>
     /// Evaluates a single filter condition against a raw cell value represented as a
     /// <see cref="ReadOnlySpan{T}"/> of <see cref="char"/>.
-    /// String operators compare the text as written, ignoring case. Other operators parse
-    /// <paramref name="rawValue"/> and <see cref="FilterSpec.Value"/> as directed by
-    /// <see cref="FilterSpec.ComparisonType"/>; on parse failure the row is excluded, and
-    /// they always return <see langword="false"/> for <see cref="ComparisonType.Text"/>.
+    /// For <see cref="ComparisonType.Text"/>, substring operators, <see cref="FilterOperator.Equals"/> and
+    /// <see cref="FilterOperator.NotEquals"/> compare the text as written, ignoring case. Otherwise
+    /// <paramref name="rawValue"/> and <see cref="FilterSpec.Value"/> are parsed as directed by
+    /// <see cref="FilterSpec.ComparisonType"/>; a row that cannot be parsed is excluded, even for
+    /// <see cref="FilterOperator.NotEquals"/>. An operator that the comparison type does not support
+    /// (ordering for Text, substring otherwise, once both sides parse) throws <see cref="UnreachableException"/>.
     /// Numeric comparison resolves per row to <see cref="ColumnType.WholeNumber"/> only when
     /// both the row value and the threshold parse as whole numbers; otherwise it falls back to
     /// <see cref="ColumnType.FloatingPoint"/> so a mixed integer/decimal pair still compares.
+    /// A row value of NaN is excluded from numeric comparison. Timestamps compare as instants.
     /// </summary>
     public static bool EvaluateFilter(ReadOnlySpan<char> rawValue, FilterSpec spec)
     {
@@ -48,26 +52,16 @@ public static class FilterEvaluator
         ReadOnlySpan<char> specValue,
         ColumnType columnType)
     {
-        if (IsStringOperator(op))
-        {
-            return EvaluateStringOperator(rawValue, specValue, op);
-        }
-
-        // Numeric/Timestamp comparison operators
         return columnType switch
         {
+            ColumnType.Text => EvaluateStringOperator(rawValue, specValue, op),
             ColumnType.WholeNumber => EvaluateNumericLong(rawValue, specValue, op),
             ColumnType.FloatingPoint => EvaluateNumericDouble(rawValue, specValue, op),
             ColumnType.Timestamp => EvaluateTimestamp(rawValue, specValue, op),
-            // Text or other types: numeric/timestamp operators are not supported; exclude the row
+            // Other column types cannot be compared; exclude the row
             _ => false,
         };
     }
-
-    private static bool IsStringOperator(FilterOperator op) =>
-        op is FilterOperator.Contains or FilterOperator.NotContains
-            or FilterOperator.StartsWith or FilterOperator.EndsWith
-            or FilterOperator.Equals or FilterOperator.NotEquals;
 
     private static bool EvaluateStringOperator(
         ReadOnlySpan<char> rawValue,
@@ -84,8 +78,8 @@ public static class FilterEvaluator
             FilterOperator.EndsWith => rawValue.EndsWith(specValue, ignoreCase),
             FilterOperator.Equals => rawValue.Equals(specValue, ignoreCase),
             FilterOperator.NotEquals => !rawValue.Equals(specValue, ignoreCase),
-            // Non-string operators are handled by the numeric/timestamp path; defensive fallback.
-            _ => false,
+            _ => throw new UnreachableException(
+                $"{op} is not supported for text comparison; FilterAction.Validate rejects it."),
         };
     }
 
@@ -103,14 +97,7 @@ public static class FilterEvaluator
             return false;
         }
 
-        return op switch
-        {
-            FilterOperator.GreaterThan => lv > ls,
-            FilterOperator.LessThan => lv < ls,
-            FilterOperator.GreaterThanOrEqual => lv >= ls,
-            FilterOperator.LessThanOrEqual => lv <= ls,
-            _ => false,
-        };
+        return Compare(lv, ls, op);
     }
 
     private static bool EvaluateNumericDouble(
@@ -119,22 +106,17 @@ public static class FilterEvaluator
         FilterOperator op
     )
     {
+        // NaN equals nothing, so without this check NotEquals alone would keep NaN rows.
         if (
             !NumericParser.TryParseFloatingPoint(rawValue, out double dv)
+            || double.IsNaN(dv)
             || !NumericParser.TryParseFloatingPoint(specValue, out double ds)
         )
         {
             return false;
         }
 
-        return op switch
-        {
-            FilterOperator.GreaterThan => dv > ds,
-            FilterOperator.LessThan => dv < ds,
-            FilterOperator.GreaterThanOrEqual => dv >= ds,
-            FilterOperator.LessThanOrEqual => dv <= ds,
-            _ => false,
-        };
+        return Compare(dv, ds, op);
     }
 
     private static bool EvaluateTimestamp(
@@ -151,13 +133,21 @@ public static class FilterEvaluator
             return false;
         }
 
-        return op switch
-        {
-            FilterOperator.GreaterThan => tv > ts,
-            FilterOperator.LessThan => tv < ts,
-            FilterOperator.GreaterThanOrEqual => tv >= ts,
-            FilterOperator.LessThanOrEqual => tv <= ts,
-            _ => false,
-        };
+        // DateTimeOffset does not implement IComparisonOperators; UtcTicks compares the same instants.
+        return Compare(tv.UtcTicks, ts.UtcTicks, op);
     }
+
+    private static bool Compare<T>(T left, T right, FilterOperator op)
+        where T : struct, IComparisonOperators<T, T, bool> =>
+        op switch
+        {
+            FilterOperator.GreaterThan => left > right,
+            FilterOperator.LessThan => left < right,
+            FilterOperator.GreaterThanOrEqual => left >= right,
+            FilterOperator.LessThanOrEqual => left <= right,
+            FilterOperator.Equals => left == right,
+            FilterOperator.NotEquals => left != right,
+            _ => throw new UnreachableException(
+                $"{op} is not supported for typed comparison; FilterAction.Validate rejects it."),
+        };
 }
