@@ -180,25 +180,6 @@ public sealed class BareJsonLinesRecordReaderTests
     }
 
     [Fact]
-    public async Task GetCellData_MalformedJson_ReturnsInvalidPresence()
-    {
-        // Arrange
-        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
-        string filePath = tempFile.Path;
-        File.WriteAllText(filePath, "not valid json");
-        using RowReader rowReader = new(filePath);
-        (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
-        await reader.MoveNextAsync(default);
-
-        // Act
-        CellData cell = reader.GetCellData(0);
-
-        // Assert
-        cell.Presence.Should().Be(CellPresence.Invalid);
-    }
-
-    [Fact]
     public async Task MoveNextAsync_AcrossBatchSizedInput_ReturnsEveryLineOnceInOrder()
     {
         // Arrange — 2,500 lines exceed the 1000-line batch size the reader used to buffer.
@@ -245,27 +226,6 @@ public sealed class BareJsonLinesRecordReaderTests
         using TempFile tempFile = TempFile.CreateEmpty(".tmp");
         string filePath = tempFile.Path;
         File.WriteAllText(filePath, """{"value":null}""");
-        using RowReader rowReader = new(filePath);
-        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.NotEquals, "a")];
-        (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
-        await reader.MoveNextAsync(default);
-
-        // Act
-        bool result = reader.EvaluateFilters();
-
-        // Assert
-        result.Should().BeFalse();
-    }
-
-    // A non-object line has Invalid presence, which the reader rejects.
-    [Fact]
-    public async Task EvaluateFilters_MalformedJsonValue_ReturnsFalse()
-    {
-        // Arrange
-        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
-        string filePath = tempFile.Path;
-        File.WriteAllText(filePath, "not valid json");
         using RowReader rowReader = new(filePath);
         FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.NotEquals, "a")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
@@ -482,6 +442,103 @@ public sealed class BareJsonLinesRecordReaderTests
         fourth.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData("""{"value":1,"other":}""")]
+    [InlineData("""{"value":1,"other":{"a":[1,}}""")]
+    [InlineData("""{"value":1,}""")]
+    [InlineData("""{"value":1""")]
+    [InlineData("""{"value":"x""")]
+    [InlineData("""{"value":1} garbage""")]
+    [InlineData("""{"value":1}{}""")]
+    [InlineData("""{"value":1},""")]
+    [InlineData("not valid json")]
+    [InlineData("[1,2]")]
+    [InlineData("""[{"value":1}]""")]
+    [InlineData("123")]
+    [InlineData("\"abc\"")]
+    [InlineData("true")]
+    [InlineData("null")]
+    public async Task MoveNextAsync_LineThatIsNotOneJsonObject_SkipsIt(string line)
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, line + "\n{\"value\":2}\n");
+        using RowReader rowReader = new(filePath);
+        (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) = BuildSchemas();
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+
+        // Act
+        List<string> values = await DrainValuesAsync(reader);
+
+        // Assert
+        values.Should().Equal(["2"]);
+    }
+
+    [Theory]
+    [InlineData("""{"value":1}   """)]
+    [InlineData("{\"value\":1}\t")]
+    [InlineData("{\"value\":1}\r")]
+    [InlineData("""  {"value":1}""")]
+    public async Task MoveNextAsync_ObjectSurroundedByWhitespace_ReturnsIt(string line)
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, line + "\n");
+        using RowReader rowReader = new(filePath);
+        (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) = BuildSchemas();
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+
+        // Act
+        List<string> values = await DrainValuesAsync(reader);
+
+        // Assert
+        values.Should().Equal(["1"]);
+    }
+
+    [Theory]
+    [InlineData("{\"value\":1}\n\n[1]\n \t\nbroken\n{\"value\":2}\n", new[] { "1", "2" })]
+    [InlineData("{\"value\":1}\r\n{\"value\":2} x\r\n{\"value\":3}\r\n", new[] { "1", "3" })]
+    [InlineData("{\"value\":1}\n{\"value\":2", new[] { "1" })]
+    [InlineData("broken\n[1]\n{\"value\":", new string[0])]
+    public async Task MoveNextAsync_MixedContent_ReturnsOnlyTheObjectsInOrder(string content, string[] expected)
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, content);
+        using RowReader rowReader = new(filePath);
+        (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) = BuildSchemas();
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+
+        // Act
+        List<string> values = await DrainValuesAsync(reader);
+
+        // Assert
+        values.Should().Equal(expected);
+    }
+
+    [Fact]
+    public async Task MoveNextAsync_LineWithInvalidUtf8InLaterString_SkipsIt()
+    {
+        // Arrange — 0xFF never occurs in UTF-8, and it sits behind the column that is read.
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllBytes(
+            filePath,
+            [.. "{\"value\":1,\"other\":\""u8, 0xFF, .. "\"}\n{\"value\":2}\n"u8]);
+        using RowReader rowReader = new(filePath);
+        (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) = BuildSchemas();
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+
+        // Act
+        List<string> values = await DrainValuesAsync(reader);
+
+        // Assert
+        values.Should().Equal(["2"]);
+    }
+
     // Drains the reader without a loop in the test body (testing rules forbid control flow there).
     // The struct is passed by value; the copy shares the underlying enumerator, so the drain works
     // and the caller keeps its own using/dispose.
@@ -494,6 +551,17 @@ public sealed class BareJsonLinesRecordReaderTests
         }
 
         return rows;
+    }
+
+    private static async Task<List<string>> DrainValuesAsync(BareJsonLinesRecordReader reader)
+    {
+        List<string> values = [];
+        while (await reader.MoveNextAsync(default))
+        {
+            values.Add(reader.GetCellData(0).Value.ToString());
+        }
+
+        return values;
     }
 
     private static (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) BuildSchemas() =>
