@@ -181,23 +181,15 @@ public sealed partial class DataRowIndexerTests
         Task indexingTask = Task.Run(() => indexer.BuildIndex());
 
         // Concurrently call GetCheckPoint from multiple threads
-        List<Task> tasks = [];
-        for (int i = 0; i < 10; i++)
-        {
-            tasks.Add(Task.Run(() =>
-            {
-                for (int j = 0; j < 100; j++)
-                {
-                    (long byteOffset, int rowOffset) = indexer.GetCheckPoint(j * 50);
-                    // Should not throw
-                    _ = byteOffset;
-                    _ = rowOffset;
-                }
-            }));
-        }
+        // Should not throw
+        Task[] callers =
+        [
+            .. Enumerable.Range(0, 10).Select(_ => Task.Run(
+                () => Enumerable.Range(0, 100).Select(j => indexer.GetCheckPoint(j * 50)).ToList())),
+        ];
 
         // Wait for all tasks
-        await Task.WhenAll([.. tasks, indexingTask]);
+        await Task.WhenAll([.. callers, indexingTask]);
 
         // Assert: No exceptions should have been thrown
         indexer.TotalRows.Should().Be(5000);

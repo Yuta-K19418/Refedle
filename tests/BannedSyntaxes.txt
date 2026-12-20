@@ -1,3 +1,6 @@
 # Banned syntax queries read by Meziantou MA0240 for test projects only.
 # Format: query;message. Severity comes from the MA0240 setting in the globalconfig each project reads (warning).
 //IdentifierName[@semantic:Symbol='System.IO.Path.GetTempFileName'];Do not use Path.GetTempFileName; it creates a .tmp file that is easily left behind, for example after ChangeExtension. Use TempFile or TempFileCollection (Refedle.TestHelpers.IO), or TestDirectory in E2E tests
+# Test methods, including the lambdas and local functions inside them, must not branch; move the branching into a helper method.
+(//IfStatement | //ElseClause | //WhileStatement | //DoStatement | //ForStatement | //ForEachStatement | //ForEachVariableStatement | //SwitchStatement)[ancestor::MethodDeclaration[has-attribute('Xunit.FactAttribute') or has-attribute('Xunit.TheoryAttribute')]];Do not use if, else, loops, or switch statements in a test method; move the branching into a helper method
+//ConditionalExpression[ancestor::MethodDeclaration[has-attribute('Xunit.FactAttribute') or has-attribute('Xunit.TheoryAttribute')]];Do not use the ternary operator in a test method; move the branching into a helper method

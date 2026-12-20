@@ -1,8 +1,10 @@
 using AwesomeAssertions;
+using Refedle.App.Tui.UI.Views;
 using Refedle.Engine;
 using Refedle.Engine.Models;
 using Refedle.Engine.Recipes;
 using Refedle.TestHelpers.IO;
+using Terminal.Gui.ViewBase;
 
 namespace Refedle.IntegrationTests.App.Tui.UI;
 
@@ -33,4 +35,12 @@ public sealed partial class RecipeCommandHandlerTests : IDisposable
         Result saveResult = await new RecipeManager().SaveAsync(recipe, path);
         saveResult.IsSuccess.Should().BeTrue();
     }
+
+    private static string[]? FocusedTransformerColumnNamesOrNull(View? view) =>
+        view is FocusedTableView
+        {
+            Table: PagedTableSource { Inner: ColumnWidthStabilizingTableSource { Inner: FocusedTableTransformer } decoratedTable }
+        }
+            ? [.. decoratedTable.ColumnNames]
+            : null;
 }
