@@ -69,7 +69,7 @@ public sealed partial class SchemaScannerTests
         ReadOnlyMemory<char>[] row = ["123".AsMemory()];
 
         // Act & Assert
-        Action action = () => SchemaScanner.RefineSchema(null!, row);
+        Action action = () => SchemaScanner.RefineSchema(schema: null!, row);
         action.Should().Throw<ArgumentNullException>();
     }
 
@@ -87,7 +87,7 @@ public sealed partial class SchemaScannerTests
         ]);
 
         // Act & Assert
-        Action action = () => SchemaScanner.RefineSchema(schema, null!);
+        Action action = () => SchemaScanner.RefineSchema(schema, row: null!);
         action.Should().Throw<ArgumentNullException>();
     }
 

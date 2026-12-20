@@ -34,7 +34,7 @@ public sealed class FocusedTableSourceTests
     public void Constructor_NullDrillDownState_ThrowsArgumentNullException()
     {
         // Arrange / Act
-        Func<FocusedTableSource> act = () => new FocusedTableSource(null!);
+        Func<FocusedTableSource> act = () => new FocusedTableSource(drillDown: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

@@ -36,7 +36,7 @@ public sealed partial class ViewManagerTests
             static _ => { },
             static () => { },
             static _ => { },
-            null!,
+            overlayHost: null!,
             static () => null);
 
         // Assert

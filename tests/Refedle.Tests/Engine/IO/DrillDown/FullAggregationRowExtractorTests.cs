@@ -99,10 +99,9 @@ public sealed class FullAggregationRowExtractorTests
     public void ExtractRows_NullBatch_ThrowsArgumentNullException()
     {
         // Arrange
-        IReadOnlyList<JsonRawBytes> batch = null!;
 
         // Act
-        Func<IReadOnlyList<FocusedTableRow>> act = () => FullAggregationRowExtractor.ExtractRows(batch, KeyPath("orders"));
+        Func<IReadOnlyList<FocusedTableRow>> act = () => FullAggregationRowExtractor.ExtractRows(recordBatch: null!, KeyPath("orders"));
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -112,10 +111,9 @@ public sealed class FullAggregationRowExtractorTests
     public void ExtractRows_NullKeyPath_ThrowsArgumentNullException()
     {
         // Arrange
-        IReadOnlyList<KeyPathSegment> keyPath = null!;
 
         // Act
-        Func<IReadOnlyList<FocusedTableRow>> act = () => FullAggregationRowExtractor.ExtractRows([], keyPath);
+        Func<IReadOnlyList<FocusedTableRow>> act = () => FullAggregationRowExtractor.ExtractRows([], keyPath: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

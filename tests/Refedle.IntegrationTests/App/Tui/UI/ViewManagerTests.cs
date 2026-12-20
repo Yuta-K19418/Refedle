@@ -248,10 +248,9 @@ public sealed partial class ViewManagerTests : IDisposable
         using Window window = new();
         ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
-        IRowIndexer? nullIndexer = null;
 
         // Act
-        Action act = () => viewManager.SwitchToJsonArrayTree(nullIndexer!);
+        Action act = () => viewManager.SwitchToJsonArrayTree(indexer: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -306,10 +305,9 @@ public sealed partial class ViewManagerTests : IDisposable
         using Window window = new();
         ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
-        IReadOnlyList<JsonObjectEntry>? nullEntries = null;
 
         // Act
-        Action act = () => viewManager.SwitchToJsonObjectTree(nullEntries!);
+        Action act = () => viewManager.SwitchToJsonObjectTree(entries: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

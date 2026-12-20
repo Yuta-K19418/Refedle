@@ -27,7 +27,7 @@ public sealed class PagedTableSourceTests
     public void Constructor_WithNullInner_ThrowsArgumentNullException()
     {
         // Arrange / Act
-        Func<PagedTableSource> act = () => new PagedTableSource(null!);
+        Func<PagedTableSource> act = () => new PagedTableSource(inner: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

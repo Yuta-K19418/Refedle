@@ -49,10 +49,9 @@ public sealed partial class StringUtilityTests
     public void QuoteString_WithNull_ThrowsArgumentNullException()
     {
         // Arrange
-        string value = null!;
 
         // Act
-        Action action = () => StringUtility.QuoteString(value);
+        Action action = () => StringUtility.QuoteString(value: null!);
 
         // Assert
         action.Should().Throw<ArgumentNullException>()
@@ -95,10 +94,9 @@ public sealed partial class StringUtilityTests
     public void UnquoteString_WithNull_ThrowsArgumentNullException()
     {
         // Arrange
-        string value = null!;
 
         // Act
-        Action action = () => StringUtility.UnquoteString(value);
+        Action action = () => StringUtility.UnquoteString(value: null!);
 
         // Assert
         action.Should().Throw<ArgumentNullException>()

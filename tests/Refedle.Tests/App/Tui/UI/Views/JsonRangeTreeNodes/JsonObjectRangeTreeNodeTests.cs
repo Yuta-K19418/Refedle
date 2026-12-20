@@ -15,10 +15,9 @@ public sealed class JsonObjectRangeTreeNodeTests
     public void Constructor_WithNullEntries_ThrowsArgumentNullException()
     {
         // Arrange
-        IReadOnlyList<JsonObjectEntry>? nullEntries = null;
 
         // Act
-        Func<JsonObjectRangeTreeNode> act = () => new JsonObjectRangeTreeNode(nullEntries!, 0L, 10L);
+        Func<JsonObjectRangeTreeNode> act = () => new JsonObjectRangeTreeNode(entries: null!, 0L, 10L);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

@@ -467,10 +467,10 @@ public sealed partial class SchemaScannerTests
         ReadOnlyMemory<char>[] row = ["1".AsMemory()];
 
         // Act & Assert
-        Action action1 = () => SchemaScanner.ScanSchema(null!, [row]);
+        Action action1 = () => SchemaScanner.ScanSchema(columnNames: null!, [row]);
         action1.Should().Throw<ArgumentNullException>();
 
-        Action action2 = () => SchemaScanner.ScanSchema(columnNames, null!);
+        Action action2 = () => SchemaScanner.ScanSchema(columnNames, rows: null!);
         action2.Should().Throw<ArgumentNullException>();
     }
 

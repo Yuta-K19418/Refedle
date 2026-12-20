@@ -315,10 +315,9 @@ public sealed class SlidingWindowLruCacheTests
     public void Constructor_WithNullIndexer_ThrowsArgumentNullException()
     {
         // Arrange
-        MockIndexer indexer = null!;
 
         // Act
-        Action act = () => _ = new TestRowCache(indexer!, capacity: 10, prefetchWindow: 5);
+        Action act = () => _ = new TestRowCache(indexer: null!, capacity: 10, prefetchWindow: 5);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

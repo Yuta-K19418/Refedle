@@ -76,7 +76,7 @@ public sealed class DeferredAppLoggerTests
         DeferredAppLogger deferred = new();
 
         // Act
-        Func<Task> act = async () => await deferred.FlushToAsync(null!);
+        Func<Task> act = async () => await deferred.FlushToAsync(target: null!);
 
         // Assert
         await act.Should().ThrowAsync<ArgumentNullException>();

@@ -14,10 +14,9 @@ public sealed partial class JsonObjectTreeViewTests
     public void Create_WithNullEntries_ThrowsArgumentNullException()
     {
         // Arrange
-        IReadOnlyList<JsonObjectEntry> nullEntries = null!;
 
         // Act
-        Func<JsonObjectTreeView> act = () => JsonObjectTreeView.Create(nullEntries, () => { }, _ => { });
+        Func<JsonObjectTreeView> act = () => JsonObjectTreeView.Create(entries: null!, () => { }, _ => { });
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -30,7 +29,7 @@ public sealed partial class JsonObjectTreeViewTests
         IReadOnlyList<JsonObjectEntry> entries = [];
 
         // Act
-        Func<JsonObjectTreeView> act = () => JsonObjectTreeView.Create(entries, null!, _ => { });
+        Func<JsonObjectTreeView> act = () => JsonObjectTreeView.Create(entries, onTableModeToggle: null!, _ => { });
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -43,7 +42,7 @@ public sealed partial class JsonObjectTreeViewTests
         IReadOnlyList<JsonObjectEntry> entries = [];
 
         // Act
-        Func<JsonObjectTreeView> act = () => JsonObjectTreeView.Create(entries, () => { }, null!);
+        Func<JsonObjectTreeView> act = () => JsonObjectTreeView.Create(entries, () => { }, onPathChanged: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

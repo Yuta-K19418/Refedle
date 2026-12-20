@@ -4,3 +4,9 @@
 # Test methods, including the lambdas and local functions inside them, must not branch; move the branching into a helper method.
 (//IfStatement | //ElseClause | //WhileStatement | //DoStatement | //ForStatement | //ForEachStatement | //ForEachVariableStatement | //SwitchStatement)[ancestor::MethodDeclaration[has-attribute('Xunit.FactAttribute') or has-attribute('Xunit.TheoryAttribute')]];Do not use if, else, loops, or switch statements in a test method; move the branching into a helper method
 //ConditionalExpression[ancestor::MethodDeclaration[has-attribute('Xunit.FactAttribute') or has-attribute('Xunit.TheoryAttribute')]];Do not use the ternary operator in a test method; move the branching into a helper method
+# Handle nullability explicitly instead of suppressing warnings on non-null expressions.
+//SuppressNullableWarningExpression[not(NullLiteralExpression)];Do not use ! on anything but a null literal; assert the type with Should().BeOfType<T>().Subject, or pass null! as a named argument (parameterName: null!)
+# Inside test methods, pass intentional null arguments by name or assign null directly in an object initializer.
+# Outside test methods, null! should also be passed by name; that is not enforced here and is checked in review.
+# Known gap: named tuple elements such as (a: null!) also pass this query; catch them in review.
+//SuppressNullableWarningExpression[NullLiteralExpression and not(parent::Argument[NameColon]) and not(parent::SimpleAssignmentExpression[parent::ObjectInitializerExpression]) and ancestor::MethodDeclaration[has-attribute('Xunit.FactAttribute') or has-attribute('Xunit.TheoryAttribute')]];Pass null! only as a named argument (parameterName: null!) or assign it directly in an object initializer

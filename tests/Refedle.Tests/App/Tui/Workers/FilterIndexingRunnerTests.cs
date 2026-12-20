@@ -29,7 +29,7 @@ public sealed class FilterIndexingRunnerTests
         // A statement body keeps the lambda Action-returning, so Throw asserts a synchronous throw.
         Action act = () =>
         {
-            new FilterIndexingRunner().RunAsync(null!, CancellationToken.None);
+            new FilterIndexingRunner().RunAsync(filterIndexer: null!, CancellationToken.None);
         };
 
         // Assert

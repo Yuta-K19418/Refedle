@@ -78,7 +78,7 @@ public sealed class SpectreStatusReporterTests
         SpectreStatusReporter reporter = new();
 
         // Act
-        Func<Task<int>> act = async () => await reporter.RunAsync<int>("Working...", null!);
+        Func<Task<int>> act = async () => await reporter.RunAsync<int>("Working...", work: null!);
 
         // Assert
         await act.Should().ThrowAsync<ArgumentNullException>();

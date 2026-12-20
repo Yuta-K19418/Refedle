@@ -51,7 +51,7 @@ public sealed partial class RunnerTests
 
         // Act
         Func<Task<ExitCode>> act = async () => await Runner.RunAsync(
-            args, logger, new GeneratedFormatDispatcher(), new TempOutputPathProvider(), null!);
+            args, logger, new GeneratedFormatDispatcher(), new TempOutputPathProvider(), statusReporter: null!);
 
         // Assert
         await act.Should().ThrowAsync<ArgumentNullException>();

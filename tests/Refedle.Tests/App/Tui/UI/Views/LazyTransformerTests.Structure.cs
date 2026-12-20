@@ -20,7 +20,7 @@ public sealed partial class LazyTransformerTests
         TableSchema schema = MakeCsvSchema(("A", ColumnType.Text));
 
         // Act
-        Func<LazyTransformer> act = () => LazyTransformer.Create(null!, schema, []);
+        Func<LazyTransformer> act = () => LazyTransformer.Create(source: null!, schema, []);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -38,7 +38,7 @@ public sealed partial class LazyTransformerTests
         );
 
         // Act
-        Func<LazyTransformer> act = () => LazyTransformer.Create(source, null!, []);
+        Func<LazyTransformer> act = () => LazyTransformer.Create(source, originalSchema: null!, []);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -57,7 +57,7 @@ public sealed partial class LazyTransformerTests
         TableSchema schema = MakeCsvSchema(("A", ColumnType.Text));
 
         // Act
-        Func<LazyTransformer> act = () => LazyTransformer.Create(source, schema, null!);
+        Func<LazyTransformer> act = () => LazyTransformer.Create(source, schema, actions: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

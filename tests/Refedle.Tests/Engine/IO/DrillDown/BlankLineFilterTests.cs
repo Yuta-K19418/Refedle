@@ -10,10 +10,9 @@ public sealed class BlankLineFilterTests
     public void SkipBlankLines_NullLines_ThrowsArgumentNullException()
     {
         // Arrange
-        IEnumerable<JsonRawBytes> lines = null!;
 
         // Act
-        Action act = () => BlankLineFilter.SkipBlankLines(lines);
+        Action act = () => BlankLineFilter.SkipBlankLines(lines: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

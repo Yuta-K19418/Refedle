@@ -19,7 +19,7 @@ public sealed partial class JsonArrayTreeViewTests
         using IApplication app = TestAppFactory.Create();
 
         // Act
-        Func<JsonArrayTreeView> act = () => JsonArrayTreeView.Create(null!, () => { }, _ => { }, SynchronousUiThreadInvoke);
+        Func<JsonArrayTreeView> act = () => JsonArrayTreeView.Create(indexer: null!, () => { }, _ => { }, SynchronousUiThreadInvoke);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -35,7 +35,7 @@ public sealed partial class JsonArrayTreeViewTests
         indexer.BuildIndex();
 
         // Act
-        Func<JsonArrayTreeView> act = () => JsonArrayTreeView.Create(indexer, null!, _ => { }, SynchronousUiThreadInvoke);
+        Func<JsonArrayTreeView> act = () => JsonArrayTreeView.Create(indexer, onTableModeToggle: null!, _ => { }, SynchronousUiThreadInvoke);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -51,7 +51,7 @@ public sealed partial class JsonArrayTreeViewTests
         indexer.BuildIndex();
 
         // Act
-        Func<JsonArrayTreeView> act = () => JsonArrayTreeView.Create(indexer, () => { }, _ => { }, null!);
+        Func<JsonArrayTreeView> act = () => JsonArrayTreeView.Create(indexer, () => { }, _ => { }, uiThreadInvoke: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -67,7 +67,7 @@ public sealed partial class JsonArrayTreeViewTests
         indexer.BuildIndex();
 
         // Act
-        Func<JsonArrayTreeView> act = () => JsonArrayTreeView.Create(indexer, () => { }, null!, SynchronousUiThreadInvoke);
+        Func<JsonArrayTreeView> act = () => JsonArrayTreeView.Create(indexer, () => { }, onPathChanged: null!, SynchronousUiThreadInvoke);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

@@ -21,10 +21,9 @@ public sealed class DrillDownRecipeValidatorTests
     public void Validate_WithNullRecipe_ThrowsArgumentNullException()
     {
         // Arrange
-        Recipe? recipe = null;
 
         // Act
-        Func<Result> act = () => DrillDownRecipeValidator.Validate(DataFormat.JsonObject, recipe!);
+        Func<Result> act = () => DrillDownRecipeValidator.Validate(DataFormat.JsonObject, recipe: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>().WithParameterName("recipe");

@@ -243,7 +243,7 @@ public sealed class ActionApplierTests
         IMorphAction[] actions = [];
 
         // Act
-        Func<Result<BatchOutputSchema>> act = () => ActionApplier.BuildOutputSchema(null!, actions);
+        Func<Result<BatchOutputSchema>> act = () => ActionApplier.BuildOutputSchema(columnNames: null!, actions);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -255,7 +255,7 @@ public sealed class ActionApplierTests
         // Arrange
 
         // Act
-        Func<Result<BatchOutputSchema>> act = () => ActionApplier.BuildOutputSchema(["A"], null!);
+        Func<Result<BatchOutputSchema>> act = () => ActionApplier.BuildOutputSchema(["A"], actions: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
