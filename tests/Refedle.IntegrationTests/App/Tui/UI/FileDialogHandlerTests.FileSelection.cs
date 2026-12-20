@@ -141,7 +141,7 @@ public sealed class FileDialogHandlerTests : IDisposable
         // Assert
         mode.Should().Be(ViewMode.JsonLinesTree);
         viewType.Should().Be<JsonLinesTreeView>();
-        Assert.NotNull(capturedIndexer);
+        capturedIndexer.Should().NotBeNull();
         capturedIndexer.TotalRows.Should().BeGreaterThan(0);
     }
 
@@ -281,7 +281,7 @@ public sealed class FileDialogHandlerTests : IDisposable
         // Cleanup: actually start indexing to let the task complete, on the same live pump.
         await session.InvokeAsync((_, ctx) =>
         {
-            Assert.NotNull(ctx.State.RowIndexer);
+            ctx.State.RowIndexer.Should().NotBeNull();
             ctx.State.RowIndexer.BuildIndex();
             return handleTask;
         });
@@ -1061,7 +1061,7 @@ public sealed class FileDialogHandlerTests : IDisposable
         // Assert
         mode.Should().Be(ViewMode.JsonArrayTree);
         viewType.Should().Be<JsonArrayTreeView>();
-        Assert.NotNull(capturedIndexer);
+        capturedIndexer.Should().NotBeNull();
         capturedIndexer.TotalRows.Should().BeGreaterThan(0);
     }
 

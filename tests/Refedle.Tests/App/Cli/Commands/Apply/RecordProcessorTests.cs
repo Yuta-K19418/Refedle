@@ -288,8 +288,8 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        OperationCanceledException exception = await Assert.ThrowsAsync<OperationCanceledException>(
-            async () => await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, cts.Token));
+        Func<Task> act = async () => await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, cts.Token);
+        OperationCanceledException exception = (await act.Should().ThrowExactlyAsync<OperationCanceledException>()).Which;
 
         // Assert
         cts.Dispose();
@@ -322,8 +322,8 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        OperationCanceledException exception = await Assert.ThrowsAsync<OperationCanceledException>(
-            async () => await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, cts.Token));
+        Func<Task> act = async () => await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, cts.Token);
+        OperationCanceledException exception = (await act.Should().ThrowExactlyAsync<OperationCanceledException>()).Which;
 
         // Assert
         cts.Dispose();

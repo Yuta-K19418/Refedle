@@ -64,7 +64,8 @@ public sealed class ActionMenuDialogTests
         using IApplication app = TestAppFactory.Create();
 
         // Act
-        ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() => new ActionMenuDialog(availableActions: null!, action => capturedAction = action));
+        Action act = () => { _ = new ActionMenuDialog(availableActions: null!, action => capturedAction = action); };
+        ArgumentNullException exception = act.Should().ThrowExactly<ArgumentNullException>().Which;
 
         // Assert
         exception.ParamName.Should().Be("availableActions");
@@ -78,7 +79,8 @@ public sealed class ActionMenuDialogTests
         using IApplication app = TestAppFactory.Create();
 
         // Act
-        ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() => new ActionMenuDialog(actions, onConfirmed: null!));
+        Action act = () => { _ = new ActionMenuDialog(actions, onConfirmed: null!); };
+        ArgumentNullException exception = act.Should().ThrowExactly<ArgumentNullException>().Which;
 
         // Assert
         exception.ParamName.Should().Be("onConfirmed");

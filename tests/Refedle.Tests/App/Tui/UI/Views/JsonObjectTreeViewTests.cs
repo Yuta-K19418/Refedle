@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Terminal.Gui.App;
 using Terminal.Gui.Drivers;
 
@@ -11,7 +12,7 @@ public sealed partial class JsonObjectTreeViewTests : IDisposable
     {
         _app = Application.Create();
         _app.Init(DriverRegistry.Names.ANSI);
-        Assert.NotNull(_app.Driver);
+        _app.Driver.Should().NotBeNull();
         _app.Driver.SetScreenSize(80, 25);
     }
 

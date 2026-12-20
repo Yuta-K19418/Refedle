@@ -48,7 +48,8 @@ public sealed class IncrementalSchemaScannerTests : IDisposable
         IncrementalSchemaScanner scanner = new(_tempFilePath);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(() => scanner.InitialScanAsync());
+        Func<Task> act = () => scanner.InitialScanAsync();
+        await act.Should().ThrowExactlyAsync<InvalidOperationException>();
     }
 
     [Fact]
