@@ -191,7 +191,7 @@ public sealed class RecipeManagerTests : IDisposable
         string filePath = Path.Combine(_testDir, "recipe.yaml");
 
         // Act
-        Func<Task<Result>> act = async () => await manager.SaveAsync(null!, filePath);
+        Func<Task<Result>> act = async () => await manager.SaveAsync(recipe: null!, filePath);
 
         // Assert
         await act.Should().ThrowAsync<ArgumentNullException>();
@@ -205,7 +205,7 @@ public sealed class RecipeManagerTests : IDisposable
         Recipe recipe = new() { Name = "test", Actions = [] };
 
         // Act
-        Func<Task<Result>> act = async () => await manager.SaveAsync(recipe, null!);
+        Func<Task<Result>> act = async () => await manager.SaveAsync(recipe, filePath: null!);
 
         // Assert
         await act.Should().ThrowAsync<ArgumentNullException>();
@@ -232,7 +232,7 @@ public sealed class RecipeManagerTests : IDisposable
         RecipeManager manager = new();
 
         // Act
-        Func<Task<Result<Recipe>>> act = async () => await manager.LoadAsync(null!);
+        Func<Task<Result<Recipe>>> act = async () => await manager.LoadAsync(filePath: null!);
 
         // Assert
         await act.Should().ThrowAsync<ArgumentNullException>();

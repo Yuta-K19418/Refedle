@@ -46,7 +46,7 @@ public sealed class IndexTaskManagerTests : IDisposable
         using IndexTaskManager manager = new();
 
         // Act
-        Action act = () => manager.Start(null!);
+        Action act = () => manager.Start(indexer: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

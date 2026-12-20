@@ -2,7 +2,6 @@ using System.Text;
 using AwesomeAssertions;
 using Refedle.App.Tui.UI.Views.JsonRangeTreeNodes;
 using Refedle.App.Tui.UI.Views.JsonTreeNodes;
-using Refedle.Engine.IO;
 using Refedle.Engine.IO.JsonArray;
 using Refedle.TestHelpers.IO;
 using Terminal.Gui.Views;
@@ -36,10 +35,9 @@ public sealed class JsonArrayRangeTreeNodeTests : IDisposable
         // Arrange
         RowIndexer indexer = CreateAndBuildIndexer("[1]");
         using ElementReader reader = new(indexer.FilePath);
-        IRowIndexer? nullIndexer = null;
 
         // Act
-        Func<JsonArrayRangeTreeNode> act = () => new JsonArrayRangeTreeNode(nullIndexer!, reader, 0, 10);
+        Func<JsonArrayRangeTreeNode> act = () => new JsonArrayRangeTreeNode(indexer: null!, reader, 0, 10);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -50,10 +48,9 @@ public sealed class JsonArrayRangeTreeNodeTests : IDisposable
     {
         // Arrange
         RowIndexer indexer = CreateAndBuildIndexer("[1]");
-        ElementReader? reader = null;
 
         // Act
-        Func<JsonArrayRangeTreeNode> act = () => new JsonArrayRangeTreeNode(indexer, reader!, 0, 10);
+        Func<JsonArrayRangeTreeNode> act = () => new JsonArrayRangeTreeNode(indexer, reader: null!, 0, 10);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

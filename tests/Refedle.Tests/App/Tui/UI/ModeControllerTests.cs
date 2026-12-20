@@ -38,7 +38,7 @@ public sealed class ModeControllerTests : IDisposable
         // (no setup required)
 
         // Act
-        Func<ModeController> act = () => new ModeController(null!, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        Func<ModeController> act = () => new ModeController(state: null!, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -51,7 +51,7 @@ public sealed class ModeControllerTests : IDisposable
         using AppState state = new();
 
         // Act
-        Func<ModeController> act = () => new ModeController(state, null!, TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        Func<ModeController> act = () => new ModeController(state, uiThreadInvoke: null!, TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -64,7 +64,7 @@ public sealed class ModeControllerTests : IDisposable
         using AppState state = new();
 
         // Act
-        Func<ModeController> act = () => new ModeController(state, action => action(), null!, TestSchemaScannerFactories.JsonLines);
+        Func<ModeController> act = () => new ModeController(state, action => action(), uiThreadInvokeAsync: null!, TestSchemaScannerFactories.JsonLines);
 
         // Assert
         act.Should().Throw<ArgumentNullException>().Which.ParamName.Should().Be("uiThreadInvokeAsync");
@@ -77,7 +77,7 @@ public sealed class ModeControllerTests : IDisposable
         using AppState state = new();
 
         // Act
-        Func<ModeController> act = () => new ModeController(state, action => action(), TestUiDispatch.Inline, null!);
+        Func<ModeController> act = () => new ModeController(state, action => action(), TestUiDispatch.Inline, scannerFactory: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

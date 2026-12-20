@@ -29,7 +29,7 @@ public sealed partial class TopLevelScannerTests : IDisposable
         // Arrange — no setup required
 
         // Act
-        Func<IReadOnlyList<JsonObjectEntry>> act = () => TopLevelScanner.Scan(null!);
+        Func<IReadOnlyList<JsonObjectEntry>> act = () => TopLevelScanner.Scan(filePath: null!);
 
         // Assert
         act.Should().Throw<ArgumentException>();

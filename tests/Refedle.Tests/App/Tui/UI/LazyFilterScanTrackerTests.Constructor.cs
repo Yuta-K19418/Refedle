@@ -15,7 +15,7 @@ public sealed partial class LazyFilterScanTrackerTests
 
         // Act
         Func<LazyFilterScanTracker> act = () => new LazyFilterScanTracker(
-            null!,
+            filterScanRunner: null!,
             static _ => { },
             static () => CancellationToken.None,
             static () => { },
@@ -36,7 +36,7 @@ public sealed partial class LazyFilterScanTrackerTests
         // Act
         Func<LazyFilterScanTracker> act = () => new LazyFilterScanTracker(
             new PendingFilterScanRunner(),
-            null!,
+            uiThreadInvoke: null!,
             static () => CancellationToken.None,
             static () => { },
             static _ => { },
@@ -57,7 +57,7 @@ public sealed partial class LazyFilterScanTrackerTests
         Func<LazyFilterScanTracker> act = () => new LazyFilterScanTracker(
             new PendingFilterScanRunner(),
             static _ => { },
-            null!,
+            parentToken: null!,
             static () => { },
             static _ => { },
             host,
@@ -78,7 +78,7 @@ public sealed partial class LazyFilterScanTrackerTests
             new PendingFilterScanRunner(),
             static _ => { },
             static () => CancellationToken.None,
-            null!,
+            refreshStatusBarHints: null!,
             static _ => { },
             host,
             static () => null);
@@ -99,7 +99,7 @@ public sealed partial class LazyFilterScanTrackerTests
             static _ => { },
             static () => CancellationToken.None,
             static () => { },
-            null!,
+            showError: null!,
             host,
             static () => null);
 
@@ -121,7 +121,7 @@ public sealed partial class LazyFilterScanTrackerTests
             static () => { },
             static _ => { },
             host,
-            null!);
+            getCurrentView: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -140,7 +140,7 @@ public sealed partial class LazyFilterScanTrackerTests
             static () => CancellationToken.None,
             static () => { },
             static _ => { },
-            null!,
+            overlayHost: null!,
             static () => null);
 
         // Assert

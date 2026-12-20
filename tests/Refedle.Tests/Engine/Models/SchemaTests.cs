@@ -104,10 +104,9 @@ public sealed class SchemaTests
     public void ColumnSchema_WithNullName_ThrowsArgumentNullException()
     {
         // Arrange
-        string name = null!;
 
         // Act
-        Func<ColumnSchema> act = () => new ColumnSchema { Name = name, Type = ColumnType.Text, ColumnIndex = 0 };
+        Func<ColumnSchema> act = () => new ColumnSchema { Name = null!, Type = ColumnType.Text, ColumnIndex = 0 };
 
         // Assert
         act.Should().Throw<ArgumentNullException>().WithParameterName("value");

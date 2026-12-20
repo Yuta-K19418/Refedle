@@ -75,7 +75,7 @@ public sealed class IndexingCompletionTests
         // A statement body keeps the lambda Action-returning, so Throw asserts a synchronous throw.
         Action act = () =>
         {
-            IndexingCompletion.WhenCompletedAsync(null!);
+            IndexingCompletion.WhenCompletedAsync(indexer: null!);
         };
 
         // Assert

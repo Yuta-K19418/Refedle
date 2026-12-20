@@ -346,7 +346,7 @@ public sealed class AppKeyHandlerTests
         ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         viewManager.SwitchToJsonObjectTree([new JsonObjectEntry("orders", "[{\"id\":1},{\"id\":2}]"u8.ToArray())]);
-        MorphTreeView treeView = (MorphTreeView)viewManager.GetCurrentView()!;
+        JsonObjectTreeView treeView = viewManager.GetCurrentView().Should().BeOfType<JsonObjectTreeView>().Subject;
         treeView.SelectedObject = selectedNode;
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
         FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);

@@ -46,10 +46,9 @@ public sealed partial class ElementReaderTests : IDisposable
     public void Constructor_WithNullFilePath_ThrowsArgumentNullException()
     {
         // Arrange
-        string? filePath = null;
 
         // Act
-        Func<ElementReader> act = () => new ElementReader(filePath!);
+        Func<ElementReader> act = () => new ElementReader(filePath: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

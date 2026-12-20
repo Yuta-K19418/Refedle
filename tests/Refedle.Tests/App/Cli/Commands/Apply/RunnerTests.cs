@@ -50,11 +50,10 @@ public sealed partial class RunnerTests : IDisposable
     public async Task RunAsync_WithNullArgs_ThrowsArgumentNullException()
     {
         // Arrange
-        Arguments? args = null;
         TestAppLogger logger = new();
 
         // Act
-        Func<Task<ExitCode>> act = async () => await Runner.RunAsync(args!, logger, new GeneratedFormatDispatcher(), new TempOutputPathProvider(), new TestStatusReporter());
+        Func<Task<ExitCode>> act = async () => await Runner.RunAsync(args: null!, logger, new GeneratedFormatDispatcher(), new TempOutputPathProvider(), new TestStatusReporter());
 
         // Assert
         await act.Should().ThrowAsync<ArgumentNullException>();

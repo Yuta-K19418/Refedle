@@ -23,7 +23,7 @@ public sealed class FocusedTableTransformerTests
         TableSchema schema = MakeJsonArraySchema(("name", ColumnType.Text));
 
         // Act
-        Func<FocusedTableTransformer> act = () => FocusedTableTransformer.Create(null!, [], schema, [], FilterRevealThreshold);
+        Func<FocusedTableTransformer> act = () => FocusedTableTransformer.Create(source: null!, [], schema, [], FilterRevealThreshold);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -36,7 +36,7 @@ public sealed class FocusedTableTransformerTests
         StringRowsFakeTableSource source = new([["[0]", "A"]], ["#", "name"]);
 
         // Act
-        Func<FocusedTableTransformer> act = () => FocusedTableTransformer.Create(source, source.Rows, null!, [], FilterRevealThreshold);
+        Func<FocusedTableTransformer> act = () => FocusedTableTransformer.Create(source, source.Rows, originalSchema: null!, [], FilterRevealThreshold);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -50,7 +50,7 @@ public sealed class FocusedTableTransformerTests
         TableSchema schema = MakeJsonArraySchema(("name", ColumnType.Text));
 
         // Act
-        Func<FocusedTableTransformer> act = () => FocusedTableTransformer.Create(source, source.Rows, schema, null!, FilterRevealThreshold);
+        Func<FocusedTableTransformer> act = () => FocusedTableTransformer.Create(source, source.Rows, schema, actions: null!, FilterRevealThreshold);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

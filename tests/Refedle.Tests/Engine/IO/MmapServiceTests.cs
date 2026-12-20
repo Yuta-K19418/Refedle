@@ -110,7 +110,7 @@ public sealed class MmapServiceTests : IDisposable
     public void Open_NullFilePath_ThrowsArgumentNullException()
     {
         // Act
-        Func<Result<MmapService>> act = () => MmapService.Open(null!);
+        Func<Result<MmapService>> act = () => MmapService.Open(filePath: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

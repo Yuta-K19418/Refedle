@@ -30,10 +30,9 @@ public sealed partial class RowReaderTests : IDisposable
     public void Constructor_WithNullFilePath_ThrowsArgumentNullException()
     {
         // Arrange
-        string? filePath = null;
 
         // Act
-        Func<RowReader> act = () => new RowReader(filePath!);
+        Func<RowReader> act = () => new RowReader(filePath: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

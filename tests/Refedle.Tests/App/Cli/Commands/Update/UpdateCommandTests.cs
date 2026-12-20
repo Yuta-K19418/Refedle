@@ -157,7 +157,7 @@ public sealed class UpdateCommandTests
         TestAppLogger logger = new();
 
         // Act
-        Func<UpdateCommand> act = () => new UpdateCommand("0.2.0", releaseClient, replacer, RidStub(), logger, null!);
+        Func<UpdateCommand> act = () => new UpdateCommand("0.2.0", releaseClient, replacer, RidStub(), logger, statusReporter: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>().WithParameterName("statusReporter");

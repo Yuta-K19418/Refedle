@@ -44,7 +44,7 @@ public sealed class FileDialogHandlerTests
         // Act
         Action act = () =>
         {
-            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, null!, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, scannerFactory: null!, _ => { }, new RecipeCommandHandler(app, state, viewManager));
         };
 
         // Assert
@@ -64,7 +64,7 @@ public sealed class FileDialogHandlerTests
         // Act
         Action act = () =>
         {
-            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, null!, new RecipeCommandHandler(app, state, viewManager));
+            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, onFilePathChanged: null!, new RecipeCommandHandler(app, state, viewManager));
         };
 
         // Assert

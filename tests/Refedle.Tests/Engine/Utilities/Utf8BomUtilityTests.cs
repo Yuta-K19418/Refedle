@@ -98,10 +98,9 @@ public sealed class Utf8BomUtilityTests
     public void SkipUtf8Bom_NullStream_ThrowsArgumentNullException()
     {
         // Arrange
-        Stream stream = null!;
 
         // Act
-        Action act = () => Utf8BomUtility.SkipUtf8Bom(stream);
+        Action act = () => Utf8BomUtility.SkipUtf8Bom(stream: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();

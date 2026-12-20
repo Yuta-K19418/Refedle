@@ -34,11 +34,10 @@ public sealed class DryRunnerTests : IDisposable
     public async Task RunAsync_WithNullArgs_ThrowsArgumentNullException()
     {
         // Arrange
-        Arguments? args = null;
         TestAppLogger logger = new();
 
         // Act
-        Func<Task<ExitCode>> act = async () => await DryRunner.RunAsync(args!, logger, new TestStatusReporter());
+        Func<Task<ExitCode>> act = async () => await DryRunner.RunAsync(args: null!, logger, new TestStatusReporter());
 
         // Assert
         await act.Should().ThrowAsync<ArgumentNullException>();
@@ -323,7 +322,7 @@ public sealed class DryRunnerTests : IDisposable
         TestAppLogger logger = new();
 
         // Act
-        Func<Task<ExitCode>> act = async () => await DryRunner.RunAsync(args, logger, null!);
+        Func<Task<ExitCode>> act = async () => await DryRunner.RunAsync(args, logger, statusReporter: null!);
 
         // Assert
         await act.Should().ThrowAsync<ArgumentNullException>();

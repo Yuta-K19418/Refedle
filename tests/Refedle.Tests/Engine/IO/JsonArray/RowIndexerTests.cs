@@ -29,7 +29,7 @@ public sealed partial class RowIndexerTests : IDisposable
         // Arrange — no setup required
 
         // Act
-        Func<RowIndexer> act = () => new RowIndexer(null!);
+        Func<RowIndexer> act = () => new RowIndexer(filePath: null!);
 
         // Assert
         act.Should().Throw<ArgumentException>();

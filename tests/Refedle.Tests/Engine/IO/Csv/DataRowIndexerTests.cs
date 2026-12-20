@@ -24,7 +24,7 @@ public sealed partial class DataRowIndexerTests : IDisposable
     public void Constructor_WithNullFilePath_ThrowsArgumentException()
     {
         // Act & Assert
-        Func<DataRowIndexer> act = () => new DataRowIndexer(null!);
+        Func<DataRowIndexer> act = () => new DataRowIndexer(filePath: null!);
         act.Should()
             .Throw<ArgumentException>()
             .WithMessage("Value cannot be null.*")

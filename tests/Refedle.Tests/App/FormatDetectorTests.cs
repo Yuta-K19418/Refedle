@@ -40,13 +40,14 @@ public sealed class FormatDetectorTests : IDisposable
 
     public void Dispose() => _tempFiles.Dispose();
 
+    public static TheoryData<string> NullOrEmptyPaths => [null!, ""];
+
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    public void DetectInputFile_WithNullOrEmptyPath_ReturnsFailure(string? path)
+    [MemberData(nameof(NullOrEmptyPaths))]
+    public void DetectInputFile_WithNullOrEmptyPath_ReturnsFailure(string path)
     {
         // Act
-        Result<DataFormat> result = FormatDetector.DetectInputFile(path!);
+        Result<DataFormat> result = FormatDetector.DetectInputFile(path);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -220,12 +221,11 @@ public sealed class FormatDetectorTests : IDisposable
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    public void DetectOutputFile_WithNullOrEmptyPath_ReturnsFailure(string? path)
+    [MemberData(nameof(NullOrEmptyPaths))]
+    public void DetectOutputFile_WithNullOrEmptyPath_ReturnsFailure(string path)
     {
         // Act
-        Result<DataFormat> result = FormatDetector.DetectOutputFile(path!);
+        Result<DataFormat> result = FormatDetector.DetectOutputFile(path);
 
         // Assert
         result.IsFailure.Should().BeTrue();

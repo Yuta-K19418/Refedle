@@ -196,7 +196,7 @@ public sealed class BackgroundSchemaRefinerTests : IDisposable
         Action act = () =>
         {
             BackgroundSchemaRefiner.StartAsync(
-                null!,
+                state: null!,
                 scanner,
                 initialSchema,
                 _ => { },
@@ -222,7 +222,7 @@ public sealed class BackgroundSchemaRefinerTests : IDisposable
         {
             BackgroundSchemaRefiner.StartAsync(
                 state,
-                null!,
+                scanner: null!,
                 initialSchema,
                 _ => { },
                 Task.CompletedTask,
@@ -248,7 +248,7 @@ public sealed class BackgroundSchemaRefinerTests : IDisposable
             BackgroundSchemaRefiner.StartAsync(
                 state,
                 scanner,
-                null!,
+                initialSchema: null!,
                 _ => { },
                 Task.CompletedTask,
             state.Cts.Token);
@@ -275,7 +275,7 @@ public sealed class BackgroundSchemaRefinerTests : IDisposable
                 state,
                 scanner,
                 initialSchema,
-                null!,
+                uiThreadInvoke: null!,
                 Task.CompletedTask,
             state.Cts.Token);
         };
@@ -357,7 +357,7 @@ public sealed class BackgroundSchemaRefinerTests : IDisposable
                 scanner,
                 initialSchema,
                 _ => { },
-                null!,
+                indexingCompleted: null!,
                 state.Cts.Token);
         };
 

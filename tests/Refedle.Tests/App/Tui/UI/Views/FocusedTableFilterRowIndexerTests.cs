@@ -103,7 +103,7 @@ public sealed class FocusedTableFilterRowIndexerTests
     public void Constructor_WithNullSource_ThrowsArgumentNullException()
     {
         // Act
-        Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(null!, ColumnNames, [], RevealThreshold);
+        Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(rows: null!, ColumnNames, [], RevealThreshold);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -113,7 +113,7 @@ public sealed class FocusedTableFilterRowIndexerTests
     public void Constructor_WithNullColumnNames_ThrowsArgumentNullException()
     {
         // Act
-        Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(Rows([]), null!, [], RevealThreshold);
+        Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(Rows([]), columnNamesUtf8: null!, [], RevealThreshold);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -123,7 +123,7 @@ public sealed class FocusedTableFilterRowIndexerTests
     public void Constructor_WithNullFilterSpecs_ThrowsArgumentNullException()
     {
         // Act
-        Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(Rows([]), ColumnNames, null!, RevealThreshold);
+        Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(Rows([]), ColumnNames, filterSpecs: null!, RevealThreshold);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
