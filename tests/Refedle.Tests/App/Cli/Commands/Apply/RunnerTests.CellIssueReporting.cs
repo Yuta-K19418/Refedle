@@ -158,10 +158,9 @@ public sealed partial class RunnerTests
     }
 
     [Fact]
-    public async Task RunAsync_JsonLinesWithUnreadableCell_SucceedsAndWarnsWithoutAValue()
+    public async Task RunAsync_JsonLinesWithBrokenLine_SucceedsAndSkipsIt()
     {
-        // Arrange — a malformed value token makes the reader hand back an Invalid cell,
-        // which is reported with no raw value (there is nothing readable to show).
+        // Arrange
         const string content = """
             {"date":"2024-03-15"}
             {"date": @@@}
@@ -178,19 +177,15 @@ public sealed partial class RunnerTests
 
         // Assert
         exitCode.Should().Be(ExitCode.Success);
-        logger.Warnings.Should().HaveCount(2);
-        logger.Warnings[1].Should().StartWith("Row 2, column \"date\":");
-        logger.Warnings[1].Should().NotContain("(");
+        logger.Warnings.Should().BeEmpty();
         string[] outputLines = await File.ReadAllLinesAsync(outputFile);
-        outputLines.Should().HaveCount(2);
-        outputLines[1].Should().Be("""{"date":""}""");
+        outputLines.Should().Equal(["""{"date":"2024/03/15"}"""]);
     }
 
     [Fact]
-    public async Task RunAsync_JsonLinesWithFillOnUnreadableCell_FillsValueAndWritesNoWarnings()
+    public async Task RunAsync_JsonLinesWithFillOnBrokenLine_SkipsTheLine()
     {
-        // Arrange — the FillSpec contract end to end: the fill value overwrites the
-        // unreadable cell too, and Fill has no reportable case, so nothing is warned.
+        // Arrange — Fill overwrites every output cell, but a broken line produces no output row.
         const string content = """
             {"date":"2024-03-15"}
             {"date": @@@}
@@ -210,8 +205,34 @@ public sealed partial class RunnerTests
         logger.Warnings.Should().BeEmpty();
         logger.Errors.Should().BeEmpty();
         string[] outputLines = await File.ReadAllLinesAsync(outputFile);
-        outputLines.Should().HaveCount(2);
-        outputLines.Should().AllSatisfy(line => line.Should().Be("""{"date":"N/A"}"""));
+        outputLines.Should().Equal(["""{"date":"N/A"}"""]);
+    }
+
+    [Fact]
+    public async Task RunAsync_JsonLinesWithDamageAfterTheFilteredColumn_SkipsTheLine()
+    {
+        // Arrange — the broken line's age matches the filter; only what follows it is damaged.
+        const string content = """
+            {"age":35,"other":1}
+            {"age":40,"other":}
+            {"age":20,"other":3}
+            """;
+        const string recipeYaml = "name: Filter age\nactions:\n  - type: Filter\n    columnName: age\n    operator: GreaterThan\n    comparisonType: Number\n    value: 30";
+        string inputFile = CreateTestFile("input.jsonl", content);
+        string recipeFile = CreateTestFile("recipe.yaml", recipeYaml);
+        string outputFile = Path.Combine(_testDir, "output.jsonl");
+        Arguments args = new() { InputFile = inputFile, RecipeFile = recipeFile, OutputFile = outputFile };
+        TestAppLogger logger = new();
+
+        // Act
+        ExitCode exitCode = await Runner.RunAsync(args, logger, new GeneratedFormatDispatcher(), new TempOutputPathProvider(), new TestStatusReporter());
+
+        // Assert
+        exitCode.Should().Be(ExitCode.Success);
+        logger.Warnings.Should().BeEmpty();
+        logger.Errors.Should().BeEmpty();
+        string[] outputLines = await File.ReadAllLinesAsync(outputFile);
+        outputLines.Should().Equal(["""{"age":35,"other":1}"""]);
     }
 
     /// <summary>
