@@ -24,6 +24,8 @@ public sealed class RowIndexerFactoryTests : IDisposable
     [Fact]
     public void Create_WithCsvFormat_ReturnsDataRowIndexer()
     {
+        // Arrange
+
         // Act
         IRowIndexer result = RowIndexerFactory.Create(DataFormat.Csv, _testFilePath);
 
@@ -35,6 +37,8 @@ public sealed class RowIndexerFactoryTests : IDisposable
     [Fact]
     public void Create_WithJsonLinesFormat_ReturnsRowIndexer()
     {
+        // Arrange
+
         // Act
         IRowIndexer result = RowIndexerFactory.Create(DataFormat.JsonLines, _testFilePath);
 
@@ -46,6 +50,8 @@ public sealed class RowIndexerFactoryTests : IDisposable
     [Fact]
     public void Create_WithUnsupportedFormat_ThrowsNotSupportedException()
     {
+        // Arrange
+
         // Act
         Func<IRowIndexer> act = () => RowIndexerFactory.Create((DataFormat)999, _testFilePath);
 

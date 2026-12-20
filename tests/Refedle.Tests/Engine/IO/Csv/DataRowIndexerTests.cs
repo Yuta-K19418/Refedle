@@ -23,8 +23,12 @@ public sealed partial class DataRowIndexerTests : IDisposable
     [Fact]
     public void Constructor_WithNullFilePath_ThrowsArgumentException()
     {
-        // Act & Assert
+        // Arrange
+
+        // Act
         Func<DataRowIndexer> act = () => new DataRowIndexer(filePath: null!);
+
+        // Assert
         act.Should()
             .Throw<ArgumentException>()
             .WithMessage("Value cannot be null.*")
@@ -34,16 +38,24 @@ public sealed partial class DataRowIndexerTests : IDisposable
     [Fact]
     public void Constructor_WithEmptyFilePath_ThrowsArgumentException()
     {
-        // Act & Assert
+        // Arrange
+
+        // Act
         Func<DataRowIndexer> act = () => new DataRowIndexer(string.Empty);
+
+        // Assert
         act.Should().Throw<ArgumentException>();
     }
 
     [Fact]
     public void Constructor_WithWhitespaceFilePath_ThrowsArgumentException()
     {
-        // Act & Assert
+        // Arrange
+
+        // Act
         Func<DataRowIndexer> act = () => new DataRowIndexer("   ");
+
+        // Assert
         act.Should().Throw<ArgumentException>();
     }
 
@@ -54,8 +66,11 @@ public sealed partial class DataRowIndexerTests : IDisposable
         File.WriteAllText(_testFilePath, "col1,col2\nval1,val2");
         DataRowIndexer indexer = new(_testFilePath);
 
-        // Act & Assert
-        indexer.TotalRows.Should().Be(0);
+        // Act
+        long totalRows = indexer.TotalRows;
+
+        // Assert
+        totalRows.Should().Be(0);
     }
 
     [Fact]
@@ -64,8 +79,10 @@ public sealed partial class DataRowIndexerTests : IDisposable
         // Arrange
         string nonExistentPath = Path.Combine(Path.GetTempPath(), $"nonexistent_{Guid.NewGuid()}.csv");
 
-        // Act & Assert (constructor should not throw for non-existent file)
+        // Act
         DataRowIndexer indexer = new(nonExistentPath);
+
+        // Assert (constructor should not throw for non-existent file)
         indexer.FilePath.Should().Be(nonExistentPath);
         indexer.TotalRows.Should().Be(0);
     }

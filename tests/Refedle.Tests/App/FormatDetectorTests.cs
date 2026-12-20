@@ -46,6 +46,8 @@ public sealed class FormatDetectorTests : IDisposable
     [MemberData(nameof(NullOrEmptyPaths))]
     public void DetectInputFile_WithNullOrEmptyPath_ReturnsFailure(string path)
     {
+        // Arrange
+
         // Act
         Result<DataFormat> result = FormatDetector.DetectInputFile(path);
 
@@ -113,6 +115,8 @@ public sealed class FormatDetectorTests : IDisposable
     [Fact]
     public void DetectInputFile_WithNonExistentFile_ReturnsFailure()
     {
+        // Arrange
+
         // Act
         Result<DataFormat> result = FormatDetector.DetectInputFile(_nonExistentFilePath);
 
@@ -224,6 +228,8 @@ public sealed class FormatDetectorTests : IDisposable
     [MemberData(nameof(NullOrEmptyPaths))]
     public void DetectOutputFile_WithNullOrEmptyPath_ReturnsFailure(string path)
     {
+        // Arrange
+
         // Act
         Result<DataFormat> result = FormatDetector.DetectOutputFile(path);
 

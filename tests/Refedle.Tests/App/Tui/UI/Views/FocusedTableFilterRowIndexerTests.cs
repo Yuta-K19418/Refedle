@@ -102,6 +102,8 @@ public sealed class FocusedTableFilterRowIndexerTests
     [Fact]
     public void Constructor_WithNullSource_ThrowsArgumentNullException()
     {
+        // Arrange
+
         // Act
         Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(rows: null!, ColumnNames, [], RevealThreshold);
 
@@ -112,6 +114,8 @@ public sealed class FocusedTableFilterRowIndexerTests
     [Fact]
     public void Constructor_WithNullColumnNames_ThrowsArgumentNullException()
     {
+        // Arrange
+
         // Act
         Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(Rows([]), columnNamesUtf8: null!, [], RevealThreshold);
 
@@ -122,6 +126,8 @@ public sealed class FocusedTableFilterRowIndexerTests
     [Fact]
     public void Constructor_WithNullFilterSpecs_ThrowsArgumentNullException()
     {
+        // Arrange
+
         // Act
         Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(Rows([]), ColumnNames, filterSpecs: null!, RevealThreshold);
 
@@ -134,6 +140,8 @@ public sealed class FocusedTableFilterRowIndexerTests
     [InlineData(0)]
     public void Constructor_WithNonPositiveRevealThreshold_ThrowsArgumentOutOfRangeException(int revealThreshold)
     {
+        // Arrange
+
         // Act
         Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(Rows([]), ColumnNames, [], revealThreshold);
 

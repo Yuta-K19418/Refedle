@@ -51,7 +51,9 @@ public sealed class TypeInferrerTests
     [Fact]
     public void InferType_NoneToken_ReturnsFallbackText()
     {
-        // Arrange / Act
+        // Arrange
+
+        // Act
         ColumnType result = TypeInferrer.InferType(JsonTokenType.None, []);
 
         // Assert
@@ -68,6 +70,8 @@ public sealed class TypeInferrerTests
     [InlineData(JsonTokenType.StartArray, false)]
     public void IsNullToken_TokenScenarios_ReturnsExpected(JsonTokenType tokenType, bool expected)
     {
+        // Arrange
+
         // Act
         bool result = TypeInferrer.IsNullToken(tokenType);
 

@@ -20,9 +20,11 @@ public sealed partial class MainWindowTests
         Harness.MainWindow.ScheduleStartupLoad(new TuiStartupOptions(inputFile));
         await Harness.WaitForContentsAsync("Charlie", "35");
 
-        // Act & Assert: an empty action stack means no confirmation dialog is shown.
+        // Act
         Harness.SendKey(KeyCode.Q);
         Func<Task> waitForExit = () => Harness.WaitForExitAsync();
+
+        // Assert: an empty action stack means no confirmation dialog is shown.
         await waitForExit.Should().NotThrowAsync();
     }
 
@@ -35,9 +37,11 @@ public sealed partial class MainWindowTests
         Harness.MainWindow.ScheduleStartupLoad(new TuiStartupOptions(inputFile));
         await Harness.WaitForContentsAsync("[0]:");
 
-        // Act & Assert: an empty action stack means no confirmation dialog is shown.
+        // Act
         Harness.SendKey(KeyCode.Q);
         Func<Task> waitForExit = () => Harness.WaitForExitAsync();
+
+        // Assert: an empty action stack means no confirmation dialog is shown.
         await waitForExit.Should().NotThrowAsync();
     }
 
@@ -72,13 +76,15 @@ public sealed partial class MainWindowTests
         Harness.SendKey(KeyCode.Enter);
         await Harness.WaitForContentsAsync("years (text)");
 
-        // Act & Assert: the "Quit anyway?" confirmation defaults to No, so Left moves focus
+        // Act: the "Quit anyway?" confirmation defaults to No, so Left moves focus
         // to Yes before Enter confirms quitting and stops the event loop.
         Harness.SendKey(KeyCode.Q);
         await Harness.WaitForContentsAsync("Quit anyway?");
         Harness.SendKey(KeyCode.CursorLeft);
         Harness.SendKey(KeyCode.Enter);
         Func<Task> waitForExit = () => Harness.WaitForExitAsync();
+
+        // Assert
         await waitForExit.Should().NotThrowAsync();
     }
 }

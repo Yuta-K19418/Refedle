@@ -357,13 +357,16 @@ public sealed partial class SchemaScannerTests
     [Fact]
     public void ScanSchema_TypePriority_BooleanOverNumber()
     {
+        // Arrange
         // "1" could be interpreted as WholeNumber, but not as Boolean
         // Test ensures Boolean detection only for "true"/"false"
         string[] columnNames = ["numeric_string"];
         ReadOnlyMemory<char>[] row = ["1".AsMemory()];
 
+        // Act
         Result<TableSchema> result = SchemaScanner.ScanSchema(columnNames, [row]);
 
+        // Assert
         result.IsSuccess.Should().BeTrue();
         TableSchema schema = result.Value;
 
@@ -376,12 +379,15 @@ public sealed partial class SchemaScannerTests
     [Fact]
     public void ScanSchema_TypePriority_WholeNumberOverFloatingPoint()
     {
+        // Arrange
         // "123" should be WholeNumber, not FloatingPoint
         string[] columnNames = ["integer"];
         ReadOnlyMemory<char>[] row = ["123".AsMemory()];
 
+        // Act
         Result<TableSchema> result = SchemaScanner.ScanSchema(columnNames, [row]);
 
+        // Assert
         result.IsSuccess.Should().BeTrue();
         TableSchema schema = result.Value;
 
@@ -454,8 +460,10 @@ public sealed partial class SchemaScannerTests
         string[] columnNames = ["id"];
         ReadOnlyMemory<char>[] row = ["1".AsMemory()];
 
-        // Act & Assert
+        // Act
         Action action = () => SchemaScanner.ScanSchema(columnNames, [row], initialScanCount: -1);
+
+        // Assert
         action.Should().Throw<ArgumentOutOfRangeException>();
     }
 
@@ -466,11 +474,12 @@ public sealed partial class SchemaScannerTests
         string[] columnNames = ["id"];
         ReadOnlyMemory<char>[] row = ["1".AsMemory()];
 
-        // Act & Assert
+        // Act
         Action action1 = () => SchemaScanner.ScanSchema(columnNames: null!, [row]);
-        action1.Should().Throw<ArgumentNullException>();
-
         Action action2 = () => SchemaScanner.ScanSchema(columnNames, rows: null!);
+
+        // Assert
+        action1.Should().Throw<ArgumentNullException>();
         action2.Should().Throw<ArgumentNullException>();
     }
 

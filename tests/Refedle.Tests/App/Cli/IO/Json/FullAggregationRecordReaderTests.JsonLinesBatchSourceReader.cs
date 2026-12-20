@@ -163,9 +163,13 @@ public sealed partial class FullAggregationRecordReaderTests
         using CancellationTokenSource cts = new();
         cts.Cancel();
 
-        // Act & Assert: the cancelled call must happen before either retry.
+        // Act: the cancelled call must happen before either retry.
         Func<Task<bool>> cancelled = async () => await reader.MoveNextAsync(cts.Token);
+
+        // Assert
         await cancelled.Should().ThrowAsync<OperationCanceledException>();
+
+        // Act
         bool second = await reader.MoveNextAsync(default);
         string firstValue = reader.GetCellData(0).Value.ToString();
         bool third = await reader.MoveNextAsync(default);

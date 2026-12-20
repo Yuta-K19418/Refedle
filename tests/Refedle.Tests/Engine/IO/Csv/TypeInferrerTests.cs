@@ -17,7 +17,13 @@ public sealed class TypeInferrerTests
     [InlineData("  false  ", false)]
     public void TryParseBoolean_ValidValues_ReturnsTrue(string input, bool expected)
     {
-        TypeInferrer.TryParseBoolean(input.AsSpan(), out bool result).Should().BeTrue();
+        // Arrange
+
+        // Act
+        bool parsed = TypeInferrer.TryParseBoolean(input.AsSpan(), out bool result);
+
+        // Assert
+        parsed.Should().BeTrue();
         result.Should().Be(expected);
     }
 
@@ -33,7 +39,13 @@ public sealed class TypeInferrerTests
     [InlineData("   ")]
     public void TryParseBoolean_InvalidValues_ReturnsFalse(string input)
     {
-        TypeInferrer.TryParseBoolean(input.AsSpan(), out _).Should().BeFalse();
+        // Arrange
+
+        // Act
+        bool parsed = TypeInferrer.TryParseBoolean(input.AsSpan(), out _);
+
+        // Assert
+        parsed.Should().BeFalse();
     }
 
     [Theory]
@@ -52,8 +64,14 @@ public sealed class TypeInferrerTests
         DateTimeKind kind
     )
     {
-        TypeInferrer.TryParseTimestamp(input.AsSpan(), out DateTimeOffset result).Should().BeTrue();
+        // Arrange
         DateTime expected = new(year, month, day, hour, minute, second, kind);
+
+        // Act
+        bool parsed = TypeInferrer.TryParseTimestamp(input.AsSpan(), out DateTimeOffset result);
+
+        // Assert
+        parsed.Should().BeTrue();
         result.Date.Should().Be(expected.Date);
     }
 
@@ -65,7 +83,13 @@ public sealed class TypeInferrerTests
     [InlineData("   ")]
     public void TryParseTimestamp_InvalidValues_ReturnsFalse(string input)
     {
-        TypeInferrer.TryParseTimestamp(input.AsSpan(), out _).Should().BeFalse();
+        // Arrange
+
+        // Act
+        bool parsed = TypeInferrer.TryParseTimestamp(input.AsSpan(), out _);
+
+        // Assert
+        parsed.Should().BeFalse();
     }
 
     [Theory]
@@ -77,7 +101,13 @@ public sealed class TypeInferrerTests
     [InlineData("123", false)]
     public void IsEmptyOrWhitespace_DetectsCorrectly(string input, bool expected)
     {
-        TypeInferrer.IsEmptyOrWhitespace(input.AsSpan()).Should().Be(expected);
+        // Arrange
+
+        // Act
+        bool result = TypeInferrer.IsEmptyOrWhitespace(input.AsSpan());
+
+        // Assert
+        result.Should().Be(expected);
     }
 
     [Theory]
@@ -90,7 +120,13 @@ public sealed class TypeInferrerTests
     [InlineData("true\u3000", ColumnType.Boolean)]
     public void InferType_PrioritizesBoolean(string input, ColumnType expected)
     {
-        TypeInferrer.InferType(input.AsSpan()).Should().Be(expected);
+        // Arrange
+
+        // Act
+        ColumnType result = TypeInferrer.InferType(input.AsSpan());
+
+        // Assert
+        result.Should().Be(expected);
     }
 
     [Theory]
@@ -99,7 +135,13 @@ public sealed class TypeInferrerTests
     [InlineData("0", ColumnType.WholeNumber)]
     public void InferType_PrioritizesWholeNumberOverFloatingPoint(string input, ColumnType expected)
     {
-        TypeInferrer.InferType(input.AsSpan()).Should().Be(expected);
+        // Arrange
+
+        // Act
+        ColumnType result = TypeInferrer.InferType(input.AsSpan());
+
+        // Assert
+        result.Should().Be(expected);
     }
 
     [Theory]
@@ -110,7 +152,13 @@ public sealed class TypeInferrerTests
     [InlineData("NaN", ColumnType.FloatingPoint)]
     public void InferType_DetectsFloatingPoint(string input, ColumnType expected)
     {
-        TypeInferrer.InferType(input.AsSpan()).Should().Be(expected);
+        // Arrange
+
+        // Act
+        ColumnType result = TypeInferrer.InferType(input.AsSpan());
+
+        // Assert
+        result.Should().Be(expected);
     }
 
     [Theory]
@@ -119,7 +167,13 @@ public sealed class TypeInferrerTests
     [InlineData("1/15/2024", ColumnType.Timestamp)]
     public void InferType_DetectsTimestamp(string input, ColumnType expected)
     {
-        TypeInferrer.InferType(input.AsSpan()).Should().Be(expected);
+        // Arrange
+
+        // Act
+        ColumnType result = TypeInferrer.InferType(input.AsSpan());
+
+        // Assert
+        result.Should().Be(expected);
     }
 
     [Theory]
@@ -131,7 +185,13 @@ public sealed class TypeInferrerTests
     [InlineData("   ", ColumnType.Text)]
     public void InferType_FallbackToText(string input, ColumnType expected)
     {
-        TypeInferrer.InferType(input.AsSpan()).Should().Be(expected);
+        // Arrange
+
+        // Act
+        ColumnType result = TypeInferrer.InferType(input.AsSpan());
+
+        // Assert
+        result.Should().Be(expected);
     }
 
     [Theory]

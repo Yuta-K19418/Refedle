@@ -26,16 +26,24 @@ public sealed partial class RowIndexerTests : IDisposable
     [Fact]
     public void Constructor_WithNullFilePath_ThrowsArgumentException()
     {
-        // Act & Assert
+        // Arrange
+
+        // Act
         Func<RowIndexer> act = () => new RowIndexer(filePath: null!);
+
+        // Assert
         act.Should().Throw<ArgumentException>();
     }
 
     [Fact]
     public void Constructor_WithWhiteSpaceFilePath_ThrowsArgumentException()
     {
-        // Act & Assert
+        // Arrange
+
+        // Act
         Func<RowIndexer> act = () => new RowIndexer("   ");
+
+        // Assert
         act.Should().Throw<ArgumentException>();
     }
 

@@ -47,8 +47,10 @@ public sealed class IncrementalSchemaScannerTests : IDisposable
         await File.WriteAllTextAsync(_tempFilePath, string.Empty);
         IncrementalSchemaScanner scanner = new(_tempFilePath);
 
-        // Act & Assert
+        // Act
         Func<Task> act = () => scanner.InitialScanAsync();
+
+        // Assert
         await act.Should().ThrowExactlyAsync<InvalidOperationException>();
     }
 

@@ -25,42 +25,61 @@ public sealed partial class MainWindowTests
         (int Row, int Col)? initialCell = await Harness.WaitForSelectedCellAsync(cell => cell == (6, 2));
         initialCell.Should().Be((6, 2));
 
-        // Act & Assert: h/j/k/l each move the selection highlight by exactly one row/column.
+        // Act — h/j/k/l each move the selection highlight by exactly one row/column.
         Harness.SendKey(KeyCode.L);
         (int Row, int Col)? afterRight = await Harness.WaitForSelectedCellAsync(cell => cell == (6, 14));
+
+        // Assert
         afterRight.Should().Be((6, 14));
 
+        // Act
         Harness.SendKey(KeyCode.J);
         (int Row, int Col)? afterDown = await Harness.WaitForSelectedCellAsync(cell => cell == (7, 14));
+
+        // Assert
         afterDown.Should().Be((7, 14));
 
+        // Act
         Harness.SendKey(KeyCode.K);
         (int Row, int Col)? afterUp = await Harness.WaitForSelectedCellAsync(cell => cell == (6, 14));
+
+        // Assert
         afterUp.Should().Be((6, 14));
 
+        // Act
         Harness.SendKey(KeyCode.H);
         (int Row, int Col)? afterLeft = await Harness.WaitForSelectedCellAsync(cell => cell == (6, 2));
+
+        // Assert
         afterLeft.Should().Be((6, 2));
 
-        // G jumps to the last row: the viewport scrolls so Row1 is no longer visible.
+        // Act — G jumps to the last row: the viewport scrolls so Row1 is no longer visible.
         Harness.SendKey(KeyCode.G | KeyCode.ShiftMask);
         string[] afterGoToEnd = await Harness.WaitForContentsAsync("Row25 ");
+
+        // Assert
         afterGoToEnd.Should().NotContain(line => line.Contains("Row1 ", StringComparison.Ordinal));
 
-        // gg jumps back to the first row.
+        // Act — gg jumps back to the first row.
         Harness.SendKey(KeyCode.G);
         Harness.SendKey(KeyCode.G);
         string[] afterGoToFirst = await Harness.WaitForContentsAsync("Row1 ");
+
+        // Assert
         afterGoToFirst.Should().NotContain(line => line.Contains("Row25 ", StringComparison.Ordinal));
 
-        // d pages down: the viewport scrolls so a later row becomes visible.
+        // Act — d pages down: the viewport scrolls so a later row becomes visible.
         Harness.SendKey(KeyCode.D);
         string[] afterPageDown = await Harness.WaitForContentsAsync("Row17 ");
+
+        // Assert
         afterPageDown.Should().NotContain(line => line.Contains("Row1 ", StringComparison.Ordinal));
 
-        // u pages back up to the first row.
+        // Act — u pages back up to the first row.
         Harness.SendKey(KeyCode.U);
         string[] afterPageUp = await Harness.WaitForContentsAsync("Row1 ");
+
+        // Assert
         afterPageUp.Should().Contain(line => line.Contains("Row1 ", StringComparison.Ordinal));
     }
 }

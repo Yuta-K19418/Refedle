@@ -60,6 +60,8 @@ public sealed class ColumnTypeResolverTests
         ColumnType expected
     )
     {
+        // Arrange
+
         // Act
         ColumnType result = ColumnTypeResolver.Resolve(current, observed);
 
