@@ -78,11 +78,6 @@ internal sealed class JsonLinesTreeView : RangeTreeViewBase
 
         for (int i = 0; i < lines.Count; i++)
         {
-            if (lines[i].IsEmpty)
-            {
-                continue;
-            }
-
             AddObject(JsonLinesRangeTreeNode.CreateLineNode(lines[i], i));
         }
     }

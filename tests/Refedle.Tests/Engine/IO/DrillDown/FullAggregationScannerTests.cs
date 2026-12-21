@@ -537,23 +537,66 @@ public sealed class FullAggregationScannerTests : IDisposable
         result.Value.rows.Select(row => GetProperty(row.Bytes, "id").GetInt32()).Should().Equal(1, 2);
     }
 
-    [Fact]
-    public void Scan_JsonLinesWithFullWidthSpaceOnlyLine_ThrowsJsonException()
+    [Theory]
+    [InlineData("{\"orders\":[{\"id\":9}]} garbage")]
+    [InlineData("{\"orders\":[{\"id\":9}],\"x\":")]
+    [InlineData("{\"orders\":[{\"id\":9")]
+    public void Scan_JsonLinesWithMalformedLine_SkipsItAndCountsItsPosition(string invalidLine)
     {
         // Arrange
         string path = CreateTempFile(
             DataFormat.JsonLines,
             "{\"orders\":[{\"id\":1}]}",
-            "\u3000",
-            "{\"orders\":[{\"id\":2}]}"
+            invalidLine,
+            "{\"orders\":[{\"id\":2}]}\r"
         );
 
         // Act
-        Func<Result<(TableSchema schema, IReadOnlyList<FocusedTableRow> rows)>> act =
-            () => FullAggregationScanner.Scan(path, DataFormat.JsonLines, KeyPath("orders"));
+        Result<(TableSchema schema, IReadOnlyList<FocusedTableRow> rows)> result =
+            FullAggregationScanner.Scan(path, DataFormat.JsonLines, KeyPath("orders"));
 
         // Assert
-        act.Should().Throw<JsonException>();
+        result.IsSuccess.Should().BeTrue();
+        result.Value.rows.Select(row => GetProperty(row.Bytes, "id").GetInt32()).Should().Equal(1, 2);
+        result.Value.rows.Select(static row => row.HashValue).Should().Equal("1:0", "3:0");
+    }
+
+    [Fact]
+    public void Scan_JsonLinesWithInvalidUtf8InValueOrKey_SkipsThoseLines()
+    {
+        // Arrange
+        string path = _tempFiles.ReservePath(".jsonl");
+        File.WriteAllBytes(
+            path,
+            [
+                .. "{\"orders\":[{\"id\":9}],\"x\":\""u8, 0xFF, .. "\"}\n"u8,
+                .. "{\"orders\":[{\"id"u8, 0xFF, .. "\":9}]}\n"u8,
+                .. "{\"orders\":[{\"id\":1}]}\n"u8,
+            ]);
+
+        // Act
+        Result<(TableSchema schema, IReadOnlyList<FocusedTableRow> rows)> result =
+            FullAggregationScanner.Scan(path, DataFormat.JsonLines, KeyPath("orders"));
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.schema.Columns.Select(static c => c.Name).Should().Equal("id");
+        result.Value.rows.Select(row => GetProperty(row.Bytes, "id").GetInt32()).Should().Equal(1);
+    }
+
+    [Fact]
+    public void Scan_JsonLinesEmptyKeyPathWithNonObjectLines_KeepsThem()
+    {
+        // Arrange
+        string path = CreateTempFile(DataFormat.JsonLines, "12", "[{\"x\":2}]", "{\"x\":3} garbage");
+
+        // Act
+        Result<(TableSchema schema, IReadOnlyList<FocusedTableRow> rows)> result =
+            FullAggregationScanner.Scan(path, DataFormat.JsonLines, KeyPath());
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.rows.Should().HaveCount(2);
     }
 
     [Theory]

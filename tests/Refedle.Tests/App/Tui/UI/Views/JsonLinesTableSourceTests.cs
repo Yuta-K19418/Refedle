@@ -326,4 +326,54 @@ public sealed class JsonLinesTableSourceTests : IDisposable
         Func<object> act = () => _ = source[0, 0];
         act.Should().Throw<ObjectDisposedException>();
     }
+
+    [Theory]
+    [InlineData("{\"id\":1} garbage")]
+    [InlineData("{\"id\":1,\"name\":")]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("[1]")]
+    [InlineData("12")]
+    public void Indexer_InvalidLine_ReturnsErrorForEveryColumn(string line)
+    {
+        // Arrange — "id" precedes the damage, so a cell read alone would still find it
+        File.WriteAllText(_testFilePath, line + "\n");
+        RowIndexer indexer = new(_testFilePath);
+        indexer.BuildIndex();
+        using RowByteCache cache = new(indexer);
+        using JsonLinesTableSource source = new(cache, IdNameSchema());
+
+        // Act
+        object[] result = [source[0, 0], source[0, 1]];
+
+        // Assert
+        result.Should().Equal("<error>", "<error>");
+    }
+
+    [Fact]
+    public void Indexer_EmptyObjectLine_ReturnsNullPlaceholderForEveryColumn()
+    {
+        // Arrange
+        File.WriteAllText(_testFilePath, "{}\r\n");
+        RowIndexer indexer = new(_testFilePath);
+        indexer.BuildIndex();
+        using RowByteCache cache = new(indexer);
+        using JsonLinesTableSource source = new(cache, IdNameSchema());
+
+        // Act
+        object[] result = [source[0, 0], source[0, 1]];
+
+        // Assert
+        result.Should().Equal("<null>", "<null>");
+    }
+
+    private static TableSchema IdNameSchema() => new()
+    {
+        Columns =
+        [
+            new ColumnSchema { Name = "id", Type = ColumnType.WholeNumber, ColumnIndex = 0 },
+            new ColumnSchema { Name = "name", Type = ColumnType.Text, ColumnIndex = 1 },
+        ],
+        SourceFormat = DataFormat.JsonLines,
+    };
 }

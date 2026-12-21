@@ -73,7 +73,7 @@ internal struct FullAggregationRecordReader<TBatchSourceReader> : IRecordReader
 
             ct.ThrowIfCancellationRequested();
 
-            IReadOnlyList<JsonRawBytes> recordBatch = _batchSource.ReadNextBatch(BatchSize);
+            IReadOnlyList<JsonRawBytes> recordBatch = _batchSource.ReadNextBatch(BatchSize, ct);
             if (recordBatch.Count == 0)
             {
                 return new ValueTask<bool>(false);

@@ -21,7 +21,7 @@ public sealed class JsonArrayBatchSourceReaderTests : IDisposable
         using JsonArrayBatchSourceReader source = new(reader);
 
         // Act
-        IReadOnlyList<JsonRawBytes> batch = source.ReadNextBatch(3);
+        IReadOnlyList<JsonRawBytes> batch = source.ReadNextBatch(3, CancellationToken.None);
 
         // Assert
         batch.Select(b => Encoding.UTF8.GetString(b.Span))
@@ -38,7 +38,7 @@ public sealed class JsonArrayBatchSourceReaderTests : IDisposable
         using JsonArrayBatchSourceReader source = new(reader);
 
         // Act
-        IReadOnlyList<JsonRawBytes> batch = source.ReadNextBatch(2);
+        IReadOnlyList<JsonRawBytes> batch = source.ReadNextBatch(2, CancellationToken.None);
 
         // Assert
         batch.Select(b => Encoding.UTF8.GetString(b.Span))
@@ -75,7 +75,7 @@ public sealed class JsonArrayBatchSourceReaderTests : IDisposable
         using JsonArrayBatchSourceReader source = new(reader);
 
         // Act
-        IReadOnlyList<JsonRawBytes> empty = source.ReadNextBatch(0);
+        IReadOnlyList<JsonRawBytes> empty = source.ReadNextBatch(0, CancellationToken.None);
         List<string> next = ReadStrings(source, 1);
 
         // Assert
@@ -92,7 +92,7 @@ public sealed class JsonArrayBatchSourceReaderTests : IDisposable
         using JsonArrayBatchSourceReader source = new(reader);
 
         // Act
-        Action act = () => source.ReadNextBatch(-1);
+        Action act = () => source.ReadNextBatch(-1, CancellationToken.None);
 
         // Assert
         act.Should().Throw<ArgumentOutOfRangeException>();
@@ -105,11 +105,11 @@ public sealed class JsonArrayBatchSourceReaderTests : IDisposable
         string path = CreateFile("""[{"id":1}]""");
         using ElementReader reader = new(path);
         JsonArrayBatchSourceReader source = new(reader);
-        source.ReadNextBatch(1);
+        source.ReadNextBatch(1, CancellationToken.None);
         source.Dispose();
 
         // Act
-        Action act = () => source.ReadNextBatch(1);
+        Action act = () => source.ReadNextBatch(1, CancellationToken.None);
 
         // Assert
         act.Should().Throw<ObjectDisposedException>();
@@ -132,7 +132,7 @@ public sealed class JsonArrayBatchSourceReaderTests : IDisposable
     }
 
     private static List<string> ReadStrings(JsonArrayBatchSourceReader source, int fetch) =>
-        [.. source.ReadNextBatch(fetch).Select(b => Encoding.UTF8.GetString(b.Span))];
+        [.. source.ReadNextBatch(fetch, CancellationToken.None).Select(b => Encoding.UTF8.GetString(b.Span))];
 
     private string CreateFile(string content)
     {

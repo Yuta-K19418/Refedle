@@ -21,7 +21,7 @@ public sealed class JsonLinesBatchSourceReaderTests : IDisposable
         using JsonLinesBatchSourceReader source = new(reader);
 
         // Act
-        IReadOnlyList<JsonRawBytes> batch = source.ReadNextBatch(3);
+        IReadOnlyList<JsonRawBytes> batch = source.ReadNextBatch(3, CancellationToken.None);
 
         // Assert
         batch.Select(b => Encoding.UTF8.GetString(b.Span))
@@ -126,7 +126,7 @@ public sealed class JsonLinesBatchSourceReaderTests : IDisposable
         using JsonLinesBatchSourceReader source = new(reader);
 
         // Act
-        IReadOnlyList<JsonRawBytes> batch = source.ReadNextBatch(2);
+        IReadOnlyList<JsonRawBytes> batch = source.ReadNextBatch(2, CancellationToken.None);
 
         // Assert
         batch.Select(b => Encoding.UTF8.GetString(b.Span))
@@ -163,7 +163,7 @@ public sealed class JsonLinesBatchSourceReaderTests : IDisposable
         using JsonLinesBatchSourceReader source = new(reader);
 
         // Act
-        IReadOnlyList<JsonRawBytes> empty = source.ReadNextBatch(0);
+        IReadOnlyList<JsonRawBytes> empty = source.ReadNextBatch(0, CancellationToken.None);
         List<string> next = ReadStrings(source, 1);
 
         // Assert
@@ -180,7 +180,7 @@ public sealed class JsonLinesBatchSourceReaderTests : IDisposable
         using JsonLinesBatchSourceReader source = new(reader);
 
         // Act
-        Action act = () => source.ReadNextBatch(-1);
+        Action act = () => source.ReadNextBatch(-1, CancellationToken.None);
 
         // Assert
         act.Should().Throw<ArgumentOutOfRangeException>();
@@ -193,11 +193,11 @@ public sealed class JsonLinesBatchSourceReaderTests : IDisposable
         string path = CreateFile("{\"id\":1}\n");
         using RowReader reader = new(path);
         JsonLinesBatchSourceReader source = new(reader);
-        source.ReadNextBatch(1);
+        source.ReadNextBatch(1, CancellationToken.None);
         source.Dispose();
 
         // Act
-        Action act = () => source.ReadNextBatch(1);
+        Action act = () => source.ReadNextBatch(1, CancellationToken.None);
 
         // Assert
         act.Should().Throw<ObjectDisposedException>();
@@ -219,8 +219,42 @@ public sealed class JsonLinesBatchSourceReaderTests : IDisposable
         act.Should().NotThrow();
     }
 
+    [Fact]
+    public void ReadNextBatch_MalformedLines_ReturnsOnlySingleValueLines()
+    {
+        // Arrange
+        string path = CreateFile("{\"id\":1} garbage\n{\"id\":\n12\n[1]\n{\"id\":2}\r\n");
+        using RowReader reader = new(path);
+        using JsonLinesBatchSourceReader source = new(reader);
+
+        // Act
+        List<string> result = ReadStrings(source, 10);
+
+        // Assert
+        result.Should().Equal("12", "[1]", "{\"id\":2}");
+    }
+
+    [Theory]
+    [InlineData("{\"id\":\n{\"id\":\n")]
+    [InlineData("{\"id\":1}\n{\"id\":\n{\"id\":\n")]
+    public void ReadNextBatch_CancelledTokenWithInvalidLines_ThrowsOperationCanceledException(string content)
+    {
+        // Arrange
+        string path = CreateFile(content);
+        using RowReader reader = new(path);
+        using JsonLinesBatchSourceReader source = new(reader);
+        using CancellationTokenSource cts = new();
+        cts.Cancel();
+
+        // Act
+        Action act = () => source.ReadNextBatch(10, cts.Token);
+
+        // Assert
+        act.Should().Throw<OperationCanceledException>();
+    }
+
     private static List<string> ReadStrings(JsonLinesBatchSourceReader source, int fetch) =>
-        [.. source.ReadNextBatch(fetch).Select(b => Encoding.UTF8.GetString(b.Span))];
+        [.. source.ReadNextBatch(fetch, CancellationToken.None).Select(b => Encoding.UTF8.GetString(b.Span))];
 
     private string CreateFile(string content)
     {

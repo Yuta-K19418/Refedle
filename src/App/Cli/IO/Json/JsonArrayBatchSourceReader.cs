@@ -20,7 +20,7 @@ internal struct JsonArrayBatchSourceReader : IBatchSourceReader
         _disposed = false;
     }
 
-    public readonly IReadOnlyList<JsonRawBytes> ReadNextBatch(int fetch)
+    public readonly IReadOnlyList<JsonRawBytes> ReadNextBatch(int fetch, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, typeof(JsonArrayBatchSourceReader));
 

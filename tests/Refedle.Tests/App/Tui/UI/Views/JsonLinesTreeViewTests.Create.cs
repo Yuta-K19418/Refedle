@@ -205,23 +205,89 @@ public sealed partial class JsonLinesTreeViewTests
     }
 
     [Fact]
-    public void Create_SmallFile_SkipsEmptyBytes_WhenCacheReturnsEmpty()
+    public void Create_SmallFile_AddsOneNodePerLineRead_WhenIndexerReportsMoreRows()
     {
         // Arrange
         using IApplication app = TestAppFactory.Create();
         string filePath = _tempFiles.Create("{\"a\":1}\n{\"b\":2}");
         RowIndexer realIndexer = new(filePath);
         realIndexer.BuildIndex();
-        // Stub says TotalRows=3 but file only has 2 lines → GetRow(2) returns Empty
+        // Stub says TotalRows=3 but the file only has 2 lines
         StubRowIndexer stubIndexer = new(realIndexer, 3);
 
         // Act
         using JsonLinesTreeView view = JsonLinesTreeView.Create(stubIndexer, () => { }, _ => { }, SynchronousUiThreadInvoke);
 
-        // Assert — only 2 nodes added (Empty for index 2 is skipped)
+        // Assert — no node is made up for the missing third row
         IEnumerable<ITreeNode>? objects = view.Objects;
         objects.Should().NotBeNull();
         objects.ToList().Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void Create_SmallFile_WithInvalidLines_AddsInvalidJsonNodeForEach()
+    {
+        // Arrange — lines 2-5 cover empty, whitespace-only, trailing garbage, and invalid UTF-8 values;
+        // lines 7-8 cover truncated JSON and invalid UTF-8 keys, line 9 has trailing whitespace and CRLF,
+        // and line 10 has no final newline
+        string filePath = _tempFiles.ReservePath(".jsonl");
+        File.WriteAllBytes(
+            filePath,
+            [
+                .. "{\"a\":1}\n"u8,
+                .. "\n"u8,
+                .. "   \n"u8,
+                .. "{\"a\":2} garbage\n"u8,
+                .. "{\"a\":\""u8, 0xFF, .. "\"}\n"u8,
+                .. "{\"a\":3}\n"u8,
+                .. "{\"a\":1,\"b\":\n"u8,
+                .. "{\"a"u8, 0xFF, .. "\":1}\n"u8,
+                .. "{\"a\":4}  \r\n"u8,
+                .. "{\"a\":5}"u8,
+            ]);
+        using IApplication app = TestAppFactory.Create();
+        RowIndexer indexer = new(filePath);
+        indexer.BuildIndex();
+
+        // Act
+        using JsonLinesTreeView view = JsonLinesTreeView.Create(indexer, () => { }, _ => { }, SynchronousUiThreadInvoke);
+
+        // Assert
+        IEnumerable<ITreeNode>? objects = view.Objects;
+        objects.Should().NotBeNull();
+        List<ITreeNode> list = [.. objects];
+        list.Should().HaveCount(10);
+        list[0].Text.Should().Be("Line 1: {Object: 1 properties}");
+        list[1].Text.Should().Be("Line 2: [Invalid JSON]");
+        list[2].Text.Should().Be("Line 3: [Invalid JSON]");
+        list[3].Text.Should().Be("Line 4: [Invalid JSON]");
+        list[4].Text.Should().Be("Line 5: [Invalid JSON]");
+        list[5].Text.Should().Be("Line 6: {Object: 1 properties}");
+        list[6].Text.Should().Be("Line 7: [Invalid JSON]");
+        list[7].Text.Should().Be("Line 8: [Invalid JSON]");
+        list[8].Text.Should().Be("Line 9: {Object: 1 properties}");
+        list[9].Text.Should().Be("Line 10: {Object: 1 properties}");
+    }
+
+    [Fact]
+    public void Create_SmallFile_WithArrayAndNumberLines_ShowsArrayAndValueNodes()
+    {
+        // Arrange
+        string filePath = _tempFiles.Create("[1]\n12");
+        using IApplication app = TestAppFactory.Create();
+        RowIndexer indexer = new(filePath);
+        indexer.BuildIndex();
+
+        // Act
+        using JsonLinesTreeView view = JsonLinesTreeView.Create(indexer, () => { }, _ => { }, SynchronousUiThreadInvoke);
+
+        // Assert — a lone array or number is a valid single JSON value, not an invalid line
+        IEnumerable<ITreeNode>? objects = view.Objects;
+        objects.Should().NotBeNull();
+        List<ITreeNode> list = [.. objects];
+        list.Should().HaveCount(2);
+        list[0].Text.Should().Be("Line 1: [Array: 1 items]");
+        list[1].Text.Should().Be("Line 2: 12");
     }
 
     [Fact]

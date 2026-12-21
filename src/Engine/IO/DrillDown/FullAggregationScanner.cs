@@ -3,9 +3,9 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Refedle.Engine.IO.JsonLines;
 using Refedle.Engine.Models;
 using Refedle.Engine.Types;
-using Refedle.Engine.Utilities;
 
 namespace Refedle.Engine.IO.DrillDown;
 
@@ -146,7 +146,7 @@ public static class FullAggregationScanner
         Dictionary<string, int> keyObservedCount)
     {
         ReadOnlySpan<byte> trimmed = FileChunkReader.TrimTrailingCr(lineSpan);
-        if (StringUtility.IsWhiteSpace(trimmed))
+        if (!JsonLineValidator.IsSingleJsonValue(trimmed))
         {
             return;
         }

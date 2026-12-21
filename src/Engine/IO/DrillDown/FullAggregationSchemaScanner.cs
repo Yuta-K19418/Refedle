@@ -59,7 +59,7 @@ public static class FullAggregationSchemaScanner
         CancellationToken ct)
     {
         using JsonLines.RowReader rowReader = new(filePath);
-        return ScanRecords(BlankLineFilter.SkipBlankLines(rowReader.EnumerateLines(0)), format, keyPath, ct);
+        return ScanRecords(InvalidLineFilter.SkipInvalidLines(rowReader.EnumerateLines(0), ct), format, keyPath, ct);
     }
 
     // The shared accumulation loop: applies KeyPathTraverser per record into scratch rows and

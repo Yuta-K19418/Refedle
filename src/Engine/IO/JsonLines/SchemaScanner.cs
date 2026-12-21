@@ -244,50 +244,26 @@ public static class SchemaScanner
         HashSet<string> observedKeys
     )
     {
-        try
+        if (!JsonLineValidator.IsSingleJsonObject(line))
         {
-            Utf8JsonReader reader = new(line);
-
-            if (!reader.Read())
-            {
-                return Results.Failure("Empty line.");
-            }
-
-            if (reader.TokenType != JsonTokenType.StartObject)
-            {
-                return Results.Failure("Line is not a JSON object.");
-            }
-
-            while (reader.Read())
-            {
-                if (reader.TokenType == JsonTokenType.EndObject)
-                {
-                    return Results.Success();
-                }
-
-                if (reader.TokenType != JsonTokenType.PropertyName)
-                {
-                    continue;
-                }
-
-                Result propertyResult = ScanProperty(ref reader, columnMap, keyOrder, observedKeys);
-                if (propertyResult.IsFailure)
-                {
-                    return propertyResult;
-                }
-            }
-
-            return Results.Success();
+            return Results.Failure("Line is not a single valid JSON object.");
         }
-        catch (JsonException)
+
+        Utf8JsonReader reader = new(line);
+        reader.Read(); // The check above guarantees the opening brace.
+
+        // ScanProperty consumes each value whole, so only property names reach this loop.
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
         {
-            return Results.Failure("Malformed JSON line.");
+            ScanProperty(ref reader, columnMap, keyOrder, observedKeys);
         }
+
+        return Results.Success();
     }
 
     // Reads one "key": value pair (reader positioned at PropertyName) and updates the mutable
     // maps in-place, resolving the column's type against any prior observation of the same key.
-    private static Result ScanProperty(
+    private static void ScanProperty(
         ref Utf8JsonReader reader,
         Dictionary<string, ColumnType> columnMap,
         List<string> keyOrder,
@@ -299,10 +275,7 @@ public static class SchemaScanner
                 "GetString() returned null on a PropertyName token."
             );
 
-        if (!reader.Read())
-        {
-            return Results.Failure("Unexpected end of JSON.");
-        }
+        reader.Read(); // A validated line always has a value after its name.
 
         if (TypeInferrer.IsNullToken(reader.TokenType))
         {
@@ -313,7 +286,7 @@ public static class SchemaScanner
                 keyOrder.Add(propertyName);
             }
 
-            return Results.Success();
+            return;
         }
 
         ColumnType inferredType = TypeInferrer.InferType(reader.TokenType, reader.ValueSpan);
@@ -332,10 +305,9 @@ public static class SchemaScanner
         {
             columnMap[propertyName] = inferredType;
             keyOrder.Add(propertyName);
-            return Results.Success();
+            return;
         }
 
         columnMap[propertyName] = ColumnTypeResolver.Resolve(existingType, inferredType);
-        return Results.Success();
     }
 }

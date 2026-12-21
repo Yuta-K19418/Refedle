@@ -22,83 +22,40 @@ public static class PropertyNameScanner
         ArgumentNullException.ThrowIfNull(seen);
         ArgumentNullException.ThrowIfNull(order);
 
-        // One scratch list per call, cleared per line, keeps the full-file scan allocation-light
-        // while names still merge only after a line parses completely (transactional per line).
-        List<string> lineNames = [];
         foreach (JsonRawBytes line in rawLines)
         {
-            lineNames.Clear();
-            ScanLine(line.Span, lineNames, seen, order);
+            ScanLine(line.Span, seen, order);
         }
     }
 
-    private static void ScanLine(ReadOnlySpan<byte> line, List<string> lineNames, ISet<string> seen, IList<string> order)
+    private static void ScanLine(ReadOnlySpan<byte> line, ISet<string> seen, IList<string> order)
     {
-        try
-        {
-            Utf8JsonReader reader = new(line);
-            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
-            {
-                return;
-            }
-
-            while (reader.Read())
-            {
-                if (reader.TokenType == JsonTokenType.EndObject)
-                {
-                    MergeNamesIfEndOfLine(ref reader, lineNames, seen, order);
-                    return;
-                }
-
-                if (reader.TokenType != JsonTokenType.PropertyName)
-                {
-                    continue;
-                }
-
-                ScanProperty(ref reader, lineNames);
-            }
-        }
-        catch (JsonException)
-        {
-            // Malformed line: skip it, matching SchemaScanner.RefineSchema's fail-soft behavior.
-        }
-    }
-
-    // A line holds exactly one object: only whitespace may follow its closing brace. Read()
-    // throws JsonException if anything else follows (it never returns another token here),
-    // propagating to ScanLine's catch and leaving this line's names unmerged.
-    private static void MergeNamesIfEndOfLine(ref Utf8JsonReader reader, List<string> lineNames, ISet<string> seen, IList<string> order)
-    {
-        reader.Read();
-        MergeLineNames(lineNames, seen, order);
-    }
-
-    // Reads one "key": value pair (reader positioned at PropertyName); nested object/array
-    // values are skipped whole.
-    private static void ScanProperty(ref Utf8JsonReader reader, List<string> lineNames)
-    {
-        string propertyName = reader.GetString() ?? throw new UnreachableException("GetString() returned null on a PropertyName token.");
-        lineNames.Add(propertyName);
-
-        if (!reader.Read())
+        if (!JsonLineValidator.IsSingleJsonObject(line))
         {
             return;
         }
 
-        if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+        Utf8JsonReader reader = new(line);
+        reader.Read(); // The check above guarantees the opening brace.
+
+        // ScanProperty consumes each value whole, so only property names reach this loop.
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
         {
-            reader.Skip();
+            ScanProperty(ref reader, seen, order);
         }
     }
 
-    private static void MergeLineNames(List<string> lineNames, ISet<string> seen, IList<string> order)
+    // Reads one "key": value pair (reader positioned at PropertyName); nested object/array
+    // values are skipped whole.
+    private static void ScanProperty(ref Utf8JsonReader reader, ISet<string> seen, IList<string> order)
     {
-        foreach (string name in lineNames)
+        string propertyName = reader.GetString() ?? throw new UnreachableException("GetString() returned null on a PropertyName token.");
+        if (seen.Add(propertyName))
         {
-            if (seen.Add(name))
-            {
-                order.Add(name);
-            }
+            order.Add(propertyName);
         }
+
+        reader.Read();
+        reader.Skip();
     }
 }

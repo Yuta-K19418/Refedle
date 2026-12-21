@@ -1,12 +1,9 @@
 using System.Text;
-using System.Text.Json;
-using System.Text.Unicode;
 using Refedle.Engine;
 using Refedle.Engine.Filtering;
 using Refedle.Engine.IO;
 using Refedle.Engine.IO.Json;
 using Refedle.Engine.IO.JsonLines;
-using Refedle.Engine.Utilities;
 
 namespace Refedle.App.Cli.IO.Json;
 
@@ -68,46 +65,12 @@ internal struct BareJsonLinesRecordReader : IRecordReader
             }
 
             _currentLineBytes = _lines.Current;
-            if (_currentLineBytes.IsEmpty || StringUtility.IsWhiteSpace(_currentLineBytes.Span))
-            {
-                continue;
-            }
-
-            if (!IsSingleJsonObject(_currentLineBytes.Span))
+            if (!JsonLineValidator.IsSingleJsonObject(_currentLineBytes.Span))
             {
                 continue;
             }
 
             return new ValueTask<bool>(true);
-        }
-    }
-
-    // The whole line is read here because cell reads stop at their column and would miss later damage.
-    // Utf8JsonReader reports malformed input only by throwing, hence the catch.
-    private static bool IsSingleJsonObject(ReadOnlySpan<byte> line)
-    {
-        // Utf8JsonReader does not validate the UTF-8 inside strings it only skips over.
-        if (!Utf8.IsValid(line))
-        {
-            return false;
-        }
-
-        try
-        {
-            Utf8JsonReader reader = new(line);
-            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
-            {
-                return false;
-            }
-
-            reader.Skip();
-
-            // Only whitespace may follow the closing brace; Read() throws on anything else.
-            return !reader.Read();
-        }
-        catch (JsonException)
-        {
-            return false;
         }
     }
 

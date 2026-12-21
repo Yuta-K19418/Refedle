@@ -269,21 +269,23 @@ public sealed class FullAggregationSchemaScannerTests : IDisposable
         result.Error.Should().Be("No matching records found.");
     }
 
-    [Fact]
-    public void Scan_JsonLinesWithFullWidthSpaceOnlyLine_ThrowsJsonException()
+    [Theory]
+    [InlineData("{\"orders\":[{\"bad\":9}]} garbage")]
+    [InlineData("{\"orders\":[{\"bad\":9}],\"x\":")]
+    [InlineData("{\"orders\":[{\"bad\":9")]
+    public void Scan_JsonLinesWithMalformedLine_IgnoresItsKeysAndNullability(string invalidLine)
     {
         // Arrange
-        string file = CreateJsonLines(
-            "{\"orders\":[{\"id\":1}]}",
-            "\u3000",
-            "{\"orders\":[{\"id\":2}]}"
-        );
+        string file = CreateJsonLines("{\"orders\":[{\"id\":1}]}", invalidLine, "{\"orders\":[{\"id\":2}]}");
 
         // Act
-        Func<Result<TableSchema>> act = () => FullAggregationSchemaScanner.Scan(file, DataFormat.JsonLines, KeyPath("orders"), CancellationToken.None);
+        Result<TableSchema> result = FullAggregationSchemaScanner.Scan(file, DataFormat.JsonLines, KeyPath("orders"), CancellationToken.None);
 
         // Assert
-        act.Should().Throw<JsonException>();
+        result.IsSuccess.Should().BeTrue();
+        ColumnSchema column = result.Value.Columns.Should().ContainSingle().Subject;
+        column.Name.Should().Be("id");
+        column.IsNullable.Should().BeFalse();
     }
 
     [Fact]

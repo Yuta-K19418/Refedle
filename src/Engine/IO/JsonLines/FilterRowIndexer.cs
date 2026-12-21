@@ -108,7 +108,8 @@ public sealed class FilterRowIndexer : IFilterRowIndexer
 
             for (int i = 0; i < lines.Count; i++)
             {
-                if (MatchesAllFilters(lines[i].Span))
+                // Only matching rows need the whole-line check; the others are excluded either way.
+                if (MatchesAllFilters(lines[i].Span) && JsonLineValidator.IsSingleJsonObject(lines[i].Span))
                 {
                     lock (_lock)
                     {

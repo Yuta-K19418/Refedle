@@ -309,6 +309,33 @@ public sealed partial class RunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_JsonLinesToCsv_WithInvalidUtf8InAKey_ResolvesColumnsAndWritesTheOtherRows()
+    {
+        // Arrange
+        string inputFile = Path.Combine(_testDir, "input.jsonl");
+        await File.WriteAllBytesAsync(
+            inputFile,
+            [
+                .. "{\"a\":1}\n"u8,
+                .. "{\"b"u8, 0xFF, .. "\":2}\n"u8,
+                .. "{\"a\":3}\n"u8,
+            ]);
+        string recipeFile = CreateTestFile("recipe.yaml", "name: Empty\nactions: []");
+        string outputFile = Path.Combine(_testDir, "output.csv");
+        Arguments args = new() { InputFile = inputFile, RecipeFile = recipeFile, OutputFile = outputFile };
+        TestAppLogger logger = new();
+
+        // Act
+        ExitCode exitCode = await Runner.RunAsync(args, logger, new GeneratedFormatDispatcher(), new TempOutputPathProvider(), new TestStatusReporter());
+
+        // Assert
+        exitCode.Should().Be(ExitCode.Success);
+        logger.Errors.Count.Should().Be(0);
+        string output = await File.ReadAllTextAsync(outputFile);
+        output.Should().Be("a\n1\n3\n");
+    }
+
+    [Fact]
     public async Task RunAsync_JsonLinesToCsv_CrossFormat_WritesExpectedOutput()
     {
         // Arrange

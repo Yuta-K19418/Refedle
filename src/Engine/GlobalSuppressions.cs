@@ -10,6 +10,14 @@ using System.Diagnostics.CodeAnalysis;
     Target = "~T:Refedle.Engine.Types.DataFormat",
     Justification = "DataFormat is the established public domain type; renaming it would break the public API.")]
 
+// TableRow
+[assembly: SuppressMessage(
+    "Design",
+    "MA0104:Do not create a type with a name from the BCL",
+    Scope = "type",
+    Target = "~T:Refedle.Engine.IO.JsonLines.TableRow",
+    Justification = "The clashing type is a WPF document element that this cross-platform TUI never references.")]
+
 // DataRowReader
 [assembly: SuppressMessage(
     "Design",

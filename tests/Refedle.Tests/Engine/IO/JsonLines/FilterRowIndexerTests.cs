@@ -309,6 +309,69 @@ public sealed class FilterRowIndexerTests : IDisposable
         filterIndexer.GetSourceRow(0).Should().Be(0);
     }
 
+    [Theory]
+    [InlineData("{\"value\":1} garbage")]
+    [InlineData("{\"value\":1,\"b\":")]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("[1]")]
+    [InlineData("12")]
+    public async Task BuildIndexAsync_InvalidLine_IsExcludedEvenWhenTheTargetCellMatches(string line)
+    {
+        // Arrange — the damage follows the filtered column
+        FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.Equals, "1");
+
+        // Act
+        FilterRowIndexer filterIndexer = await BuildFilterIndexAsync([line, "{\"value\":1}"], spec);
+
+        // Assert
+        filterIndexer.TotalMatchedRows.Should().Be(1);
+        filterIndexer.GetSourceRow(0).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task BuildIndexAsync_InvalidUtf8AfterTheTargetCell_ExcludesTheLineAndKeepsCrlfRows()
+    {
+        // Arrange
+        await File.WriteAllBytesAsync(
+            _testFilePath,
+            [
+                .. "{\"value\":1,\"b\":\""u8, 0xFF, .. "\"}\n"u8,
+                .. "{\"value\":1,\"b"u8, 0xFF, .. "\":2}\n"u8,
+                .. "{\"value\":1}  \r\n"u8,
+            ]);
+        RowIndexer rowIndexer = new(_testFilePath);
+        rowIndexer.BuildIndex();
+        FilterRowIndexer filterIndexer = new(
+            rowIndexer,
+            _testFilePath,
+            ["value"u8.ToArray()],
+            [new FilterSpec(0, ComparisonType.Text, FilterOperator.Equals, "1")]);
+
+        // Act
+        await filterIndexer.BuildIndexAsync(CancellationToken.None);
+
+        // Assert
+        filterIndexer.TotalMatchedRows.Should().Be(1);
+        filterIndexer.GetSourceRow(0).Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not-json")]
+    public async Task BuildIndexAsync_InvalidLineWithColumnIndexOutsideColumnNames_IsExcluded(string line)
+    {
+        // Arrange — no cell is read for this filter, so only the line check can exclude the row
+        FilterSpec spec = new(1, ComparisonType.Text, FilterOperator.Equals, "");
+
+        // Act
+        FilterRowIndexer filterIndexer = await BuildFilterIndexAsync([line, "{\"value\":1}"], spec);
+
+        // Assert
+        filterIndexer.TotalMatchedRows.Should().Be(1);
+        filterIndexer.GetSourceRow(0).Should().Be(1);
+    }
+
     private async Task<FilterRowIndexer> BuildFilterIndexAsync(
         IReadOnlyList<string> lines,
         FilterSpec spec,

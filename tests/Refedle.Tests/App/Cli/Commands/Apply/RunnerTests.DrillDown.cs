@@ -28,6 +28,56 @@ public sealed partial class RunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_JsonLinesToCsv_WithDrillDownRecipeAndMalformedLines_WritesColumnsAndRowsOfTheOtherLines()
+    {
+        // Arrange
+        string inputFile = CreateTestFile(
+            "input.jsonl",
+            "{\"orders\":[{\"id\":1}]}\n{\"orders\":[{\"bad\":9}]} garbage\n{\"orders\":[{\"id\":9\n{\"orders\":[{\"id\":2}]}\n");
+        string recipeFile = CreateTestFile("recipe.yaml", "name: DrillDown\nactions: []\ndrillDownKeyPath:\n  - key: orders");
+        string outputFile = Path.Combine(_testDir, "output.csv");
+        Arguments args = new() { InputFile = inputFile, RecipeFile = recipeFile, OutputFile = outputFile };
+        TestAppLogger logger = new();
+
+        // Act
+        ExitCode exitCode = await Runner.RunAsync(args, logger, new GeneratedFormatDispatcher(), new TempOutputPathProvider(), new TestStatusReporter());
+
+        // Assert
+        exitCode.Should().Be(ExitCode.Success);
+        logger.Errors.Count.Should().Be(0);
+        string output = await File.ReadAllTextAsync(outputFile);
+        output.Should().Be("id\n1\n2\n");
+    }
+
+    [Fact]
+    public async Task RunAsync_JsonLinesDrillDown_WithInvalidUtf8InKeyAndValue_SkipsBothRecords()
+    {
+        // Arrange
+        string inputFile = Path.Combine(_testDir, "input.jsonl");
+        File.WriteAllBytes(
+            inputFile,
+            [
+                .. "{\"orders\":[{\"x\":1}]}\n"u8,
+                .. "{\"orders\":[{\"y"u8, 0xFF, .. "\":2}]}\n"u8,
+                .. "{\"orders\":[{\"x\":\""u8, 0xFF, .. "\",\"z\":3}]}\n"u8,
+                .. "{\"orders\":[{\"x\":4}]}"u8,
+            ]);
+        string recipeFile = CreateTestFile("recipe.yaml", "name: DrillDown\nactions: []\ndrillDownKeyPath:\n  - key: orders");
+        string outputFile = Path.Combine(_testDir, "output.csv");
+        Arguments args = new() { InputFile = inputFile, RecipeFile = recipeFile, OutputFile = outputFile };
+        TestAppLogger logger = new();
+
+        // Act
+        ExitCode exitCode = await Runner.RunAsync(args, logger, new GeneratedFormatDispatcher(), new TempOutputPathProvider(), new TestStatusReporter());
+
+        // Assert
+        exitCode.Should().Be(ExitCode.Success);
+        logger.Errors.Count.Should().Be(0);
+        string output = await File.ReadAllTextAsync(outputFile);
+        output.Should().Be("x\n1\n4\n");
+    }
+
+    [Fact]
     public async Task RunAsync_JsonObjectToJsonLines_WithDrillDownFilterRecipe_AppliesTheActionToTheDrilledDownRows()
     {
         // Arrange — the Filter targets a column of the drilled-down table, not the base object.

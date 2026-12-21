@@ -63,13 +63,13 @@ internal sealed class JsonLinesTableSource : IExtendedTableSource, IDisposable
                 throw new ArgumentOutOfRangeException(nameof(col));
             }
 
-            JsonRawBytes lineBytes = _cache.GetRow(row);
-            if (lineBytes.IsEmpty)
+            TableRow tableRow = _cache.GetRow(row);
+            if (!tableRow.IsValid)
             {
-                return "<null>";
+                return JsonObjectCellExtractor.ErrorValue;
             }
 
-            return JsonObjectCellExtractor.ExtractCell(lineBytes.Span, _columnNameUtf8[col]).text;
+            return JsonObjectCellExtractor.ExtractCell(tableRow.Bytes.Span, _columnNameUtf8[col]).text;
         }
     }
 
