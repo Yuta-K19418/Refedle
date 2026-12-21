@@ -71,6 +71,8 @@ public sealed class IndexingCompletionTests
     [Fact]
     public void WhenCompletedAsync_WithNullIndexer_ThrowsArgumentNullException()
     {
+        // Arrange
+
         // Act
         // A statement body keeps the lambda Action-returning, so Throw asserts a synchronous throw.
         Action act = () =>

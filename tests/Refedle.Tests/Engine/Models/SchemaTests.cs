@@ -65,7 +65,9 @@ public sealed class SchemaTests
     [Fact]
     public void Constructor_WithDuplicateColumnNames_ThrowsArgumentException()
     {
-        // Arrange & Act
+        // Arrange
+
+        // Act
         Func<TableSchema> act = () => new TableSchema
         {
             Columns =
@@ -83,7 +85,9 @@ public sealed class SchemaTests
     [Fact]
     public void Constructor_WithMultipleDuplicateColumnNames_ThrowsArgumentException()
     {
-        // Arrange & Act
+        // Arrange
+
+        // Act
         Func<TableSchema> act = () => new TableSchema
         {
             Columns =
@@ -132,7 +136,9 @@ public sealed class SchemaTests
     [Fact]
     public void ColumnSchema_WithNegativeColumnIndex_ThrowsArgumentOutOfRangeException()
     {
-        // Arrange & Act
+        // Arrange
+
+        // Act
         Func<ColumnSchema> act = () => new ColumnSchema { Name = "test", Type = ColumnType.Text, ColumnIndex = -1 };
 
         // Assert
@@ -142,7 +148,9 @@ public sealed class SchemaTests
     [Fact]
     public void TableSchema_WithNoColumns_ThrowsArgumentException()
     {
-        // Arrange & Act
+        // Arrange
+
+        // Act
         Func<TableSchema> act = () => new TableSchema { Columns = [], SourceFormat = DataFormat.JsonArray };
 
         // Assert
@@ -152,7 +160,9 @@ public sealed class SchemaTests
     [Fact]
     public void Constructor_WithValidColumns_DoesNotThrow()
     {
-        // Arrange & Act
+        // Arrange
+
+        // Act
         Func<TableSchema> act = () => new TableSchema
         {
             Columns = [new() { Name = "id", Type = ColumnType.WholeNumber, ColumnIndex = 0 }],

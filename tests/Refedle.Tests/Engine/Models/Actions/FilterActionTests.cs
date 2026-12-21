@@ -50,6 +50,8 @@ public sealed class FilterActionTests
     public void Validate_ValidCombinationAndValue_ReturnsSuccess(
         FilterOperator op, ComparisonType comparisonType, string value)
     {
+        // Arrange
+
         // Act
         Result result = FilterAction.Validate(op, comparisonType, value);
 
@@ -77,6 +79,8 @@ public sealed class FilterActionTests
     public void Validate_InvalidOperatorCombination_ReturnsFailure(
         FilterOperator op, ComparisonType comparisonType)
     {
+        // Arrange
+
         // Act
         Result result = FilterAction.Validate(op, comparisonType, "ignored");
 
@@ -100,6 +104,8 @@ public sealed class FilterActionTests
     [InlineData("¤5")]
     public void Validate_NumberWithUnparseableOrNonFiniteValue_ReturnsFailure(string value)
     {
+        // Arrange
+
         // Act
         Result result = FilterAction.Validate(FilterOperator.GreaterThan, ComparisonType.Number, value);
 
@@ -111,6 +117,8 @@ public sealed class FilterActionTests
     [Fact]
     public void Validate_TimestampWithUnparseableValue_ReturnsFailure()
     {
+        // Arrange
+
         // Act
         Result result = FilterAction.Validate(FilterOperator.GreaterThan, ComparisonType.Timestamp, "not-a-date");
 
@@ -156,6 +164,8 @@ public sealed class FilterActionTests
     [Fact]
     public void Create_WithInvalidCombination_ReturnsFailure()
     {
+        // Arrange
+
         // Act
         Result<FilterAction> result = FilterAction.Create("col", FilterOperator.Contains, ComparisonType.Number, "1");
 
@@ -166,6 +176,8 @@ public sealed class FilterActionTests
     [Fact]
     public void Create_WithValidCombination_ReturnsActionWithAllFields()
     {
+        // Arrange
+
         // Act
         Result<FilterAction> result = FilterAction.Create("col", FilterOperator.GreaterThan, ComparisonType.Number, "10");
 
@@ -181,6 +193,8 @@ public sealed class FilterActionTests
     [Fact]
     public void Validate_UndefinedComparisonType_ReturnsFailure()
     {
+        // Arrange
+
         // Act — (ComparisonType)999 is not a defined enum value
         Result result = FilterAction.Validate(FilterOperator.GreaterThan, (ComparisonType)999, "10");
 

@@ -64,6 +64,8 @@ public sealed class MmapServiceTests : IDisposable
     [Fact]
     public void Open_ValidFile_ReturnsSuccess()
     {
+        // Arrange
+
         // Act
         Result<MmapService> result = MmapService.Open(_testFilePath);
 
@@ -76,6 +78,8 @@ public sealed class MmapServiceTests : IDisposable
     [Fact]
     public void Open_NonExistentFile_ReturnsFailure()
     {
+        // Arrange
+
         // Act
         Result<MmapService> result = MmapService.Open("nonexistent.txt");
 
@@ -109,6 +113,8 @@ public sealed class MmapServiceTests : IDisposable
     [Fact]
     public void Open_NullFilePath_ThrowsArgumentNullException()
     {
+        // Arrange
+
         // Act
         Func<Result<MmapService>> act = () => MmapService.Open(filePath: null!);
 
@@ -119,6 +125,8 @@ public sealed class MmapServiceTests : IDisposable
     [Fact]
     public void Open_EmptyFilePath_ThrowsArgumentException()
     {
+        // Arrange
+
         // Act
         Func<Result<MmapService>> act = () => MmapService.Open(string.Empty);
 
@@ -129,6 +137,8 @@ public sealed class MmapServiceTests : IDisposable
     [Fact]
     public void Open_WhitespaceFilePath_ThrowsArgumentException()
     {
+        // Arrange
+
         // Act
         Func<Result<MmapService>> act = () => MmapService.Open("   ");
 

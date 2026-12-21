@@ -29,16 +29,16 @@ public sealed partial class RowIndexerTests
         RowIndexer indexer = new(_testFilePath);
         indexer.BuildIndex();
 
-        // Act & Assert
+        // Act
         (long byteOffset0, int rowOffset0) = indexer.GetCheckPoint(0);
+        (long byteOffset1, int rowOffset1) = indexer.GetCheckPoint(1);
+        (long byteOffset2, int rowOffset2) = indexer.GetCheckPoint(2);
+
+        // Assert
         byteOffset0.Should().Be(0); // First checkpoint is at start of file
         rowOffset0.Should().Be(0);
-
-        (long byteOffset1, int rowOffset1) = indexer.GetCheckPoint(1);
         byteOffset1.Should().Be(0);
         rowOffset1.Should().Be(1);
-
-        (long byteOffset2, int rowOffset2) = indexer.GetCheckPoint(2);
         byteOffset2.Should().Be(0);
         rowOffset2.Should().Be(2);
     }
@@ -53,20 +53,19 @@ public sealed partial class RowIndexerTests
         RowIndexer indexer = new(_testFilePath);
         indexer.BuildIndex();
 
-        // Act & Assert
+        // Act
         (long byteOffset500, int rowOffset500) = indexer.GetCheckPoint(500);
+        (long byteOffset999, int rowOffset999) = indexer.GetCheckPoint(999);
+        (long byteOffset1000, int rowOffset1000) = indexer.GetCheckPoint(1000);
+        (long byteOffset1499, int rowOffset1499) = indexer.GetCheckPoint(1499);
+
+        // Assert
         byteOffset500.Should().Be(0); // Before first checkpoint
         rowOffset500.Should().Be(500);
-
-        (long byteOffset999, int rowOffset999) = indexer.GetCheckPoint(999);
         byteOffset999.Should().Be(0);
         rowOffset999.Should().Be(999);
-
-        (long byteOffset1000, int rowOffset1000) = indexer.GetCheckPoint(1000);
         byteOffset1000.Should().Be(11890); // Checkpoint should be at 1000th row boundary
         rowOffset1000.Should().Be(0);
-
-        (long byteOffset1499, int rowOffset1499) = indexer.GetCheckPoint(1499);
         byteOffset1499.Should().Be(11890); // Checkpoint at 1000 rows
         rowOffset1499.Should().Be(499); // 1499 - 1000 = 499 rows from checkpoint
     }
@@ -196,20 +195,19 @@ public sealed partial class RowIndexerTests
         RowIndexer indexer = new(_testFilePath);
         indexer.BuildIndex();
 
-        // Test specific positions
+        // Act: test specific positions
         (long byteOffset0, int rowOffset0) = indexer.GetCheckPoint(0);
+        (long byteOffset999, int rowOffset999) = indexer.GetCheckPoint(999);
+        (long byteOffset1000, int rowOffset1000) = indexer.GetCheckPoint(1000);
+        (long byteOffset9999, int rowOffset9999) = indexer.GetCheckPoint(9999);
+
+        // Assert
         byteOffset0.Should().Be(0);
         rowOffset0.Should().Be(0);
-
-        (long byteOffset999, int rowOffset999) = indexer.GetCheckPoint(999);
         byteOffset999.Should().Be(0);
         rowOffset999.Should().Be(999);
-
-        (long byteOffset1000, int rowOffset1000) = indexer.GetCheckPoint(1000);
         byteOffset1000.Should().Be(11890); // Checkpoint at 1000 rows
         rowOffset1000.Should().Be(0);
-
-        (long byteOffset9999, int rowOffset9999) = indexer.GetCheckPoint(9999);
         byteOffset9999.Should().Be(115890); // Checkpoint at 9000 rows
         rowOffset9999.Should().Be(999); // 999 rows from checkpoint
     }

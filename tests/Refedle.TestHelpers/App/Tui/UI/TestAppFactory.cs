@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using Terminal.Gui.App;
 using Terminal.Gui.Drivers;
-using Xunit;
 
 namespace Refedle.TestHelpers.App.Tui.UI;
 
@@ -16,7 +16,7 @@ internal static class TestAppFactory
     {
         IApplication app = Application.Create();
         app.Init(DriverRegistry.Names.ANSI);
-        Assert.NotNull(app.Driver);
+        app.Driver.Should().NotBeNull();
         app.Driver.SetScreenSize(80, 25);
         return app;
     }

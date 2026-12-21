@@ -37,7 +37,9 @@ public sealed class RecipeTests
     [Fact]
     public void Constructor_WithNullName_ThrowsArgumentException()
     {
-        // Arrange & Act
+        // Arrange
+
+        // Act
         Func<Recipe> act = () => new Recipe { Name = null!, Actions = [] };
 
         // Assert
@@ -47,7 +49,9 @@ public sealed class RecipeTests
     [Fact]
     public void Constructor_WithEmptyName_ThrowsArgumentException()
     {
-        // Arrange & Act
+        // Arrange
+
+        // Act
         Func<Recipe> act = () => new Recipe { Name = string.Empty, Actions = [] };
 
         // Assert
@@ -57,7 +61,9 @@ public sealed class RecipeTests
     [Fact]
     public void Constructor_WithWhitespaceName_ThrowsArgumentException()
     {
-        // Arrange & Act
+        // Arrange
+
+        // Act
         Func<Recipe> act = () => new Recipe { Name = "   ", Actions = [] };
 
         // Assert

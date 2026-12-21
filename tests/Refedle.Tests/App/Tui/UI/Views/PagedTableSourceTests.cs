@@ -26,7 +26,9 @@ public sealed class PagedTableSourceTests
     [Fact]
     public void Constructor_WithNullInner_ThrowsArgumentNullException()
     {
-        // Arrange / Act
+        // Arrange
+
+        // Act
         Func<PagedTableSource> act = () => new PagedTableSource(inner: null!);
 
         // Assert

@@ -143,8 +143,11 @@ public sealed class DataRowCacheTests : IDisposable
         indexer.BuildIndex();
         using DataRowCache cache = new(indexer, columnCount: 2, capacity: 200, prefetchWindow: 20);
 
-        // Act & Assert - DataRowIndexer counts data rows excluding header
-        cache.TotalRows.Should().Be(4);
+        // Act
+        long totalRows = cache.TotalRows;
+
+        // Assert - DataRowIndexer counts data rows excluding header
+        totalRows.Should().Be(4);
     }
 
     [Fact]
@@ -157,9 +160,11 @@ public sealed class DataRowCacheTests : IDisposable
         indexer.BuildIndex();
         using DataRowCache cache = new(indexer, columnCount: 3, capacity: 200, prefetchWindow: 20);
 
-        // Act & Assert
-        // Sep.Reader enforces strict column count matching by default
+        // Act
         Func<CsvDataRow> act = () => cache.GetRow(0);
+
+        // Assert
+        // Sep.Reader enforces strict column count matching by default
         act.Should().Throw<InvalidDataException>();
     }
 
@@ -172,10 +177,13 @@ public sealed class DataRowCacheTests : IDisposable
         indexer.BuildIndex();
         using DataRowCache cache = new(indexer, columnCount: 2, capacity: 200, prefetchWindow: 20);
 
-        // Act & Assert - No data rows exist (only header), so TotalRows should be 0
-        // row 0 is out of bounds (no data rows)
-        cache.TotalRows.Should().Be(0);
+        // Act
+        long totalRows = cache.TotalRows;
         CsvDataRow row = cache.GetRow(0);
+
+        // Assert - No data rows exist (only header), so TotalRows should be 0
+        // row 0 is out of bounds (no data rows)
+        totalRows.Should().Be(0);
         row.Should().BeEmpty();
     }
 

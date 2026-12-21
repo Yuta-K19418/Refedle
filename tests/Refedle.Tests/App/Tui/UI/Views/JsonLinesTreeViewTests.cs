@@ -73,8 +73,10 @@ public sealed partial class JsonLinesTreeViewTests : IDisposable
         indexer.BuildIndex();
         using JsonLinesTreeView view = JsonLinesTreeView.Create(indexer, () => { }, _ => { }, SynchronousUiThreadInvoke);
 
-        // Act & Assert — Dispose on fast-path view should not throw
+        // Act
         Action act = () => view.Dispose();
+
+        // Assert — Dispose on fast-path view should not throw
         act.Should().NotThrow();
     }
 }
