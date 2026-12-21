@@ -97,19 +97,15 @@ public static class FullAggregationScanner
                 bool isFinalBlock = fileOffset >= mmap.Length;
                 int consumed = 0;
 
-                while (true)
+                int newlineIndex = buffer.AsSpan(consumed, dataEnd - consumed).IndexOf((byte)'\n');
+                while (newlineIndex != -1)
                 {
-                    int newlineIndex = buffer.AsSpan(consumed, dataEnd - consumed).IndexOf((byte)'\n');
-                    if (newlineIndex == -1)
-                    {
-                        break;
-                    }
-
                     ExtractAndProcessLine(
                         buffer.AsSpan(consumed, newlineIndex), recordPosition, keyPath,
                         colName, colNameUtf8, rows, keyOrder, keySet, columnTypes, keyObservedCount);
                     recordPosition++;
                     consumed += newlineIndex + 1;
+                    newlineIndex = buffer.AsSpan(consumed, dataEnd - consumed).IndexOf((byte)'\n');
                 }
 
                 if (isFinalBlock)

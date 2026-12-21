@@ -66,46 +66,60 @@ public sealed class TuiArgumentParserTests
         result.Value.RecipeFile.Should().Be("recipe.yaml");
     }
 
-    [Fact]
-    public void Parse_FileFlag_WithoutValue_ReturnsFailure()
+    [Theory]
+    [InlineData(new[] { "--file", "a.csv", "--file", "b" }, "--file")]
+    [InlineData(new[] { "--file", "a.csv", "--file" }, "--file")]
+    [InlineData(new[] { "--file", "a.csv", "--file", "--recipe", "c" }, "--file")]
+    [InlineData(new[] { "--recipe", "a.yaml", "--recipe", "b" }, "--recipe")]
+    [InlineData(new[] { "--recipe", "a.yaml", "--recipe" }, "--recipe")]
+    [InlineData(new[] { "--recipe", "a.yaml", "--recipe", "--file", "c" }, "--recipe")]
+    public void Parse_DuplicateFlag_ReportsSpecifiedMoreThanOnce(string[] args, string flag)
     {
-        // Arrange
-        string[] args = ["--file"];
+        // Arrange: the input and expected values come from InlineData.
 
         // Act
         Result<TuiStartupOptions> result = TuiArgumentParser.Parse(args);
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        result.Error.Should().Contain("--file");
+        result.Error.Should().Be($"{flag} specified more than once.");
     }
 
-    [Fact]
-    public void Parse_RecipeFlag_WithoutValue_ReturnsFailure()
+    [Theory]
+    [InlineData(new[] { "--file" }, "--file")]
+    [InlineData(new[] { "--file", "--recipe", "c" }, "--file")]
+    [InlineData(new[] { "--file", "--unknown" }, "--file")]
+    [InlineData(new[] { "--recipe" }, "--recipe")]
+    [InlineData(new[] { "--recipe", "--file", "c" }, "--recipe")]
+    [InlineData(new[] { "--recipe", "--unknown" }, "--recipe")]
+    public void Parse_FlagWithoutValue_ReportsRequiresValue(string[] args, string flag)
     {
-        // Arrange
-        string[] args = ["--recipe"];
+        // Arrange: the input and expected values come from InlineData.
 
         // Act
         Result<TuiStartupOptions> result = TuiArgumentParser.Parse(args);
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        result.Error.Should().Contain("--recipe");
+        result.Error.Should().Be($"{flag} requires a value.");
     }
 
-    [Fact]
-    public void Parse_UnknownFlag_ReturnsFailure()
+    [Theory]
+    [InlineData(new[] { "--unknown" }, "--unknown")]
+    [InlineData(new[] { "--file", "a.csv", "--unknown" }, "--unknown")]
+    [InlineData(new[] { "--recipe", "a.yaml", "--unknown" }, "--unknown")]
+    [InlineData(new[] { "--unknown", "--file" }, "--unknown")]
+    [InlineData(new[] { "--" }, "--")]
+    public void Parse_UnknownOption_ReportsUnknownOption(string[] args, string option)
     {
-        // Arrange
-        string[] args = ["--unknown"];
+        // Arrange: the input and expected values come from InlineData.
 
         // Act
         Result<TuiStartupOptions> result = TuiArgumentParser.Parse(args);
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        result.Error.Should().Contain("--unknown");
+        result.Error.Should().Be($"Unknown option: {option}");
     }
 
     [Fact]
@@ -124,34 +138,6 @@ public sealed class TuiArgumentParserTests
     }
 
     [Fact]
-    public void Parse_DuplicateFileFlag_ReturnsFailure()
-    {
-        // Arrange
-        string[] args = ["--file", "path1.csv", "--file", "path2.csv"];
-
-        // Act
-        Result<TuiStartupOptions> result = TuiArgumentParser.Parse(args);
-
-        // Assert
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().Contain("--file");
-    }
-
-    [Fact]
-    public void Parse_DuplicateRecipeFlag_ReturnsFailure()
-    {
-        // Arrange
-        string[] args = ["--recipe", "r1.yaml", "--recipe", "r2.yaml"];
-
-        // Act
-        Result<TuiStartupOptions> result = TuiArgumentParser.Parse(args);
-
-        // Assert
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().Contain("--recipe");
-    }
-
-    [Fact]
     public void Parse_FilePathWithSpaces_SetsCorrectPath()
     {
         // Arrange
@@ -163,6 +149,21 @@ public sealed class TuiArgumentParserTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.InputFile.Should().Be("my file.csv");
+        result.Value.RecipeFile.Should().BeNull();
+    }
+
+    [Fact]
+    public void Parse_NonFlagArgument_IsIgnored()
+    {
+        // Arrange
+        string[] args = ["stray", "--file", "path.csv"];
+
+        // Act
+        Result<TuiStartupOptions> result = TuiArgumentParser.Parse(args);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.InputFile.Should().Be("path.csv");
         result.Value.RecipeFile.Should().BeNull();
     }
 }

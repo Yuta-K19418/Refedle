@@ -185,10 +185,9 @@ public sealed class RowIndexer : RowIndexerBase
                 // Guard against overwriting an already-set start position.
                 // In valid JSON this condition is always true, but the check
                 // prevents silent data corruption if this invariant is ever violated.
-                if (currentElementStart < 0)
-                {
-                    currentElementStart = bufferOriginFileOffset + reader.TokenStartIndex;
-                }
+                currentElementStart = currentElementStart < 0
+                    ? bufferOriginFileOffset + reader.TokenStartIndex
+                    : currentElementStart;
 
                 continue;
             }

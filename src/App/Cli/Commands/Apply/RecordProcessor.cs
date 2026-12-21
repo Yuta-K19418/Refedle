@@ -32,13 +32,10 @@ internal static class RecordProcessor
 
             for (int i = 0; i < columns.Count; i++)
             {
+                BatchOutputColumn column = columns[i];
                 CellData cell = reader.GetCellData(i);
-                ResolvedCellData resolvedCell = CellResolver.ResolveCell(columns[i].Transform, cell);
-                if (resolvedCell.HasIssue)
-                {
-                    issues.Add(rowNumber, columns[i].SourceName, resolvedCell.Cell.Value, resolvedCell.Reason);
-                }
-
+                ResolvedCellData resolvedCell = CellResolver.ResolveCell(column.Transform, cell);
+                AddIssueIfAny(issues, rowNumber, column.SourceName, resolvedCell);
                 writer.WriteCellData(i, resolvedCell.Cell);
             }
 
@@ -48,5 +45,16 @@ internal static class RecordProcessor
         await writer.WriteFooterAsync(ct).ConfigureAwait(false);
         await writer.FlushAsync(ct).ConfigureAwait(false);
         return new BatchRunResult(ExitCode.Success, issues.Issues, issues.HasMore);
+    }
+
+    private static void AddIssueIfAny(
+        CellIssueCollector issues, int rowNumber, string sourceName, ResolvedCellData resolvedCell)
+    {
+        if (!resolvedCell.HasIssue)
+        {
+            return;
+        }
+
+        issues.Add(rowNumber, sourceName, resolvedCell.Cell.Value, resolvedCell.Reason);
     }
 }
