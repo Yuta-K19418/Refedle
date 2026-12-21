@@ -21,7 +21,7 @@ Put a helper at the narrowest place that covers all of its users.
 | One test class (and its partial files) | Inside that class | Nested `private` type or method |
 
 - Never copy a helper into both projects. Move it to `Refedle.TestHelpers`.
-- `Refedle.TestHelpers` is a library, not a test project: it contains no tests, is excluded from coverage with `[assembly: ExcludeFromCodeCoverage]`, and may reference `xunit.assert` and AwesomeAssertions. It sees App and Engine internals, and exposes its own internals to the two test projects, through `InternalsVisibleTo`.
+- `Refedle.TestHelpers` is a library, not a test project: it contains no tests, is excluded from coverage with `[assembly: ExcludeFromCodeCoverage]`, and may reference AwesomeAssertions. It sees App and Engine internals, and exposes its own internals to the two test projects, through `InternalsVisibleTo`.
 - Reference helpers with a per-file `using`. Do not add them as global usings in a `.csproj`.
 
 ## Naming doubles and helpers
@@ -31,6 +31,5 @@ Put a helper at the narrowest place that covers all of its users.
 ## Temp files
 - Use `TempFile` and `TempFileCollection` from `Refedle.TestHelpers.IO`. Each gets its own `Guid`-based path and is deleted on dispose, so tests running in parallel never share a file.
   - `ReservePath` reserves a path without creating the file. `CreateEmpty` also creates an empty file.
-  - Do not use `Path.GetTempFileName()`. `Path.ChangeExtension(Path.GetTempFileName(), ...)` leaves the original `.tmp` file behind.
 - For a file used by one test only, create it with a local `using` declaration. For a file shared by the tests of a class, create it in the fixture and dispose it in `Dispose()`.
 - If a fixture constructor can fail after it has created files, dispose what it created and rethrow. xUnit does not dispose a fixture whose constructor threw.

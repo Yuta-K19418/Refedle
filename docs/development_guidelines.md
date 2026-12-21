@@ -69,8 +69,7 @@
 - **Parameterized Tests**:
     - When testing multiple similar cases, use `[Theory]` with `[InlineData]` instead of writing separate test methods.
 - **Assertions**:
-    - Use **AwesomeAssertions** for general logic and high-level behavioral tests.
-    - Use **Standard xUnit Asserts** for tests that are explicitly intended to run under **Native AOT** environments.
+    - Use **AwesomeAssertions** for all assertions. Do not use xUnit `Assert.*`.
 - **Performance Testing**:
     - **BenchmarkDotNet** is mandatory for core engine components (`MmapService`, `RowIndexer`, `Parser`).
     - Benchmarks must be executed using the `NativeAot` toolchain.

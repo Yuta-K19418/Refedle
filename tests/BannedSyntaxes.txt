@@ -10,7 +10,7 @@
 # Outside test methods, null! should also be passed by name; that is not enforced here and is checked in review.
 # Known gap: named tuple elements such as (a: null!) also pass this query; catch them in review.
 //SuppressNullableWarningExpression[NullLiteralExpression and not(parent::Argument[NameColon]) and not(parent::SimpleAssignmentExpression[parent::ObjectInitializerExpression]) and ancestor::MethodDeclaration[has-attribute('Xunit.FactAttribute') or has-attribute('Xunit.TheoryAttribute')]];Pass null! only as a named argument (parameterName: null!) or assign it directly in an object initializer
-# Use AwesomeAssertions instead of Xunit.Assert. Add an exception if Native AOT tests are introduced.
+# Use AwesomeAssertions instead of Xunit.Assert.
 (//IdentifierName | //GenericName)[starts-with(@semantic:Symbol,'Xunit.Assert.')];Use AwesomeAssertions for assertions
 # Every Fact or Theory test must have // Arrange, // Act, and // Assert comments in this order. A marker may be followed by a space, colon, or opening parenthesis.
 # Known gap: the query reads the whole method text, so marker text inside a string literal or another comment, or after ( or : as in // (Act, also counts; catch it in review.
