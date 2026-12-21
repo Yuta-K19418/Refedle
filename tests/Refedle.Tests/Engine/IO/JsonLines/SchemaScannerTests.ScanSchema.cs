@@ -1,3 +1,4 @@
+using System.Text;
 using AwesomeAssertions;
 using Refedle.Engine;
 using Refedle.Engine.IO.JsonLines;
@@ -199,5 +200,66 @@ public sealed partial class SchemaScannerTests
 
         // Assert
         act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Theory]
+    [InlineData("""{"a":"x","b":1} garbage""")]
+    [InlineData("""{"b":1,"a":""")]
+    [InlineData("[1]")]
+    [InlineData("   ")]
+    public void ScanSchema_WithInvalidSecondLine_ReturnsSchemaOfFirstLineOnly(string invalidLine)
+    {
+        // Arrange — the invalid line is skipped, so only "a" from the first line remains
+        JsonRawBytes[] lines =
+        [
+            Line("{\"a\":1}"),
+            new JsonRawBytes(Encoding.UTF8.GetBytes(invalidLine)),
+        ];
+
+        // Act
+        Result<TableSchema> result = SchemaScanner.ScanSchema(lines);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Columns.Should().HaveCount(1);
+        AssertColumn(result.Value, 0, "a", ColumnType.WholeNumber, false);
+    }
+
+    [Fact]
+    public void ScanSchema_WithInvalidUtf8InSecondLineValue_ReturnsSchemaOfFirstLineOnly()
+    {
+        // Arrange — 0xFF never occurs in UTF-8
+        JsonRawBytes[] lines =
+        [
+            Line("{\"a\":1}"),
+            new JsonRawBytes([.. "{\"b\":\""u8, 0xFF, .. "\"}"u8]),
+        ];
+
+        // Act
+        Result<TableSchema> result = SchemaScanner.ScanSchema(lines);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Columns.Should().HaveCount(1);
+        AssertColumn(result.Value, 0, "a", ColumnType.WholeNumber, false);
+    }
+
+    [Fact]
+    public void ScanSchema_WithInvalidUtf8InSecondLineKey_ReturnsSchemaOfFirstLineOnly()
+    {
+        // Arrange — 0xFF never occurs in UTF-8
+        JsonRawBytes[] lines =
+        [
+            Line("{\"a\":1}"),
+            new JsonRawBytes([.. "{\"b"u8, 0xFF, .. "\":1}"u8]),
+        ];
+
+        // Act
+        Result<TableSchema> result = SchemaScanner.ScanSchema(lines);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Columns.Should().HaveCount(1);
+        AssertColumn(result.Value, 0, "a", ColumnType.WholeNumber, false);
     }
 }

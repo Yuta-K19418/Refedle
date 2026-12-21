@@ -2,9 +2,9 @@ namespace Refedle.Engine.IO.JsonLines;
 
 /// <summary>
 /// Manages a sliding window LRU cache of JSON line bytes for efficient virtual scrolling.
-/// Uses ReadOnlyMemory&lt;byte&gt; for memory-efficient line storage.
+/// Each line is validated once, when it is loaded into the cache.
 /// </summary>
-public sealed class RowByteCache : SlidingWindowLruCache<JsonRawBytes>, IDisposable
+public sealed class RowByteCache : SlidingWindowLruCache<TableRow>, IDisposable
 {
     private readonly RowReader _reader;
     private bool _disposed;
@@ -22,21 +22,22 @@ public sealed class RowByteCache : SlidingWindowLruCache<JsonRawBytes>, IDisposa
     }
 
     /// <inheritdoc/>
-    protected override JsonRawBytes EmptyValue => JsonRawBytes.Empty;
+    protected override TableRow EmptyValue => new(false, JsonRawBytes.Empty);
 
     /// <inheritdoc/>
-    public override JsonRawBytes GetRow(long index)
+    public override TableRow GetRow(long index)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         return base.GetRow(index);
     }
 
     /// <inheritdoc/>
-    protected override IEnumerable<JsonRawBytes> LoadRows(
+    protected override IEnumerable<TableRow> LoadRows(
         long byteOffset,
         int rowOffsetToSkip,
         int rowsToFetch) =>
-        _reader.ReadLines(byteOffset, rowOffsetToSkip, rowsToFetch);
+        _reader.ReadLines(byteOffset, rowOffsetToSkip, rowsToFetch)
+            .Select(static line => new TableRow(JsonLineValidator.IsSingleJsonObject(line.Span), line));
 
     /// <inheritdoc/>
     public void Dispose()

@@ -17,15 +17,27 @@ internal struct JsonLinesBatchSourceReader : IBatchSourceReader
     public JsonLinesBatchSourceReader(RowReader reader)
     {
         _reader = reader;
-        _lines = BlankLineFilter.SkipBlankLines(reader.EnumerateLines(0)).GetEnumerator();
+        _lines = reader.EnumerateLines(0).GetEnumerator();
         _disposed = false;
     }
 
-    public readonly IReadOnlyList<JsonRawBytes> ReadNextBatch(int fetch)
+    public readonly IReadOnlyList<JsonRawBytes> ReadNextBatch(int fetch, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, typeof(JsonLinesBatchSourceReader));
 
-        return EnumeratorBatchReader.ReadNext(_lines, fetch);
+        // Filtered per call so that this call's token reaches every skipped line.
+        using IEnumerator<JsonRawBytes> validLines =
+            InvalidLineFilter.SkipInvalidLines(Remaining(_lines), ct).GetEnumerator();
+        return EnumeratorBatchReader.ReadNext(validLines, fetch);
+    }
+
+    // Leaves the underlying enumerator open, so the next call continues where this one stopped.
+    private static IEnumerable<JsonRawBytes> Remaining(IEnumerator<JsonRawBytes> lines)
+    {
+        while (lines.MoveNext())
+        {
+            yield return lines.Current;
+        }
     }
 
     public void Dispose()

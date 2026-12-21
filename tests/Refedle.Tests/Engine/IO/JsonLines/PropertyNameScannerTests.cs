@@ -227,4 +227,70 @@ public sealed class PropertyNameScannerTests
         order.Should().Equal(["a", "b", "c"]);
         seen.Should().HaveCount(3);
     }
+
+    [Theory]
+    [InlineData("""{"a":"x","b":1} garbage""")]
+    [InlineData("""{"b":1,"a":""")]
+    [InlineData("[1]")]
+    [InlineData("   ")]
+    public void ScanPropertyNames_WithInvalidLineAfterValidLine_SkipsOnlyTheInvalidLine(string invalidLine)
+    {
+        // Arrange
+        HashSet<string> seen = [];
+        List<string> order = [];
+        List<JsonRawBytes> lines =
+        [
+            Encoding.UTF8.GetBytes("""{"a":1}"""),
+            Encoding.UTF8.GetBytes(invalidLine),
+        ];
+
+        // Act
+        PropertyNameScanner.ScanPropertyNames(lines, seen, order);
+
+        // Assert — the invalid line contributes nothing; only "a" remains
+        order.Should().Equal(["a"]);
+        seen.Should().Equal(["a"]);
+    }
+
+    [Fact]
+    public void ScanPropertyNames_WithInvalidUtf8InLineValue_SkipsOnlyThatLine()
+    {
+        // Arrange — 0xFF never occurs in UTF-8
+        byte[] invalidUtf8Line = [.. "{\"b\":\""u8, 0xFF, .. "\"}"u8];
+        HashSet<string> seen = [];
+        List<string> order = [];
+        List<JsonRawBytes> lines =
+        [
+            Encoding.UTF8.GetBytes("""{"a":1}"""),
+            invalidUtf8Line,
+        ];
+
+        // Act
+        PropertyNameScanner.ScanPropertyNames(lines, seen, order);
+
+        // Assert
+        order.Should().Equal(["a"]);
+        seen.Should().Equal(["a"]);
+    }
+
+    [Fact]
+    public void ScanPropertyNames_WithInvalidUtf8InLineKey_SkipsOnlyThatLine()
+    {
+        // Arrange — 0xFF never occurs in UTF-8
+        byte[] invalidUtf8Line = [.. "{\"b"u8, 0xFF, .. "\":1}"u8];
+        HashSet<string> seen = [];
+        List<string> order = [];
+        List<JsonRawBytes> lines =
+        [
+            Encoding.UTF8.GetBytes("""{"a":1}"""),
+            invalidUtf8Line,
+        ];
+
+        // Act
+        PropertyNameScanner.ScanPropertyNames(lines, seen, order);
+
+        // Assert
+        order.Should().Equal(["a"]);
+        seen.Should().Equal(["a"]);
+    }
 }

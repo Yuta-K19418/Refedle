@@ -37,42 +37,28 @@ internal sealed class JsonLinesRangeTreeNode : RangeTreeNodeBase
     internal static ITreeNode CreateLineNode(JsonRawBytes lineBytes, long lineIndex)
     {
         string prefix = string.Create(CultureInfo.InvariantCulture, $"Line {lineIndex + 1:N0}: ");
-        ITreeNode invalidNode() =>
-            new JsonValueTreeNode($"{prefix}[Invalid JSON]") { ValueKind = JsonValueKind.Undefined };
-
-        if (lineBytes.IsEmpty)
+        if (!JsonLineValidator.IsSingleJsonValue(lineBytes.Span))
         {
-            return invalidNode();
+            return new JsonValueTreeNode($"{prefix}[Invalid JSON]") { ValueKind = JsonValueKind.Undefined };
         }
 
         Utf8JsonReader reader = new(lineBytes.Span);
+        reader.Read(); // The check above guarantees a first token.
 
-        try
+        if (reader.TokenType == JsonTokenType.StartObject)
         {
-            if (!reader.Read())
-            {
-                return invalidNode();
-            }
-
-            if (reader.TokenType == JsonTokenType.StartObject)
-            {
-                return new JsonObjectTreeNode(lineBytes, prefix) { RecordPosition = lineIndex + 1 };
-            }
-
-            if (reader.TokenType == JsonTokenType.StartArray)
-            {
-                return new JsonArrayTreeNode(lineBytes, prefix) { RecordPosition = lineIndex + 1 };
-            }
-
-            return new JsonValueTreeNode($"{prefix}{reader.GetPrimitiveDisplay()}")
-            {
-                ValueKind = reader.TokenType.ToJsonValueKind(),
-            };
+            return new JsonObjectTreeNode(lineBytes, prefix) { RecordPosition = lineIndex + 1 };
         }
-        catch (JsonException)
+
+        if (reader.TokenType == JsonTokenType.StartArray)
         {
-            return invalidNode();
+            return new JsonArrayTreeNode(lineBytes, prefix) { RecordPosition = lineIndex + 1 };
         }
+
+        return new JsonValueTreeNode($"{prefix}{reader.GetPrimitiveDisplay()}")
+        {
+            ValueKind = reader.TokenType.ToJsonValueKind(),
+        };
     }
 
     /// <inheritdoc/>
@@ -91,11 +77,6 @@ internal sealed class JsonLinesRangeTreeNode : RangeTreeNodeBase
 
         for (int i = 0; i < lines.Count; i++)
         {
-            if (lines[i].IsEmpty)
-            {
-                continue;
-            }
-
             children.Add(CreateLineNode(lines[i], StartIndex + i));
         }
 

@@ -184,6 +184,37 @@ public sealed partial class FullAggregationRecordReaderTests
         fourth.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task MoveNextAsync_CancelledDuringABatchRead_PassesTheSameTokenToTheSource()
+    {
+        // Arrange
+        using CancellationTokenSource cts = new();
+        BatchOutputSchema outputSchema = new([new BatchOutputColumn("id", "id")], []);
+        using FullAggregationRecordReader<CancellingBatchSourceReader> reader =
+            new(new CancellingBatchSourceReader(cts), KeyPath("orders"), ["id"], outputSchema);
+
+        // Act
+        Func<Task<bool>> act = async () => await reader.MoveNextAsync(cts.Token);
+
+        // Assert
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    // Cancels mid-read, so only the token handed to this call can observe it.
+    private readonly struct CancellingBatchSourceReader(CancellationTokenSource cts) : IBatchSourceReader
+    {
+        public IReadOnlyList<JsonRawBytes> ReadNextBatch(int fetch, CancellationToken ct)
+        {
+            cts.Cancel();
+            ct.ThrowIfCancellationRequested();
+            return [];
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
     private FullAggregationRecordReader<JsonLinesBatchSourceReader> BuildJsonLinesReader(
         IReadOnlyList<string> lines,
         IReadOnlyList<KeyPathSegment> keyPath,

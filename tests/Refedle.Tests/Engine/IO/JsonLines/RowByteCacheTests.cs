@@ -1,3 +1,4 @@
+using System.Text;
 using AwesomeAssertions;
 using Refedle.Engine.IO.JsonLines;
 using Refedle.TestHelpers.IO;
@@ -44,9 +45,9 @@ public sealed partial class RowByteCacheTests : IDisposable
         byte[] expectedLine2 = "{\"id\":2,\"name\":\"Bob\"}"u8.ToArray();
 
         // Act - Get line 2 (within cache)
-        byte[] result1 = cache.GetRow(1).ToArray();
+        byte[] result1 = cache.GetRow(1).Bytes.ToArray();
         // Get again (cache hit)
-        byte[] result2 = cache.GetRow(1).ToArray();
+        byte[] result2 = cache.GetRow(1).Bytes.ToArray();
 
         // Assert
         result1.Should().BeEquivalentTo(expectedLine2);
@@ -62,9 +63,9 @@ public sealed partial class RowByteCacheTests : IDisposable
         byte[] expectedLine8 = "{\"id\":8,\"name\":\"Henry\"}"u8.ToArray();
 
         // Act - First access caches lines 0-4
-        byte[] result1 = cache.GetRow(0).ToArray();
+        byte[] result1 = cache.GetRow(0).Bytes.ToArray();
         // Next access to line 7 updates cache window
-        byte[] result2 = cache.GetRow(7).ToArray();
+        byte[] result2 = cache.GetRow(7).Bytes.ToArray();
 
         // Assert
         result1.Should().BeEquivalentTo(expectedLine1);
@@ -81,9 +82,9 @@ public sealed partial class RowByteCacheTests : IDisposable
         byte[] expectedLine3 = "{\"id\":3,\"name\":\"Charlie\"}"u8.ToArray();
 
         // Act
-        byte[] result1 = cache.GetRow(0).ToArray();
-        byte[] result2 = cache.GetRow(1).ToArray();
-        byte[] result3 = cache.GetRow(2).ToArray();
+        byte[] result1 = cache.GetRow(0).Bytes.ToArray();
+        byte[] result2 = cache.GetRow(1).Bytes.ToArray();
+        byte[] result3 = cache.GetRow(2).Bytes.ToArray();
 
         // Assert
         result1.Should().BeEquivalentTo(expectedLine1);
@@ -100,7 +101,7 @@ public sealed partial class RowByteCacheTests : IDisposable
         byte[] expectedLastLine = "{\"id\":10,\"name\":\"Jack\"}"u8.ToArray();
 
         // Act
-        byte[] result = cache.GetRow(lastLineIndex).ToArray();
+        byte[] result = cache.GetRow(lastLineIndex).Bytes.ToArray();
 
         // Assert
         result.Should().BeEquivalentTo(expectedLastLine);
@@ -136,10 +137,11 @@ public sealed partial class RowByteCacheTests : IDisposable
         using RowByteCache cache = new(_indexer, capacity: 200, prefetchWindow: 20);
 
         // Act
-        JsonRawBytes result = cache.GetRow(invalidIndex);
+        TableRow result = cache.GetRow(invalidIndex);
 
         // Assert
-        result.IsEmpty.Should().BeTrue();
+        result.IsValid.Should().BeFalse();
+        result.Bytes.IsEmpty.Should().BeTrue();
     }
 
     [Theory]
@@ -151,10 +153,11 @@ public sealed partial class RowByteCacheTests : IDisposable
         using RowByteCache cache = new(_indexer, capacity: 200, prefetchWindow: 20);
 
         // Act
-        JsonRawBytes result = cache.GetRow(overflowIndex);
+        TableRow result = cache.GetRow(overflowIndex);
 
         // Assert
-        result.IsEmpty.Should().BeTrue();
+        result.IsValid.Should().BeFalse();
+        result.Bytes.IsEmpty.Should().BeTrue();
     }
 
     [Fact]
@@ -163,10 +166,10 @@ public sealed partial class RowByteCacheTests : IDisposable
         // Arrange
         using RowByteCache cache = new(_indexer, capacity: 5, prefetchWindow: 20);
         cache.GetRow(1); // prime the cache
-        byte[] beforeAccess = cache.GetRow(1).ToArray(); // baseline from cached value
+        byte[] beforeAccess = cache.GetRow(1).Bytes.ToArray(); // baseline from cached value
 
         // Act
-        byte[] afterAccess = cache.GetRow(1).ToArray();
+        byte[] afterAccess = cache.GetRow(1).Bytes.ToArray();
 
         // Assert
         afterAccess.Should().BeEquivalentTo(beforeAccess);
@@ -184,9 +187,9 @@ public sealed partial class RowByteCacheTests : IDisposable
         cache.GetRow(0);
 
         // Act - Access edge of cache window (line 4)
-        byte[] result1 = cache.GetRow(3).ToArray();
+        byte[] result1 = cache.GetRow(3).Bytes.ToArray();
         // Access line outside cache (line 8)
-        byte[] result2 = cache.GetRow(7).ToArray();
+        byte[] result2 = cache.GetRow(7).Bytes.ToArray();
 
         // Assert
         result1.Should().BeEquivalentTo(expectedLine4);
@@ -201,8 +204,8 @@ public sealed partial class RowByteCacheTests : IDisposable
         using RowByteCache cache = new(_indexer, capacity: largeCapacity, prefetchWindow: 20);
 
         // Act - Get first and last lines
-        byte[] firstLine = cache.GetRow(0).ToArray();
-        byte[] lastLine = cache.GetRow(9).ToArray();
+        byte[] firstLine = cache.GetRow(0).Bytes.ToArray();
+        byte[] lastLine = cache.GetRow(9).Bytes.ToArray();
 
         // Assert
         byte[] expectedFirst = "{\"id\":1,\"name\":\"Alice\"}"u8.ToArray();
@@ -222,7 +225,7 @@ public sealed partial class RowByteCacheTests : IDisposable
 
         // Act
         cache.Dispose();
-        Func<JsonRawBytes> act = () => cache.GetRow(0);
+        Func<TableRow> act = () => cache.GetRow(0);
 
         // Assert
         act.Should().Throw<ObjectDisposedException>();
@@ -237,7 +240,7 @@ public sealed partial class RowByteCacheTests : IDisposable
         cache.Dispose();
 
         // Act
-        Func<JsonRawBytes> act = () => cache.GetRow(0);
+        Func<TableRow> act = () => cache.GetRow(0);
 
         // Assert
         act.Should().Throw<ObjectDisposedException>();
@@ -254,7 +257,7 @@ public sealed partial class RowByteCacheTests : IDisposable
         cache.GetRow(0);
 
         // Act - Get last line within cache range
-        byte[] result = cache.GetRow(4).ToArray();
+        byte[] result = cache.GetRow(4).Bytes.ToArray();
 
         // Assert
         byte[] expected = "{\"id\":5,\"name\":\"Eve\"}"u8.ToArray();
@@ -267,17 +270,67 @@ public sealed partial class RowByteCacheTests : IDisposable
         // Arrange
         using RowByteCache cache = new(_indexer, capacity: 4, prefetchWindow: 20);
         cache.GetRow(0); // prime first window
-        byte[] firstCached = cache.GetRow(2).ToArray();
+        byte[] firstCached = cache.GetRow(2).Bytes.ToArray();
 
         // Act - shift window by accessing a row far outside the current cache
         cache.GetRow(8);
-        byte[] newCached = cache.GetRow(7).ToArray();
+        byte[] newCached = cache.GetRow(7).Bytes.ToArray();
 
         // Assert
         byte[] expectedOld = "{\"id\":3,\"name\":\"Charlie\"}"u8.ToArray();
         byte[] expectedNew = "{\"id\":8,\"name\":\"Henry\"}"u8.ToArray();
         firstCached.Should().BeEquivalentTo(expectedOld);
         newCached.Should().BeEquivalentTo(expectedNew);
+    }
+
+    [Theory]
+    [InlineData("{\"a\":1}", true)]
+    [InlineData("{\"a\":1}  ", true)]
+    [InlineData("{\"a\":1} garbage", false)]
+    [InlineData("{\"a\":1,\"b\":", false)]
+    [InlineData("", false)]
+    [InlineData("   ", false)]
+    [InlineData("[1]", false)]
+    [InlineData("12", false)]
+    public void GetRow_ByLineContent_SetsIsValidAndKeepsBytes(string line, bool expected)
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        File.WriteAllText(tempFile.Path, line + "\n");
+        RowIndexer indexer = new(tempFile.Path);
+        indexer.BuildIndex();
+        using RowByteCache cache = new(indexer);
+
+        // Act
+        TableRow result = cache.GetRow(0);
+
+        // Assert
+        result.IsValid.Should().Be(expected);
+        result.Bytes.ToArray().Should().Equal(Encoding.UTF8.GetBytes(line));
+    }
+
+    [Fact]
+    public void GetRow_InvalidUtf8AndCrlfLines_RejectsOnlyTheInvalidUtf8()
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        File.WriteAllBytes(
+            tempFile.Path,
+            [
+                .. "{\"a\":\""u8, 0xFF, .. "\"}\n"u8,
+                .. "{\"a"u8, 0xFF, .. "\":1}\n"u8,
+                .. "{\"a\":1}\r\n"u8,
+            ]);
+        RowIndexer indexer = new(tempFile.Path);
+        indexer.BuildIndex();
+        using RowByteCache cache = new(indexer);
+
+        // Act
+        TableRow[] result = [cache.GetRow(0), cache.GetRow(1), cache.GetRow(2)];
+
+        // Assert
+        result.Select(static r => r.IsValid).Should().Equal(false, false, true);
+        result[2].Bytes.ToArray().Should().Equal("{\"a\":1}"u8.ToArray());
     }
 
     public void Dispose()

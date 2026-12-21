@@ -1,3 +1,4 @@
+using System.Text;
 using AwesomeAssertions;
 using Refedle.Engine;
 using Refedle.Engine.IO.JsonLines;
@@ -192,6 +193,55 @@ public sealed partial class SchemaScannerTests
 
         // Act
         Result<TableSchema> result = SchemaScanner.RefineSchema(initialSchema, []);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().BeSameAs(initialSchema);
+    }
+
+    [Theory]
+    [InlineData("""{"a":"x","b":1} garbage""")]
+    [InlineData("""{"b":1,"a":""")]
+    [InlineData("[1]")]
+    [InlineData("   ")]
+    public void RefineSchema_WithInvalidLine_ReturnsOriginalSchemaUnchanged(string invalidLine)
+    {
+        // Arrange
+        TableSchema initialSchema = SchemaScanner.ScanSchema([Line("{\"a\":1}")]).Value;
+        JsonRawBytes line = new(Encoding.UTF8.GetBytes(invalidLine));
+
+        // Act
+        Result<TableSchema> result = SchemaScanner.RefineSchema(initialSchema, line.Span);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().BeSameAs(initialSchema);
+    }
+
+    [Fact]
+    public void RefineSchema_WithInvalidUtf8InLineValue_ReturnsOriginalSchemaUnchanged()
+    {
+        // Arrange — 0xFF never occurs in UTF-8
+        TableSchema initialSchema = SchemaScanner.ScanSchema([Line("{\"a\":1}")]).Value;
+        JsonRawBytes line = new([.. "{\"b\":\""u8, 0xFF, .. "\"}"u8]);
+
+        // Act
+        Result<TableSchema> result = SchemaScanner.RefineSchema(initialSchema, line.Span);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().BeSameAs(initialSchema);
+    }
+
+    [Fact]
+    public void RefineSchema_WithInvalidUtf8InLineKey_ReturnsOriginalSchemaUnchanged()
+    {
+        // Arrange — 0xFF never occurs in UTF-8
+        TableSchema initialSchema = SchemaScanner.ScanSchema([Line("{\"a\":1}")]).Value;
+        JsonRawBytes line = new([.. "{\"b"u8, 0xFF, .. "\":1}"u8]);
+
+        // Act
+        Result<TableSchema> result = SchemaScanner.RefineSchema(initialSchema, line.Span);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
