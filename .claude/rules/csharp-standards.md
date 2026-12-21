@@ -29,7 +29,6 @@ paths:
 ### Collections
 - Use **Collection Expressions** `[]`
 - Example: `int[] x = [1, 2];`
-- ❌ `new List<T>()` or `new T[] { ... }` are **STRICTLY FORBIDDEN**
 
 ### Pattern Matching & Type Handling
 - Use `switch` expressions and `is` patterns (e.g., `is not null`)
@@ -154,11 +153,15 @@ paths:
 - If multiple responsibilities are detected, refactor by splitting the class
 
 ### Partial Classes
-- `partial` is **STRICTLY FORBIDDEN** in production code, with one exception:
+- `partial` is **STRICTLY FORBIDDEN** in production code, with two exceptions:
   - Exception: extracting a `private` nested type's definition into its own file, when including
     it in the containing file would bloat that file
     - Name the extracted file `OuterClass.TypeName.cs` (e.g.,
       `ArgumentParser.ArgumentsParseResult.cs`)
+  - Exception: declarations a source generator requires, such as a `[GeneratedRegex]` method and
+    the types that contain it
+    - MA0240 does not flag an extra hand-written part of a `[JsonSerializable]` context, because the
+      attribute applies across parts. Check for such splits in review
   - Do NOT use `partial` to work around the 300-line class-size guideline — splitting the same
     class across files does not reduce its actual complexity. When a class approaches or exceeds
     300 lines, split by **responsibility** into a separate class and delegate to it instead
@@ -223,7 +226,6 @@ paths:
 - **Non-recoverable errors**: Use explicit, custom Exception types
 
 ## Legacy Patterns (STRICTLY FORBIDDEN)
-- ❌ `new List<T>()` or `new T[] { ... }` (Use `[]`)
 - ❌ `System.Reflection` and `System.Reflection.Emit` (Due to Native AOT constraints)
 
 ## Naming
