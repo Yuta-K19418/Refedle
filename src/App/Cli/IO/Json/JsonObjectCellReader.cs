@@ -67,6 +67,20 @@ internal static class JsonObjectCellReader
         }
     }
 
+    /// <summary>
+    /// Reads a value already sliced out of its containing object. The returned
+    /// <see cref="CellData.Value"/> span is valid until the next read on the same buffer.
+    /// </summary>
+    /// <param name="valueBytes">The raw bytes of exactly one well-formed JSON value.</param>
+    /// <param name="valueBuffer">The pooled buffer the decoded value is written into.</param>
+    /// <returns>The decoded cell.</returns>
+    public static CellData ReadValue(JsonRawBytes valueBytes, PooledValueBuffer valueBuffer)
+    {
+        Utf8JsonReader reader = new(valueBytes.Span);
+        reader.Read();
+        return ReadPropertyValue(reader, valueBytes, valueBuffer);
+    }
+
     // Split out to stay under the Sonar cyclomatic-complexity limit (S1541). Passed by value,
     // not by ref, so it owns a copy isolated from the caller's state (ref also fails to
     // compile: CS8168/CS8347); the resulting small, stack-only copy per call is an accepted cost.

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using AwesomeAssertions;
 using Refedle.App.Cli.IO;
@@ -541,6 +542,338 @@ public sealed class BareJsonLinesRecordReaderTests
 
         // Assert
         values.Should().Equal(["2"]);
+    }
+
+    // The first occurrence of a duplicated key wins, even when it is null.
+    [Theory]
+    [InlineData("""{"value":1,"value":2}""", CellPresence.Value, "1")]
+    [InlineData("""{"value":null,"value":2}""", CellPresence.Null, "")]
+    public async Task GetCellData_DuplicateKey_ReturnsFirstValue(string line, CellPresence presence, string text)
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, line + "\n");
+        using RowReader rowReader = new(filePath);
+        (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        await reader.MoveNextAsync(default);
+
+        // Act
+        CellData cell = reader.GetCellData(0);
+
+        // Assert
+        cell.Presence.Should().Be(presence);
+        cell.Value.ToString().Should().Be(text);
+    }
+
+    [Theory]
+    [InlineData("""{"value":1,"value":2}""", false)]
+    [InlineData("""{"value":2,"value":1}""", true)]
+    [InlineData("""{"value":null,"value":2}""", false)]
+    public async Task EvaluateFilters_DuplicateKey_UsesFirstValue(string line, bool expected)
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, line + "\n");
+        using RowReader rowReader = new(filePath);
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "2")];
+        (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        await reader.MoveNextAsync(default);
+
+        // Act
+        bool result = reader.EvaluateFilters();
+
+        // Assert
+        result.Should().Be(expected);
+    }
+
+    // Filters compare the cell's display text: the decoded string, "True"/"False" for
+    // booleans, and the collapsed previews for objects and arrays.
+    [Theory]
+    [InlineData("""{"value":true}""", "True")]
+    [InlineData("""{"value":false}""", "False")]
+    [InlineData("""{"value":{"a":1,"b":2}}""", "{Object: 2 properties}")]
+    [InlineData("""{"value":[1,2,3]}""", "[Array: 3 items]")]
+    [InlineData("""{"value":"a\n\u0062"}""", "a\nb")]
+    [InlineData("""{"value":1.50}""", "1.50")]
+    public async Task EvaluateFilters_ValueKind_ComparesItsDisplayText(string line, string filterValue)
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, line + "\n");
+        using RowReader rowReader = new(filePath);
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, filterValue)];
+        (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        await reader.MoveNextAsync(default);
+
+        // Act
+        bool result = reader.EvaluateFilters();
+
+        // Assert
+        result.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task EvaluateFilters_NumberWithTrailingZero_DoesNotEqualShortNotation()
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, """{"value":1.50}""");
+        using RowReader rowReader = new(filePath);
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "1.5")];
+        (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        await reader.MoveNextAsync(default);
+
+        // Act
+        bool result = reader.EvaluateFilters();
+
+        // Assert
+        result.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetCellData_KeyAbsentAfterPreviousRow_ReturnsMissing()
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, "{\"id\":1,\"value\":\"a\"}\n{\"id\":2}\n");
+        using RowReader rowReader = new(filePath);
+        (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) = BuildSchemas(["id", "value"]);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        bool firstRow = await reader.MoveNextAsync(default);
+        bool secondRow = await reader.MoveNextAsync(default);
+
+        // Act
+        CellData cell = reader.GetCellData(1);
+
+        // Assert
+        firstRow.Should().BeTrue();
+        secondRow.Should().BeTrue();
+        cell.Presence.Should().Be(CellPresence.Missing);
+    }
+
+    [Fact]
+    public async Task EvaluateFilters_KeyAbsentAfterPreviousRow_ReturnsFalse()
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, "{\"id\":1,\"value\":\"a\"}\n{\"id\":2}\n");
+        using RowReader rowReader = new(filePath);
+        FilterSpec[] filters = [new(1, ComparisonType.Text, FilterOperator.Equals, "a")];
+        (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) = BuildSchemas(["id", "value"], filters);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        await reader.MoveNextAsync(default);
+
+        // Act
+        bool firstRowMatches = reader.EvaluateFilters();
+        await reader.MoveNextAsync(default);
+        bool secondRowMatches = reader.EvaluateFilters();
+
+        // Assert
+        firstRowMatches.Should().BeTrue();
+        secondRowMatches.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetCellData_KeyOrderDiffersBetweenRows_ReturnsValuesByName()
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, "{\"id\":1,\"value\":\"a\"}\n{\"value\":\"b\",\"id\":2}\n");
+        using RowReader rowReader = new(filePath);
+        (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) = BuildSchemas(["id", "value"]);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+
+        // Act
+        List<string> rows = await DrainRowsAsync(reader);
+
+        // Assert
+        rows.Should().Equal(["1|a", "2|b"]);
+    }
+
+    [Fact]
+    public async Task GetCellData_EscapedKey_MatchesColumnName()
+    {
+        // Arrange — the property name is \u-escaped in the source.
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, """{"\u0076alue":1}""");
+        using RowReader rowReader = new(filePath);
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "1")];
+        (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        await reader.MoveNextAsync(default);
+
+        // Act
+        bool filterResult = reader.EvaluateFilters();
+        CellData cell = reader.GetCellData(0);
+
+        // Assert
+        filterResult.Should().BeTrue();
+        cell.Presence.Should().Be(CellPresence.Value);
+        cell.Value.ToString().Should().Be("1");
+    }
+
+    // Filters address input columns by index, even when that column is projected out.
+    [Theory]
+    [InlineData("""{"id":1,"status":"ok"}""", true)]
+    [InlineData("""{"id":1,"status":"ng"}""", false)]
+    public async Task EvaluateFilters_ColumnNotInOutput_FiltersByInputColumn(string line, bool expected)
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, line + "\n");
+        using RowReader rowReader = new(filePath);
+        string[] inputColumnNames = ["id", "status"];
+        FilterSpec[] filters = [new(1, ComparisonType.Text, FilterOperator.Equals, "ok")];
+        BatchOutputSchema outputSchema = new([new BatchOutputColumn("id", "id")], filters);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        await reader.MoveNextAsync(default);
+
+        // Act
+        bool result = reader.EvaluateFilters();
+
+        // Assert
+        result.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task GetCellData_RenamedAndRemovedColumns_ReadsBySourceName()
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, """{"a":1,"b":2,"c":3}""");
+        using RowReader rowReader = new(filePath);
+        string[] inputColumnNames = ["a", "b", "c"];
+        BatchOutputSchema outputSchema = new([new BatchOutputColumn("c", "renamed"), new BatchOutputColumn("a", "a")], []);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        await reader.MoveNextAsync(default);
+
+        // Act — each cell's text is consumed before the next call reuses the buffer.
+        string renamed = reader.GetCellData(0).Value.ToString();
+        string kept = reader.GetCellData(1).Value.ToString();
+
+        // Assert
+        renamed.Should().Be("3");
+        kept.Should().Be("1");
+    }
+
+    [Fact]
+    public void Constructor_SourceNameNotInInputColumns_ThrowsUnreachableException()
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, """{"a":1,"z":2}""");
+        using RowReader rowReader = new(filePath);
+        string[] inputColumnNames = ["a"];
+        BatchOutputSchema outputSchema = new([new BatchOutputColumn("z", "z")], []);
+
+        // Act
+        Action act = () => _ = new BareJsonLinesRecordReader(rowReader, inputColumnNames, outputSchema);
+
+        // Assert
+        act.Should().Throw<UnreachableException>().WithMessage("*'z'*");
+    }
+
+    [Fact]
+    public async Task EvaluateFilters_NegativeSourceColumnIndex_IgnoresFilter()
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, """{"value":1}""");
+        using RowReader rowReader = new(filePath);
+        FilterSpec[] filters = [new(-1, ComparisonType.Text, FilterOperator.Equals, "anything")];
+        (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        await reader.MoveNextAsync(default);
+
+        // Act
+        bool result = reader.EvaluateFilters();
+
+        // Assert
+        result.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("""{"o":{"value":1}}""", CellPresence.Missing, "")]
+    [InlineData("""{"o":[{"value":1}],"value":2}""", CellPresence.Value, "2")]
+    public async Task GetCellData_NestedKeyWithColumnName_IsNotPickedUp(string line, CellPresence presence, string text)
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, line + "\n");
+        using RowReader rowReader = new(filePath);
+        (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        await reader.MoveNextAsync(default);
+
+        // Act
+        CellData cell = reader.GetCellData(0);
+
+        // Assert
+        cell.Presence.Should().Be(presence);
+        cell.Value.ToString().Should().Be(text);
+    }
+
+    // An empty-string value is a real value; only an absent key is Missing.
+    [Theory]
+    [InlineData("""{"value":""}""", CellPresence.Value, "")]
+    [InlineData("{}", CellPresence.Missing, "")]
+    public async Task GetCellData_EmptyString_IsDistinguishedFromMissingKey(string line, CellPresence presence, string text)
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, line + "\n");
+        using RowReader rowReader = new(filePath);
+        (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        await reader.MoveNextAsync(default);
+
+        // Act
+        CellData cell = reader.GetCellData(0);
+
+        // Assert
+        cell.Presence.Should().Be(presence);
+        cell.Value.ToString().Should().Be(text);
+    }
+
+    // An Equals "" filter matches an empty-string value but not a missing key.
+    [Theory]
+    [InlineData("""{"value":""}""", true)]
+    [InlineData("{}", false)]
+    public async Task EvaluateFilters_EmptyStringFilter_DoesNotMatchMissingKey(string line, bool expected)
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, line + "\n");
+        using RowReader rowReader = new(filePath);
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "")];
+        (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        await reader.MoveNextAsync(default);
+
+        // Act
+        bool result = reader.EvaluateFilters();
+
+        // Assert
+        result.Should().Be(expected);
     }
 
     // Drains the reader without a loop in the test body (testing rules forbid control flow there).

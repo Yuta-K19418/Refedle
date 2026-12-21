@@ -253,4 +253,48 @@ public sealed class JsonObjectCellReaderTests
         // Assert
         cell.Presence.Should().Be(CellPresence.Invalid);
     }
+
+    [Theory]
+    [InlineData("\"a\\nb\"", CellPresence.Value, "a\nb")]
+    [InlineData("1.50", CellPresence.Value, "1.50")]
+    [InlineData("true", CellPresence.Value, "true")]
+    [InlineData("false", CellPresence.Value, "false")]
+    [InlineData("null", CellPresence.Null, "")]
+    [InlineData("""{"a":1}""", CellPresence.Value, """{"a":1}""")]
+    [InlineData("[1,2]", CellPresence.Value, "[1,2]")]
+    public void ReadValue_EachValueKind_ReturnsDecodedCell(string json, CellPresence presence, string text)
+    {
+        // Arrange
+        using PooledValueBuffer valueBuffer = new();
+        byte[] valueBytes = Encoding.UTF8.GetBytes(json);
+
+        // Act
+        CellData cell = JsonObjectCellReader.ReadValue(valueBytes, valueBuffer);
+
+        // Assert
+        cell.Presence.Should().Be(presence);
+        cell.Value.ToString().Should().Be(text);
+    }
+
+    // CellEncoding is internal, so it cannot appear in a public test signature;
+    // the expected encoding is therefore compared as its text.
+    [Theory]
+    [InlineData("\"x\"", "PlainText")]
+    [InlineData("1", "Raw")]
+    [InlineData("{}", "Raw")]
+    [InlineData("[]", "Raw")]
+    [InlineData("true", "Boolean")]
+    [InlineData("false", "Boolean")]
+    public void ReadValue_EachValueKind_ReturnsEncoding(string json, string encoding)
+    {
+        // Arrange
+        using PooledValueBuffer valueBuffer = new();
+        byte[] valueBytes = Encoding.UTF8.GetBytes(json);
+
+        // Act
+        CellData cell = JsonObjectCellReader.ReadValue(valueBytes, valueBuffer);
+
+        // Assert
+        cell.Encoding.ToString().Should().Be(encoding);
+    }
 }
