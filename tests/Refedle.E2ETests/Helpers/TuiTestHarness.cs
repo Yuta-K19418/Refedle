@@ -5,6 +5,7 @@ using Refedle.App.Tui.UI;
 using Terminal.Gui.App;
 using Terminal.Gui.Drawing;
 using Terminal.Gui.Drivers;
+using Attribute = Terminal.Gui.Drawing.Attribute;
 
 namespace Refedle.E2ETests.Helpers;
 
@@ -473,7 +474,7 @@ internal sealed class TuiTestHarness : IAsyncDisposable
         // black-on-white across the whole row, so it is not a selection.
         for (int row = 2; row < rows; row++)
         {
-            Terminal.Gui.Drawing.Attribute?[] attributes = [.. Enumerable.Range(0, cols).Select(col => contents[row, col].Attribute)];
+            Attribute?[] attributes = [.. Enumerable.Range(0, cols).Select(col => contents[row, col].Attribute)];
             if (FindSingleHighlightStart(attributes) is { } col)
             {
                 return (row, col);
@@ -484,7 +485,7 @@ internal sealed class TuiTestHarness : IAsyncDisposable
     }
 
     // Returns the start column of the row's highlighted span, or null unless there is exactly one.
-    private static int? FindSingleHighlightStart(Terminal.Gui.Drawing.Attribute?[] attributes)
+    private static int? FindSingleHighlightStart(Attribute?[] attributes)
     {
         int spanCount = 0;
         int firstSpanCol = -1;
@@ -504,7 +505,7 @@ internal sealed class TuiTestHarness : IAsyncDisposable
         return spanCount == 1 ? firstSpanCol : null;
     }
 
-    private static bool IsSelectionHighlight(Terminal.Gui.Drawing.Attribute? attribute) =>
+    private static bool IsSelectionHighlight(Attribute? attribute) =>
         attribute is { } value
         && value.Foreground == Terminal.Gui.Drawing.Color.Black
         && value.Background == Terminal.Gui.Drawing.Color.White;
