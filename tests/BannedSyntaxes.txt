@@ -21,3 +21,7 @@
 # Known gaps: levels outside a lambda or local function count inside it; at 4+ levels only the 3rd is reported; switch expressions do not count.
 # An else if is an if inside an else, so it counts one level deeper.
 (//IfStatement | //WhileStatement | //DoStatement | //ForStatement | //ForEachStatement | //ForEachVariableStatement | //SwitchStatement)[count(ancestor::*[self::IfStatement or self::WhileStatement or self::DoStatement or self::ForStatement or self::ForEachStatement or self::ForEachVariableStatement or self::SwitchStatement]) = 2];Do not nest control flow more than 2 levels
+# Classes declaring Fact or Theory methods. Each partial file that declares tests needs sealed.
+//ClassDeclaration[MethodDeclaration[has-attribute('Xunit.FactAttribute') or has-attribute('Xunit.TheoryAttribute')]][not(substring(@Identifier,string-length(@Identifier)-4)='Tests') or not(contains(@Modifiers,'sealed'))]/@Identifier;Name test classes XxxTests and make them sealed
+# E2E tests poll and launch processes through Helpers/. Matched by folder path: update it on a rename.
+//InvocationExpression[contains(file-path(),'/tests/Refedle.E2ETests/')][not(contains(file-path(),'/tests/Refedle.E2ETests/Helpers/'))][@semantic:Symbol='System.Threading.Tasks.Task.Delay' or @semantic:Symbol='System.Diagnostics.Process.Start'];Do not call Task.Delay or Process.Start in E2E tests; use the helpers
