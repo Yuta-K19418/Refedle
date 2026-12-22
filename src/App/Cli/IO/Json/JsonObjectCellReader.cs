@@ -7,66 +7,11 @@ namespace Refedle.App.Cli.IO.Json;
 
 /// <summary>
 /// Shared typed cell extraction for the CLI batch record readers: decodes a
-/// <see cref="CellData"/> from one JSON object's bytes by column name, into a
-/// caller-owned <see cref="PooledValueBuffer"/>. See ADR-7.
+/// <see cref="CellData"/> from the bytes of one JSON value, into a caller-owned
+/// <see cref="PooledValueBuffer"/>. See ADR-7.
 /// </summary>
 internal static class JsonObjectCellReader
 {
-    /// <summary>
-    /// Reads the cell addressed by <paramref name="columnNameUtf8"/> from one JSON object's
-    /// bytes. The returned <see cref="CellData.Value"/> span is valid until the next ReadCell
-    /// call on the same buffer.
-    /// </summary>
-    /// <param name="objectBytes">The raw bytes of one complete JSON object.</param>
-    /// <param name="columnNameUtf8">The UTF-8 encoded column (property) name to read.</param>
-    /// <param name="valueBuffer">The pooled buffer the decoded value is written into.</param>
-    /// <returns>The decoded cell, or a non-<see cref="CellPresence.Value"/> presence on null,
-    /// missing, or unreadable sources.</returns>
-    public static CellData ReadCell(JsonRawBytes objectBytes, ReadOnlySpan<byte> columnNameUtf8, PooledValueBuffer valueBuffer)
-    {
-        try
-        {
-            Utf8JsonReader reader = new(objectBytes.Span);
-
-            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
-            {
-                return new CellData([], CellPresence.Invalid);
-            }
-
-            while (reader.Read())
-            {
-                if (reader.TokenType == JsonTokenType.EndObject)
-                {
-                    break;
-                }
-
-                if (reader.TokenType != JsonTokenType.PropertyName)
-                {
-                    continue;
-                }
-
-                if (!reader.ValueTextEquals(columnNameUtf8))
-                {
-                    reader.Skip();
-                    continue;
-                }
-
-                if (!reader.Read())
-                {
-                    return new CellData([], CellPresence.Invalid);
-                }
-
-                return ReadPropertyValue(reader, objectBytes, valueBuffer);
-            }
-
-            return new CellData([], CellPresence.Missing);
-        }
-        catch (JsonException)
-        {
-            return new CellData([], CellPresence.Invalid);
-        }
-    }
-
     /// <summary>
     /// Reads a value already sliced out of its containing object. The returned
     /// <see cref="CellData.Value"/> span is valid until the next read on the same buffer.
@@ -98,7 +43,7 @@ internal static class JsonObjectCellReader
         };
     }
 
-    // Decoded into the pooled buffer shared across ReadCell calls (valid only until the
+    // Decoded into the pooled buffer shared across ReadValue calls (valid only until the
     // next call). ValueSpan.Length is a safe char-count upper bound: multi-byte UTF-8 and
     // JSON escapes both use more source bytes than the chars they resolve to.
     private static CellData NumberToCellData(Utf8JsonReader reader, PooledValueBuffer valueBuffer)
