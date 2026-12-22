@@ -186,7 +186,9 @@ paths:
 - If it cannot be cleanly expressed there (e.g., the condition depends on work that must happen inside the body first), an `if (condition) { break; }` is acceptable
 
 ### Max Nesting
-- Limit indentation to a maximum of **2 levels**
+- Nest `if`, loops, and `switch` statements at most **2 levels** deep; MA0240 enforces this in `src/` and `tests/`
+- `try`, `catch`, `using`, and `lock` do not count as a level, and neither do `switch` expressions
+- Levels outside a lambda or local function also count inside it
 - If logic requires deeper nesting, refactor by extracting methods
 
 ### Group Fields That Change Together
