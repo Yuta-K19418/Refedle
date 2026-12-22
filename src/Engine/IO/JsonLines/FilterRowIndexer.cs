@@ -106,18 +106,7 @@ public sealed class FilterRowIndexer : IFilterRowIndexer
                 break;
             }
 
-            for (int i = 0; i < lines.Count; i++)
-            {
-                // Only matching rows need the whole-line check; the others are excluded either way.
-                if (MatchesAllFilters(lines[i].Span) && JsonLineValidator.IsSingleJsonObject(lines[i].Span))
-                {
-                    lock (_lock)
-                    {
-                        _matchedRows.Add(sourceRow + i);
-                        _totalMatchedRows++;
-                    }
-                }
-            }
+            CollectMatchedRows(lines, sourceRow);
 
             processed += lines.Count;
             sourceRow += lines.Count;
@@ -126,6 +115,24 @@ public sealed class FilterRowIndexer : IFilterRowIndexer
             // Re-check after the async hop: a canceled scan must not report a further position.
             ct.ThrowIfCancellationRequested();
             OnProgressChanged(processed, totalRows);
+        }
+    }
+
+    private void CollectMatchedRows(IReadOnlyList<JsonRawBytes> lines, int firstSourceRow)
+    {
+        for (int i = 0; i < lines.Count; i++)
+        {
+            // Only matching rows need the whole-line check; the others are excluded either way.
+            if (!MatchesAllFilters(lines[i].Span) || !JsonLineValidator.IsSingleJsonObject(lines[i].Span))
+            {
+                continue;
+            }
+
+            lock (_lock)
+            {
+                _matchedRows.Add(firstSourceRow + i);
+                _totalMatchedRows++;
+            }
         }
     }
 

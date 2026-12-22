@@ -106,17 +106,7 @@ public sealed class FilterRowIndexer : IFilterRowIndexer
                 break;
             }
 
-            for (int i = 0; i < rows.Count; i++)
-            {
-                if (MatchesAllFilters(rows[i]))
-                {
-                    lock (_lock)
-                    {
-                        _matchedRows.Add(sourceRow + i);
-                        _totalMatchedRows++;
-                    }
-                }
-            }
+            CollectMatchedRows(rows, sourceRow);
 
             processed += rows.Count;
             sourceRow += rows.Count;
@@ -130,6 +120,23 @@ public sealed class FilterRowIndexer : IFilterRowIndexer
             // Re-check after the async hop: a canceled scan must not report a further position.
             ct.ThrowIfCancellationRequested();
             OnProgressChanged(processed, totalRows);
+        }
+    }
+
+    private void CollectMatchedRows(IReadOnlyList<CsvDataRow> rows, int firstSourceRow)
+    {
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (!MatchesAllFilters(rows[i]))
+            {
+                continue;
+            }
+
+            lock (_lock)
+            {
+                _matchedRows.Add(firstSourceRow + i);
+                _totalMatchedRows++;
+            }
         }
     }
 

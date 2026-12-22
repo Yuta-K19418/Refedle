@@ -28,21 +28,7 @@ public sealed class ScanProgressThrottle
     {
         if (scannedRows >= totalRows)
         {
-            // The final position is always reported. The recorded position only ever moves
-            // forward; as a safeguard, the write is made only after checking that
-            // scannedRows > lastNotifiedRows still holds.
-            int recordedRows = Volatile.Read(ref _lastNotifiedRows);
-            while (scannedRows > recordedRows)
-            {
-                int observedRows = Interlocked.CompareExchange(ref _lastNotifiedRows, scannedRows, recordedRows);
-                if (observedRows == recordedRows)
-                {
-                    break;
-                }
-
-                recordedRows = observedRows;
-            }
-
+            RecordFinalPosition(scannedRows);
             return true;
         }
 
@@ -62,5 +48,23 @@ public sealed class ScanProgressThrottle
         }
 
         return false;
+    }
+
+    private void RecordFinalPosition(int scannedRows)
+    {
+        // The final position is always reported. The recorded position only ever moves
+        // forward; as a safeguard, the write is made only after checking that
+        // scannedRows > lastNotifiedRows still holds.
+        int recordedRows = Volatile.Read(ref _lastNotifiedRows);
+        while (scannedRows > recordedRows)
+        {
+            int observedRows = Interlocked.CompareExchange(ref _lastNotifiedRows, scannedRows, recordedRows);
+            if (observedRows == recordedRows)
+            {
+                return;
+            }
+
+            recordedRows = observedRows;
+        }
     }
 }

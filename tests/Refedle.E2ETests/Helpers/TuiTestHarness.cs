@@ -5,6 +5,7 @@ using Refedle.App.Tui.UI;
 using Terminal.Gui.App;
 using Terminal.Gui.Drawing;
 using Terminal.Gui.Drivers;
+using Attribute = Terminal.Gui.Drawing.Attribute;
 
 namespace Refedle.E2ETests.Helpers;
 
@@ -473,31 +474,38 @@ internal sealed class TuiTestHarness : IAsyncDisposable
         // black-on-white across the whole row, so it is not a selection.
         for (int row = 2; row < rows; row++)
         {
-            int spanCount = 0;
-            int firstSpanCol = -1;
-            bool inSpan = false;
-            for (int col = 0; col < cols; col++)
+            Attribute?[] attributes = [.. Enumerable.Range(0, cols).Select(col => contents[row, col].Attribute)];
+            if (FindSingleHighlightStart(attributes) is { } col)
             {
-                bool isHighlighted = IsSelectionHighlight(contents[row, col].Attribute);
-                if (isHighlighted && !inSpan)
-                {
-                    spanCount++;
-                    firstSpanCol = firstSpanCol < 0 ? col : firstSpanCol;
-                }
-
-                inSpan = isHighlighted;
-            }
-
-            if (spanCount == 1)
-            {
-                return (row, firstSpanCol);
+                return (row, col);
             }
         }
 
         return null;
     }
 
-    private static bool IsSelectionHighlight(Terminal.Gui.Drawing.Attribute? attribute) =>
+    // Returns the start column of the row's highlighted span, or null unless there is exactly one.
+    private static int? FindSingleHighlightStart(Attribute?[] attributes)
+    {
+        int spanCount = 0;
+        int firstSpanCol = -1;
+        bool inSpan = false;
+        for (int col = 0; col < attributes.Length; col++)
+        {
+            bool isHighlighted = IsSelectionHighlight(attributes[col]);
+            if (isHighlighted && !inSpan)
+            {
+                spanCount++;
+                firstSpanCol = firstSpanCol < 0 ? col : firstSpanCol;
+            }
+
+            inSpan = isHighlighted;
+        }
+
+        return spanCount == 1 ? firstSpanCol : null;
+    }
+
+    private static bool IsSelectionHighlight(Attribute? attribute) =>
         attribute is { } value
         && value.Foreground == Terminal.Gui.Drawing.Color.Black
         && value.Background == Terminal.Gui.Drawing.Color.White;

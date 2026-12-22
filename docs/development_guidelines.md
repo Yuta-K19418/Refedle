@@ -33,7 +33,7 @@
 - **Structure & Complexity (STRICT)**:
     - **Class Size**: Target **under 300 lines**. If a class exceeds this, strictly review for **Single Responsibility Principle (SRP)** violations. If multiple responsibilities are detected, refactor by splitting the class.
     - **No `else`**: Do NOT use `else` clauses. Use **Guard Clauses** (early return) or `continue` to keep the logic flat.
-    - **Max Nesting**: Limit indentation to a maximum of **2 levels**. If logic requires deeper nesting, refactor by extracting methods.
+    - **Max Nesting**: Nest `if`, loops, and `switch` statements at most **2 levels** deep. `try`, `catch`, `using`, and `lock` do not count. If logic requires deeper nesting, refactor by extracting methods.
 - **Legacy Patterns (STRICTLY FORBIDDEN)**:
     - ❌ `new List<T>()` or `new T[] { ... }` (Use `[]`).
     - ❌ Block-scoped namespaces (`namespace X { ... }`).

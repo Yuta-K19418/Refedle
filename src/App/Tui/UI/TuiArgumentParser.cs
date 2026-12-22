@@ -30,39 +30,28 @@ internal static class TuiArgumentParser
         {
             string arg = args[argsIndex];
 
-            if (arg == FileFlag)
+            if (!arg.StartsWith("--", StringComparison.Ordinal))
             {
                 argsIndex++;
-                Result consumeResult = ConsumeValue(args, argsIndex, FileFlag, inputFile);
-                if (consumeResult.IsFailure)
-                {
-                    return Results.Failure<TuiStartupOptions>(consumeResult.Error);
-                }
-
-                inputFile = args[argsIndex++];
                 continue;
             }
 
-            if (arg == RecipeFlag)
-            {
-                argsIndex++;
-                Result consumeResult = ConsumeValue(args, argsIndex, RecipeFlag, recipeFile);
-                if (consumeResult.IsFailure)
-                {
-                    return Results.Failure<TuiStartupOptions>(consumeResult.Error);
-                }
-
-                recipeFile = args[argsIndex++];
-                continue;
-            }
-
-            if (arg.StartsWith("--", StringComparison.Ordinal))
+            if (arg is not (FileFlag or RecipeFlag))
             {
                 return Results.Failure<TuiStartupOptions>(
                     $"Unknown option: {arg}");
             }
 
             argsIndex++;
+            Result consumeResult = ConsumeValue(args, argsIndex, arg, arg == FileFlag ? inputFile : recipeFile);
+            if (consumeResult.IsFailure)
+            {
+                return Results.Failure<TuiStartupOptions>(consumeResult.Error);
+            }
+
+            string value = args[argsIndex++];
+            inputFile = arg == FileFlag ? value : inputFile;
+            recipeFile = arg == RecipeFlag ? value : recipeFile;
         }
 
         return Results.Success(new TuiStartupOptions(inputFile, recipeFile));
