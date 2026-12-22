@@ -276,16 +276,16 @@ public sealed class JsonObjectCellReaderTests
         cell.Value.ToString().Should().Be(text);
     }
 
-    // CellEncoding is internal, so it cannot appear in a public test signature;
-    // the expected encoding is therefore compared as its text.
+    // No Numeric case: a JSON number keeps its source text as Raw.
+    // Numeric is only for text classified as a number, such as CSV cells.
     [Theory]
-    [InlineData("\"x\"", "PlainText")]
-    [InlineData("1", "Raw")]
-    [InlineData("{}", "Raw")]
-    [InlineData("[]", "Raw")]
-    [InlineData("true", "Boolean")]
-    [InlineData("false", "Boolean")]
-    public void ReadValue_EachValueKind_ReturnsEncoding(string json, string encoding)
+    [InlineData("\"x\"", CellEncoding.PlainText)]
+    [InlineData("1", CellEncoding.Raw)]
+    [InlineData("{}", CellEncoding.Raw)]
+    [InlineData("[]", CellEncoding.Raw)]
+    [InlineData("true", CellEncoding.Boolean)]
+    [InlineData("false", CellEncoding.Boolean)]
+    internal void ReadValue_EachValueKind_ReturnsEncoding(string json, CellEncoding encoding)
     {
         // Arrange
         using PooledValueBuffer valueBuffer = new();
@@ -295,6 +295,6 @@ public sealed class JsonObjectCellReaderTests
         CellData cell = JsonObjectCellReader.ReadValue(valueBytes, valueBuffer);
 
         // Assert
-        cell.Encoding.ToString().Should().Be(encoding);
+        cell.Encoding.Should().Be(encoding);
     }
 }
