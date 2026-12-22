@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Text;
+using System.Text.Json;
 using Refedle.Engine;
 using Refedle.Engine.Filtering;
 using Refedle.Engine.IO;
@@ -14,12 +16,15 @@ namespace Refedle.App.Cli.IO.Json;
 /// </summary>
 internal struct BareJsonLinesRecordReader : IRecordReader
 {
-    private readonly Memory<byte>[] _columnNameUtf8Bytes;
-    private readonly Dictionary<int, ReadOnlyMemory<byte>> _filterIndexToNameBytes;
+    private readonly byte[][] _inputColumnNameUtf8Bytes;
+    private readonly int[] _sourceIndexByOutputColumn;
+
+    // The current row's raw value bytes per input column; empty means the row has no such key.
+    // Kept in an array so that copies of this struct see the same row.
+    private readonly JsonRawBytes[] _columnValues;
     private readonly IReadOnlyList<FilterSpec> _filters;
     private RowReader? _rowReader;
     private IEnumerator<JsonRawBytes>? _lines;
-    private JsonRawBytes _currentLineBytes;
     private bool _disposed;
     private readonly PooledValueBuffer _valueBuffer;
 
@@ -27,26 +32,25 @@ internal struct BareJsonLinesRecordReader : IRecordReader
     // enumeration and leaves the RowReader's file mapping open.
     public BareJsonLinesRecordReader(RowReader rowReader, IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema)
     {
-        _rowReader = rowReader;
-        _lines = rowReader.EnumerateLines(0).GetEnumerator();
+        _inputColumnNameUtf8Bytes = [.. inputColumnNames.Select(Encoding.UTF8.GetBytes)];
 
-        _columnNameUtf8Bytes = [.. outputSchema.Columns
-            .Select(static c => Encoding.UTF8.GetBytes(c.SourceName).AsMemory())];
+        string[] sourceNames = [.. inputColumnNames];
+        _sourceIndexByOutputColumn = [.. outputSchema.Columns
+            .Select(c => Array.IndexOf(sourceNames, c.SourceName) is >= 0 and int index
+                ? index
+                : throw new UnreachableException($"Output source column '{c.SourceName}' is not an input column."))];
 
-        _filterIndexToNameBytes = [with(inputColumnNames.Count)];
-        for (int i = 0; i < inputColumnNames.Count; i++)
-        {
-            _filterIndexToNameBytes[i] = Encoding.UTF8.GetBytes(inputColumnNames[i]).AsMemory();
-        }
-
+        _columnValues = new JsonRawBytes[sourceNames.Length];
         _filters = outputSchema.Filters;
 
-        _currentLineBytes = default;
+        // Opened after the column check so a throw leaves no enumerator behind.
+        _rowReader = rowReader;
+        _lines = rowReader.EnumerateLines(0).GetEnumerator();
         _disposed = false;
         _valueBuffer = new PooledValueBuffer();
     }
 
-    public ValueTask<bool> MoveNextAsync(CancellationToken ct)
+    public readonly ValueTask<bool> MoveNextAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
         if (_lines is null)
@@ -64,13 +68,11 @@ internal struct BareJsonLinesRecordReader : IRecordReader
                 return new ValueTask<bool>(false);
             }
 
-            _currentLineBytes = _lines.Current;
-            if (!JsonLineValidator.IsSingleJsonObject(_currentLineBytes.Span))
+            JsonRawBytes line = _lines.Current;
+            if (ReadColumnValues(line))
             {
-                continue;
+                return new ValueTask<bool>(true);
             }
-
-            return new ValueTask<bool>(true);
         }
     }
 
@@ -85,12 +87,19 @@ internal struct BareJsonLinesRecordReader : IRecordReader
 
         foreach (FilterSpec filter in _filters)
         {
-            if (!_filterIndexToNameBytes.TryGetValue(filter.SourceColumnIndex, out JsonRawBytes sourceColNameBytes))
+            int sourceIndex = filter.SourceColumnIndex;
+            if (sourceIndex < 0 || sourceIndex >= _columnValues.Length)
             {
                 continue;
             }
 
-            (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(_currentLineBytes.Span, sourceColNameBytes.Span);
+            JsonRawBytes value = _columnValues[sourceIndex];
+            if (value.IsEmpty)
+            {
+                return false;
+            }
+
+            (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractValue(value.Span);
 
             if (presence != CellPresence.Value)
             {
@@ -110,8 +119,13 @@ internal struct BareJsonLinesRecordReader : IRecordReader
     {
         ThrowIfDisposed();
 
-        return JsonObjectCellReader.ReadCell(
-            _currentLineBytes, _columnNameUtf8Bytes[outputColumnIndex].Span, _valueBuffer);
+        int sourceIndex = _sourceIndexByOutputColumn[outputColumnIndex];
+        if (_columnValues[sourceIndex].IsEmpty)
+        {
+            return new CellData([], CellPresence.Missing);
+        }
+
+        return JsonObjectCellReader.ReadValue(_columnValues[sourceIndex], _valueBuffer);
     }
 
     public void Dispose()
@@ -130,5 +144,52 @@ internal struct BareJsonLinesRecordReader : IRecordReader
         _valueBuffer.Dispose();
 
         _disposed = true;
+    }
+
+    private readonly bool ReadColumnValues(JsonRawBytes line)
+    {
+        if (!JsonLineValidator.IsSingleJsonObject(line.Span))
+        {
+            return false;
+        }
+
+        Array.Clear(_columnValues);
+
+        Utf8JsonReader reader = new(line.Span);
+        reader.Read(); // StartObject
+
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+        {
+            ReadPropertyInto(ref reader, line);
+        }
+
+        return true;
+    }
+
+    // Consumes one property. The first occurrence of a duplicated key wins, even when it is null.
+    private readonly void ReadPropertyInto(ref Utf8JsonReader reader, JsonRawBytes line)
+    {
+        int columnIndex = FindColumnIndex(ref reader);
+        if (columnIndex < 0 || !_columnValues[columnIndex].IsEmpty)
+        {
+            reader.Skip();
+            return;
+        }
+
+        reader.Read();
+        _columnValues[columnIndex] = JsonByteExtractor.ExtractValueBytes(ref reader, line);
+    }
+
+    private readonly int FindColumnIndex(ref Utf8JsonReader reader)
+    {
+        for (int i = 0; i < _inputColumnNameUtf8Bytes.Length; i++)
+        {
+            if (reader.ValueTextEquals(_inputColumnNameUtf8Bytes[i]))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 }

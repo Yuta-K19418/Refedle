@@ -253,4 +253,48 @@ public sealed class JsonObjectCellReaderTests
         // Assert
         cell.Presence.Should().Be(CellPresence.Invalid);
     }
+
+    [Theory]
+    [InlineData("\"a\\nb\"", CellPresence.Value, "a\nb")]
+    [InlineData("1.50", CellPresence.Value, "1.50")]
+    [InlineData("true", CellPresence.Value, "true")]
+    [InlineData("false", CellPresence.Value, "false")]
+    [InlineData("null", CellPresence.Null, "")]
+    [InlineData("""{"a":1}""", CellPresence.Value, """{"a":1}""")]
+    [InlineData("[1,2]", CellPresence.Value, "[1,2]")]
+    public void ReadValue_EachValueKind_ReturnsDecodedCell(string json, CellPresence presence, string text)
+    {
+        // Arrange
+        using PooledValueBuffer valueBuffer = new();
+        byte[] valueBytes = Encoding.UTF8.GetBytes(json);
+
+        // Act
+        CellData cell = JsonObjectCellReader.ReadValue(valueBytes, valueBuffer);
+
+        // Assert
+        cell.Presence.Should().Be(presence);
+        cell.Value.ToString().Should().Be(text);
+    }
+
+    // No Numeric case: a JSON number keeps its source text as Raw.
+    // Numeric is only for text classified as a number, such as CSV cells.
+    [Theory]
+    [InlineData("\"x\"", CellEncoding.PlainText)]
+    [InlineData("1", CellEncoding.Raw)]
+    [InlineData("{}", CellEncoding.Raw)]
+    [InlineData("[]", CellEncoding.Raw)]
+    [InlineData("true", CellEncoding.Boolean)]
+    [InlineData("false", CellEncoding.Boolean)]
+    internal void ReadValue_EachValueKind_ReturnsEncoding(string json, CellEncoding encoding)
+    {
+        // Arrange
+        using PooledValueBuffer valueBuffer = new();
+        byte[] valueBytes = Encoding.UTF8.GetBytes(json);
+
+        // Act
+        CellData cell = JsonObjectCellReader.ReadValue(valueBytes, valueBuffer);
+
+        // Assert
+        cell.Encoding.Should().Be(encoding);
+    }
 }

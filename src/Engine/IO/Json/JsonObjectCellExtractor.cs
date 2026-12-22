@@ -83,6 +83,18 @@ public static class JsonObjectCellExtractor
         }
     }
 
+    /// <summary>
+    /// Formats the display text of a value already sliced out of its containing object.
+    /// </summary>
+    /// <param name="valueBytes">The raw bytes of exactly one well-formed JSON value.</param>
+    /// <returns>The same presence and text <see cref="ExtractCell"/> yields for that value.</returns>
+    public static (CellPresence presence, string text) ExtractValue(ReadOnlySpan<byte> valueBytes)
+    {
+        Utf8JsonReader reader = new(valueBytes);
+        reader.Read();
+        return FormatValue(ref reader);
+    }
+
     private static (CellPresence presence, string text) FormatValue(ref Utf8JsonReader reader)
     {
         // Numbers return the raw token text (e.g. "1.50", "1e3") so the original

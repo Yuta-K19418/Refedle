@@ -415,4 +415,27 @@ public sealed class JsonObjectCellExtractorTests
         presence.Should().Be(CellPresence.Value);
         text.Should().Be("1");
     }
+
+    [Theory]
+    [InlineData("\"abc\"", CellPresence.Value, "abc")]
+    [InlineData("\"caf\\u00e9\"", CellPresence.Value, "café")]
+    [InlineData("1.50", CellPresence.Value, "1.50")]
+    [InlineData("1e3", CellPresence.Value, "1e3")]
+    [InlineData("true", CellPresence.Value, "True")]
+    [InlineData("false", CellPresence.Value, "False")]
+    [InlineData("null", CellPresence.Null, "<null>")]
+    [InlineData("""{"a":1,"b":2}""", CellPresence.Value, "{Object: 2 properties}")]
+    [InlineData("[1,2,3]", CellPresence.Value, "[Array: 3 items]")]
+    public void ExtractValue_EachValueKind_ReturnsPresenceAndDisplayText(string json, CellPresence presence, string text)
+    {
+        // Arrange
+        byte[] valueBytes = Encoding.UTF8.GetBytes(json);
+
+        // Act
+        (CellPresence actualPresence, string actualText) = JsonObjectCellExtractor.ExtractValue(valueBytes);
+
+        // Assert
+        actualPresence.Should().Be(presence);
+        actualText.Should().Be(text);
+    }
 }
