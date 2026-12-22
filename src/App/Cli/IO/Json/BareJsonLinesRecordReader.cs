@@ -69,7 +69,7 @@ internal struct BareJsonLinesRecordReader : IRecordReader
             }
 
             JsonRawBytes line = _lines.Current;
-            if (JsonLineValidator.IsSingleJsonObject(line.Span) && ReadColumnValues(line))
+            if (ReadColumnValues(line))
             {
                 return new ValueTask<bool>(true);
             }
@@ -148,27 +148,22 @@ internal struct BareJsonLinesRecordReader : IRecordReader
 
     private readonly bool ReadColumnValues(JsonRawBytes line)
     {
-        Array.Clear(_columnValues);
-
-        try
-        {
-            Utf8JsonReader reader = new(line.Span);
-            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
-            {
-                return false;
-            }
-
-            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
-            {
-                ReadPropertyInto(ref reader, line);
-            }
-
-            return true;
-        }
-        catch (JsonException)
+        if (!JsonLineValidator.IsSingleJsonObject(line.Span))
         {
             return false;
         }
+
+        Array.Clear(_columnValues);
+
+        Utf8JsonReader reader = new(line.Span);
+        reader.Read(); // StartObject
+
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+        {
+            ReadPropertyInto(ref reader, line);
+        }
+
+        return true;
     }
 
     // Consumes one property. The first occurrence of a duplicated key wins, even when it is null.
