@@ -9,8 +9,8 @@ using Refedle.Engine.Models.Actions;
 
 namespace Refedle.Tests.App.Cli.Commands.Apply;
 
-// Cell-issue collection coverage: which cells are reported, with which row number, and how
-// the detail list is capped at CellIssue.MaxReportedIssues entries.
+// Cell-issue collection coverage: which cells are reported, with which record ID, and how
+// the detail list is capped at Issue.MaxReportedIssues entries.
 public sealed partial class RecordProcessorTests
 {
     private static readonly IReadOnlyList<BatchOutputColumn> _dateColumnWithFormat =
@@ -31,13 +31,13 @@ public sealed partial class RecordProcessorTests
         TestRecordWriter writer = new(null, (record) => writtenRecords.Add([.. record]));
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _dateColumnWithFormat, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _dateColumnWithFormat, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
         result.HasMoreCellIssues.Should().BeFalse();
-        CellIssue issue = result.CellIssues.Should().ContainSingle().Subject;
-        issue.RowNumber.Should().Be(1);
+        CellIssue issue = result.Issues.Should().ContainSingle().Which.Should().BeOfType<CellIssue>().Subject;
+        issue.Id.Should().Be("Row 1");
         issue.ColumnName.Should().Be("col0");
         issue.RawValue.Should().Be("not-a-date");
         issue.Reason.Should().NotBeEmpty();
@@ -59,10 +59,10 @@ public sealed partial class RecordProcessorTests
         TestRecordWriter writer = new(null, (_) => { });
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _dateColumnWithFormat, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _dateColumnWithFormat, new IssueCollector(), default);
 
         // Assert
-        result.CellIssues.Should().ContainSingle().Which.RowNumber.Should().Be(2);
+        result.Issues.Should().ContainSingle().Which.Id.Should().Be("Row 2");
     }
 
     [Fact]
@@ -78,10 +78,10 @@ public sealed partial class RecordProcessorTests
         TestRecordWriter writer = new(null, (_) => { });
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _dateColumnWithFormat, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _dateColumnWithFormat, new IssueCollector(), default);
 
         // Assert
-        result.CellIssues.Should().BeEmpty();
+        result.Issues.Should().BeEmpty();
         result.HasMoreCellIssues.Should().BeFalse();
     }
 
@@ -102,12 +102,12 @@ public sealed partial class RecordProcessorTests
         TestRecordWriter writer = new(null, (record) => writtenRecords.Add([.. record]));
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
-        CellIssue issue = result.CellIssues.Should().ContainSingle().Subject;
-        issue.RowNumber.Should().Be(1);
+        CellIssue issue = result.Issues.Should().ContainSingle().Which.Should().BeOfType<CellIssue>().Subject;
+        issue.Id.Should().Be("Row 1");
         issue.ColumnName.Should().Be("col0");
         issue.RawValue.Should().BeEmpty();
         issue.Reason.Should().NotBeEmpty();
@@ -126,11 +126,11 @@ public sealed partial class RecordProcessorTests
         TestRecordWriter writer = new(null, (record) => writtenRecords.Add([.. record]));
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _twoColumns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _twoColumns, new IssueCollector(), default);
 
         // Assert
-        CellIssue issue = result.CellIssues.Should().ContainSingle().Subject;
-        issue.RowNumber.Should().Be(1);
+        CellIssue issue = result.Issues.Should().ContainSingle().Which.Should().BeOfType<CellIssue>().Subject;
+        issue.Id.Should().Be("Row 1");
         issue.ColumnName.Should().Be("col1");
         issue.Reason.Should().NotBeEmpty();
         writtenRecords.Should().ContainSingle().Which.Should().BeEquivalentTo(["Alice", ""]);
@@ -150,10 +150,10 @@ public sealed partial class RecordProcessorTests
         TestRecordWriter writer = new(null, (record) => writtenRecords.Add([.. record]));
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, new IssueCollector(), default);
 
         // Assert
-        result.CellIssues.Should().BeEmpty();
+        result.Issues.Should().BeEmpty();
         result.HasMoreCellIssues.Should().BeFalse();
         writtenRecords.Should().ContainSingle().Which.Should().BeEquivalentTo(["ANON"]);
     }
@@ -166,10 +166,10 @@ public sealed partial class RecordProcessorTests
         TestRecordWriter writer = new(null, (_) => { });
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _dateColumnWithFormat, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _dateColumnWithFormat, new IssueCollector(), default);
 
         // Assert
-        result.CellIssues.Should().BeEmpty();
+        result.Issues.Should().BeEmpty();
         result.HasMoreCellIssues.Should().BeFalse();
     }
 
@@ -181,10 +181,10 @@ public sealed partial class RecordProcessorTests
         TestRecordWriter writer = new(null, (_) => { });
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _dateColumnWithFormat, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _dateColumnWithFormat, new IssueCollector(), default);
 
         // Assert
-        result.CellIssues.Should().BeEmpty();
+        result.Issues.Should().BeEmpty();
         result.HasMoreCellIssues.Should().BeFalse();
     }
 
@@ -209,10 +209,10 @@ public sealed partial class RecordProcessorTests
         TestRecordWriter writer = new(null, (_) => { });
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _dateColumnWithFormat, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _dateColumnWithFormat, new IssueCollector(), default);
 
         // Assert
-        result.CellIssues.Should().BeEmpty();
+        result.Issues.Should().BeEmpty();
     }
 
     [Fact]
@@ -233,10 +233,10 @@ public sealed partial class RecordProcessorTests
         TestRecordWriter writer = new(null, (_) => { });
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _dateColumnWithFormat, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _dateColumnWithFormat, new IssueCollector(), default);
 
         // Assert
-        result.CellIssues.Should().ContainSingle().Which.RowNumber.Should().Be(2);
+        result.Issues.Should().ContainSingle().Which.Id.Should().Be("Row 2");
     }
 
     // -------------------------------------------------------------------------
@@ -256,10 +256,10 @@ public sealed partial class RecordProcessorTests
         TestRecordWriter writer = new(null, (record) => writtenRecords.Add([.. record]));
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _dateColumnWithFormat, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _dateColumnWithFormat, new IssueCollector(), default);
 
         // Assert — all rows are still written; only the reported detail is capped.
-        result.CellIssues.Should().HaveCount(Math.Min(rowCount, CellIssue.MaxReportedIssues));
+        result.Issues.Should().HaveCount(Math.Min(rowCount, Issue.MaxReportedIssues));
         result.HasMoreCellIssues.Should().Be(expectedHasMore);
         writtenRecords.Should().HaveCount(rowCount);
     }

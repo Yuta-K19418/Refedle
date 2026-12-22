@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Refedle.App.Cli.Commands.Apply;
 using Refedle.App.Cli.IO.Csv;
 using Refedle.App.Cli.IO.Factories;
 using Refedle.Engine;
@@ -40,7 +41,7 @@ public sealed class CsvRecordReaderFactoryTests : IDisposable
 
         // Act
         using CsvRecordReader reader = await factory.CreateAsync(
-            inputFile, drillDownKeyPath: null, ["id", "name"], outputSchema, new TestAppLogger(), CancellationToken.None);
+            inputFile, drillDownKeyPath: null, ["id", "name"], outputSchema, new TestAppLogger(), new IssueCollector(), CancellationToken.None);
 
         // Assert
         // Expected: say "hi"
@@ -60,7 +61,7 @@ public sealed class CsvRecordReaderFactoryTests : IDisposable
 
         // Act
         using CsvRecordReader reader = await factory.CreateAsync(
-            inputFile, drillDownKeyPath: null, ["Column1", "a"], outputSchema, new TestAppLogger(), CancellationToken.None);
+            inputFile, drillDownKeyPath: null, ["Column1", "a"], outputSchema, new TestAppLogger(), new IssueCollector(), CancellationToken.None);
 
         // Assert
         (await reader.MoveNextAsync(default)).Should().BeTrue();

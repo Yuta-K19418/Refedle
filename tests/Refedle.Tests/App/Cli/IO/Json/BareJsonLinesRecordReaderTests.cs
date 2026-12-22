@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using AwesomeAssertions;
+using Refedle.App.Cli.Commands.Apply;
 using Refedle.App.Cli.IO;
 using Refedle.App.Cli.IO.Json;
 using Refedle.Engine;
@@ -25,7 +26,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, """{"value":1.50}""");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -46,7 +47,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, """{"value":{"a":1}}""");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -67,7 +68,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, """{"value":[1,2,3]}""");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -88,7 +89,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, """{"value":"hello"}""");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -109,7 +110,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, """{"value":true}""");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -130,7 +131,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, """{"value":false}""");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -151,7 +152,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, """{"value":null}""");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -170,7 +171,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, """{"other":1}""");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -190,7 +191,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllLines(filePath, Enumerable.Range(0, lineCount).Select(i => $$"""{"id":{{i}},"value":"v{{i}}"}"""));
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) = BuildSchemas(["id", "value"]);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
 
         // Act
         List<string> rows = await DrainRowsAsync(reader);
@@ -208,7 +209,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, """{"value":1.50}""");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         reader.Dispose();
 
         // Act
@@ -230,7 +231,7 @@ public sealed class BareJsonLinesRecordReaderTests
         using RowReader rowReader = new(filePath);
         FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.NotEquals, "a")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -252,7 +253,7 @@ public sealed class BareJsonLinesRecordReaderTests
         using RowReader rowReader = new(filePath);
         FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.NotEquals, "a")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -273,7 +274,7 @@ public sealed class BareJsonLinesRecordReaderTests
         using RowReader rowReader = new(filePath);
         FilterSpec[] filters = [new(9, ComparisonType.Text, FilterOperator.Equals, "anything")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -293,7 +294,7 @@ public sealed class BareJsonLinesRecordReaderTests
         using RowReader rowReader = new(filePath);
         FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "hello")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -314,7 +315,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, "\n \t\n{\"value\":1}\n");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
 
         // Act
         bool hasObject = await reader.MoveNextAsync(default);
@@ -333,7 +334,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, "{\"value\":1}\n");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
 
         // Act
         bool[] results =
@@ -356,7 +357,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, "{\"value\":1}\n");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         using CancellationTokenSource cts = new();
         cts.Cancel();
 
@@ -376,7 +377,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, "{\"value\":1}\n");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         reader.Dispose();
 
         // Act
@@ -397,7 +398,7 @@ public sealed class BareJsonLinesRecordReaderTests
             [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes("""{"value":7}""" + "\n")]);
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
 
         // Act
         bool first = await reader.MoveNextAsync(default);
@@ -422,7 +423,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, "{\"value\":1}\n{\"value\":2}\n");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         using CancellationTokenSource cts = new();
         cts.Cancel();
 
@@ -471,7 +472,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, line + "\n{\"value\":2}\n");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
 
         // Act
         List<string> values = await DrainValuesAsync(reader);
@@ -493,7 +494,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, line + "\n");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
 
         // Act
         List<string> values = await DrainValuesAsync(reader);
@@ -515,7 +516,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, content);
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
 
         // Act
         List<string> values = await DrainValuesAsync(reader);
@@ -535,7 +536,7 @@ public sealed class BareJsonLinesRecordReaderTests
             [.. "{\"value\":1,\"other\":\""u8, 0xFF, .. "\"}\n{\"value\":2}\n"u8]);
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
 
         // Act
         List<string> values = await DrainValuesAsync(reader);
@@ -556,7 +557,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, line + "\n");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -580,7 +581,7 @@ public sealed class BareJsonLinesRecordReaderTests
         using RowReader rowReader = new(filePath);
         FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "2")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -608,7 +609,7 @@ public sealed class BareJsonLinesRecordReaderTests
         using RowReader rowReader = new(filePath);
         FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, filterValue)];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -628,7 +629,7 @@ public sealed class BareJsonLinesRecordReaderTests
         using RowReader rowReader = new(filePath);
         FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "1.5")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -647,7 +648,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, "{\"id\":1,\"value\":\"a\"}\n{\"id\":2}\n");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) = BuildSchemas(["id", "value"]);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         bool firstRow = await reader.MoveNextAsync(default);
         bool secondRow = await reader.MoveNextAsync(default);
 
@@ -670,7 +671,7 @@ public sealed class BareJsonLinesRecordReaderTests
         using RowReader rowReader = new(filePath);
         FilterSpec[] filters = [new(1, ComparisonType.Text, FilterOperator.Equals, "a")];
         (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) = BuildSchemas(["id", "value"], filters);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -692,7 +693,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, "{\"id\":1,\"value\":\"a\"}\n{\"value\":\"b\",\"id\":2}\n");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) = BuildSchemas(["id", "value"]);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
 
         // Act
         List<string> rows = await DrainRowsAsync(reader);
@@ -711,7 +712,7 @@ public sealed class BareJsonLinesRecordReaderTests
         using RowReader rowReader = new(filePath);
         FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "1")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -738,7 +739,7 @@ public sealed class BareJsonLinesRecordReaderTests
         string[] inputColumnNames = ["id", "status"];
         FilterSpec[] filters = [new(1, ComparisonType.Text, FilterOperator.Equals, "ok")];
         BatchOutputSchema outputSchema = new([new BatchOutputColumn("id", "id")], filters);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -758,7 +759,7 @@ public sealed class BareJsonLinesRecordReaderTests
         using RowReader rowReader = new(filePath);
         string[] inputColumnNames = ["a", "b", "c"];
         BatchOutputSchema outputSchema = new([new BatchOutputColumn("c", "renamed"), new BatchOutputColumn("a", "a")], []);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act — each cell's text is consumed before the next call reuses the buffer.
@@ -782,7 +783,7 @@ public sealed class BareJsonLinesRecordReaderTests
         BatchOutputSchema outputSchema = new([new BatchOutputColumn("z", "z")], []);
 
         // Act
-        Action act = () => _ = new BareJsonLinesRecordReader(rowReader, inputColumnNames, outputSchema);
+        Action act = () => _ = new BareJsonLinesRecordReader(rowReader, inputColumnNames, outputSchema, new IssueCollector());
 
         // Assert
         act.Should().Throw<UnreachableException>().WithMessage("*'z'*");
@@ -798,7 +799,7 @@ public sealed class BareJsonLinesRecordReaderTests
         using RowReader rowReader = new(filePath);
         FilterSpec[] filters = [new(-1, ComparisonType.Text, FilterOperator.Equals, "anything")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -819,7 +820,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, line + "\n");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -842,7 +843,7 @@ public sealed class BareJsonLinesRecordReaderTests
         File.WriteAllText(filePath, line + "\n");
         using RowReader rowReader = new(filePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -866,7 +867,7 @@ public sealed class BareJsonLinesRecordReaderTests
         using RowReader rowReader = new(filePath);
         FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "")];
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         await reader.MoveNextAsync(default);
 
         // Act
@@ -913,5 +914,74 @@ public sealed class BareJsonLinesRecordReaderTests
     {
         BatchOutputSchema outputSchema = new([.. columnNames.Select(name => new BatchOutputColumn(name, name))], filters);
         return (columnNames, outputSchema);
+    }
+
+    [Theory]
+    [InlineData("", RowIssue.BlankOrInvalidJsonReason)]
+    [InlineData("   ", RowIssue.BlankOrInvalidJsonReason)]
+    [InlineData("{\"id\":", RowIssue.BlankOrInvalidJsonReason)]
+    [InlineData("{\"id\":1} x", RowIssue.BlankOrInvalidJsonReason)]
+    [InlineData("[1,2", RowIssue.BlankOrInvalidJsonReason)]
+    [InlineData("[1,2]", RowIssue.NotJsonObjectReason)]
+    [InlineData("123", RowIssue.NotJsonObjectReason)]
+    public async Task MoveNextAsync_UnusableLine_RecordsItWithItsReason(string line, string reason)
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        File.WriteAllText(tempFile.Path, $"{{\"id\":1}}\n{line}\n{{\"id\":2}}\n");
+        using RowReader rowReader = new(tempFile.Path);
+        IssueCollector collector = new();
+        using BareJsonLinesRecordReader reader = new(
+            rowReader, ["id"], new BatchOutputSchema([new BatchOutputColumn("id", "id")], []), collector);
+
+        // Act
+        await reader.MoveNextAsync(default);
+        await reader.MoveNextAsync(default);
+        string secondId = reader.CurrentId;
+
+        // Assert
+        secondId.Should().Be("Line 3");
+        collector.Issues.Should().Equal(new RowIssue("Line 2", reason));
+    }
+
+    [Fact]
+    public async Task MoveNextAsync_InvalidUtf8Line_RecordsItAsNotValidJson()
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        File.WriteAllBytes(tempFile.Path, [.. "{\"id\":\""u8, 0xFF, .. "\"}\n"u8]);
+        using RowReader rowReader = new(tempFile.Path);
+        IssueCollector collector = new();
+        using BareJsonLinesRecordReader reader = new(
+            rowReader, ["id"], new BatchOutputSchema([new BatchOutputColumn("id", "id")], []), collector);
+
+        // Act
+        bool hasRow = await reader.MoveNextAsync(default);
+
+        // Assert
+        hasRow.Should().BeFalse();
+        collector.Issues.Should().Equal(new RowIssue("Line 1", RowIssue.BlankOrInvalidJsonReason));
+    }
+
+    [Theory]
+    [InlineData("{\"id\":1}\n", 0)]
+    [InlineData("{\"id\":1}\r\n", 0)]
+    [InlineData("{\"id\":1}\r\n\r\n", 1)]
+    public async Task MoveNextAsync_AtEndOfFile_CountsOnlyRealBlankLines(string content, int expectedSkipped)
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        File.WriteAllText(tempFile.Path, content);
+        using RowReader rowReader = new(tempFile.Path);
+        IssueCollector collector = new();
+        using BareJsonLinesRecordReader reader = new(
+            rowReader, ["id"], new BatchOutputSchema([new BatchOutputColumn("id", "id")], []), collector);
+
+        // Act
+        await reader.MoveNextAsync(default);
+        await reader.MoveNextAsync(default);
+
+        // Assert
+        collector.SkippedRowCount.Should().Be(expectedSkipped);
     }
 }

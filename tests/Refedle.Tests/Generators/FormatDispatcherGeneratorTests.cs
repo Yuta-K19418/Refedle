@@ -142,12 +142,17 @@ public sealed class FormatDispatcherGeneratorTests
 
         public sealed record BatchRunResult(ExitCode ExitCode);
 
+        public sealed class IssueCollector
+        {
+        }
+
         public static class RecordProcessor
         {
             public static ValueTask<BatchRunResult> ProcessAsync<TReader, TWriter>(
                 TReader reader,
                 TWriter writer,
                 IReadOnlyList<string> columns,
+                IssueCollector collector,
                 CancellationToken ct)
                 where TReader : struct, IRecordReader
                 where TWriter : struct, IRecordWriter
@@ -158,6 +163,7 @@ public sealed class FormatDispatcherGeneratorTests
     private const string FactoryInterfacesSource = """
         using System.Threading;
         using System.Threading.Tasks;
+        using Refedle.App.Cli.Commands.Apply;
         using Refedle.Engine;
         using Refedle.Engine.IO.DrillDown;
 
@@ -166,7 +172,7 @@ public sealed class FormatDispatcherGeneratorTests
         internal interface IRecordReaderFactory<TReader>
             where TReader : struct, IRecordReader
         {
-            ValueTask<TReader> CreateAsync(string inputFile, IReadOnlyList<KeyPathSegment>? drillDownKeyPath, IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema, IAppLogger logger, CancellationToken ct);
+            ValueTask<TReader> CreateAsync(string inputFile, IReadOnlyList<KeyPathSegment>? drillDownKeyPath, IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema, IAppLogger logger, IssueCollector collector, CancellationToken ct);
         }
 
         internal interface IRecordWriterFactory<TWriter>
@@ -179,6 +185,7 @@ public sealed class FormatDispatcherGeneratorTests
     private const string AllFactoriesSource = """
         using System.Threading;
         using System.Threading.Tasks;
+        using Refedle.App.Cli.Commands.Apply;
         using Refedle.App.Cli.IO.Csv;
         using Refedle.App.Cli.IO.Json;
         using Refedle.Engine;
@@ -190,14 +197,14 @@ public sealed class FormatDispatcherGeneratorTests
         [RecordReader(DataFormat.Csv)]
         internal readonly struct CsvRecordReaderFactory : IRecordReaderFactory<CsvRecordReader>
         {
-            public ValueTask<CsvRecordReader> CreateAsync(string inputFile, IReadOnlyList<KeyPathSegment>? drillDownKeyPath, IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema, IAppLogger logger, CancellationToken ct)
+            public ValueTask<CsvRecordReader> CreateAsync(string inputFile, IReadOnlyList<KeyPathSegment>? drillDownKeyPath, IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema, IAppLogger logger, IssueCollector collector, CancellationToken ct)
                 => new(new CsvRecordReader());
         }
 
         [RecordReader(DataFormat.JsonLines)]
         internal readonly struct JsonLinesRecordReaderFactory : IRecordReaderFactory<JsonLinesRecordReader>
         {
-            public ValueTask<JsonLinesRecordReader> CreateAsync(string inputFile, IReadOnlyList<KeyPathSegment>? drillDownKeyPath, IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema, IAppLogger logger, CancellationToken ct)
+            public ValueTask<JsonLinesRecordReader> CreateAsync(string inputFile, IReadOnlyList<KeyPathSegment>? drillDownKeyPath, IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema, IAppLogger logger, IssueCollector collector, CancellationToken ct)
                 => new(new JsonLinesRecordReader());
         }
 
@@ -219,6 +226,7 @@ public sealed class FormatDispatcherGeneratorTests
     private const string ReaderFactoriesOnlySource = """
         using System.Threading;
         using System.Threading.Tasks;
+        using Refedle.App.Cli.Commands.Apply;
         using Refedle.App.Cli.IO.Csv;
         using Refedle.App.Cli.IO.Json;
         using Refedle.Engine;
@@ -230,14 +238,14 @@ public sealed class FormatDispatcherGeneratorTests
         [RecordReader(DataFormat.Csv)]
         internal readonly struct CsvRecordReaderFactory : IRecordReaderFactory<CsvRecordReader>
         {
-            public ValueTask<CsvRecordReader> CreateAsync(string inputFile, IReadOnlyList<KeyPathSegment>? drillDownKeyPath, IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema, IAppLogger logger, CancellationToken ct)
+            public ValueTask<CsvRecordReader> CreateAsync(string inputFile, IReadOnlyList<KeyPathSegment>? drillDownKeyPath, IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema, IAppLogger logger, IssueCollector collector, CancellationToken ct)
                 => new(new CsvRecordReader());
         }
 
         [RecordReader(DataFormat.JsonLines)]
         internal readonly struct JsonLinesRecordReaderFactory : IRecordReaderFactory<JsonLinesRecordReader>
         {
-            public ValueTask<JsonLinesRecordReader> CreateAsync(string inputFile, IReadOnlyList<KeyPathSegment>? drillDownKeyPath, IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema, IAppLogger logger, CancellationToken ct)
+            public ValueTask<JsonLinesRecordReader> CreateAsync(string inputFile, IReadOnlyList<KeyPathSegment>? drillDownKeyPath, IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema, IAppLogger logger, IssueCollector collector, CancellationToken ct)
                 => new(new JsonLinesRecordReader());
         }
         """;
@@ -323,11 +331,12 @@ public sealed class FormatDispatcherGeneratorTests
                 IAppLogger logger,
                 CancellationToken ct)
             {
+                var collector = new IssueCollector();
                 var readerFactory = new CsvRecordReaderFactory();
-                using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, ct).ConfigureAwait(false);
+                using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);
                 var writerFactory = new CsvRecordWriterFactory();
                 await using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);
-                return await RecordProcessor.ProcessAsync<CsvRecordReader, CsvRecordWriter>(reader, writer, outputSchema.Columns, ct).ConfigureAwait(false);
+                return await RecordProcessor.ProcessAsync<CsvRecordReader, CsvRecordWriter>(reader, writer, outputSchema.Columns, collector, ct).ConfigureAwait(false);
             }
 
             private static async ValueTask<BatchRunResult> RunCsvToJsonLinesAsync(
@@ -339,11 +348,12 @@ public sealed class FormatDispatcherGeneratorTests
                 IAppLogger logger,
                 CancellationToken ct)
             {
+                var collector = new IssueCollector();
                 var readerFactory = new CsvRecordReaderFactory();
-                using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, ct).ConfigureAwait(false);
+                using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);
                 var writerFactory = new JsonLinesRecordWriterFactory();
                 await using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);
-                return await RecordProcessor.ProcessAsync<CsvRecordReader, JsonLinesRecordWriter>(reader, writer, outputSchema.Columns, ct).ConfigureAwait(false);
+                return await RecordProcessor.ProcessAsync<CsvRecordReader, JsonLinesRecordWriter>(reader, writer, outputSchema.Columns, collector, ct).ConfigureAwait(false);
             }
 
             private static async ValueTask<BatchRunResult> RunJsonLinesToCsvAsync(
@@ -355,11 +365,12 @@ public sealed class FormatDispatcherGeneratorTests
                 IAppLogger logger,
                 CancellationToken ct)
             {
+                var collector = new IssueCollector();
                 var readerFactory = new JsonLinesRecordReaderFactory();
-                using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, ct).ConfigureAwait(false);
+                using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);
                 var writerFactory = new CsvRecordWriterFactory();
                 await using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);
-                return await RecordProcessor.ProcessAsync<JsonLinesRecordReader, CsvRecordWriter>(reader, writer, outputSchema.Columns, ct).ConfigureAwait(false);
+                return await RecordProcessor.ProcessAsync<JsonLinesRecordReader, CsvRecordWriter>(reader, writer, outputSchema.Columns, collector, ct).ConfigureAwait(false);
             }
 
             private static async ValueTask<BatchRunResult> RunJsonLinesToJsonLinesAsync(
@@ -371,11 +382,12 @@ public sealed class FormatDispatcherGeneratorTests
                 IAppLogger logger,
                 CancellationToken ct)
             {
+                var collector = new IssueCollector();
                 var readerFactory = new JsonLinesRecordReaderFactory();
-                using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, ct).ConfigureAwait(false);
+                using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);
                 var writerFactory = new JsonLinesRecordWriterFactory();
                 await using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);
-                return await RecordProcessor.ProcessAsync<JsonLinesRecordReader, JsonLinesRecordWriter>(reader, writer, outputSchema.Columns, ct).ConfigureAwait(false);
+                return await RecordProcessor.ProcessAsync<JsonLinesRecordReader, JsonLinesRecordWriter>(reader, writer, outputSchema.Columns, collector, ct).ConfigureAwait(false);
             }
         }
 
@@ -423,6 +435,7 @@ public sealed class FormatDispatcherGeneratorTests
     private const string NestedGenericFactoriesSource = """
         using System.Threading;
         using System.Threading.Tasks;
+        using Refedle.App.Cli.Commands.Apply;
         using Refedle.App.Cli.IO.Csv;
         using Refedle.App.Cli.IO.Json;
         using Refedle.Engine;
@@ -434,7 +447,7 @@ public sealed class FormatDispatcherGeneratorTests
         [RecordReader(DataFormat.JsonArray)]
         internal readonly struct JsonArrayRecordReaderFactory : IRecordReaderFactory<FullAggregationRecordReader<JsonArrayBatchSourceReader>>
         {
-            public ValueTask<FullAggregationRecordReader<JsonArrayBatchSourceReader>> CreateAsync(string inputFile, IReadOnlyList<KeyPathSegment>? drillDownKeyPath, IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema, IAppLogger logger, CancellationToken ct)
+            public ValueTask<FullAggregationRecordReader<JsonArrayBatchSourceReader>> CreateAsync(string inputFile, IReadOnlyList<KeyPathSegment>? drillDownKeyPath, IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema, IAppLogger logger, IssueCollector collector, CancellationToken ct)
                 => new(new FullAggregationRecordReader<JsonArrayBatchSourceReader>());
         }
 
@@ -496,11 +509,12 @@ public sealed class FormatDispatcherGeneratorTests
                 IAppLogger logger,
                 CancellationToken ct)
             {
+                var collector = new IssueCollector();
                 var readerFactory = new JsonArrayRecordReaderFactory();
-                using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, ct).ConfigureAwait(false);
+                using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);
                 var writerFactory = new CsvRecordWriterFactory();
                 await using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);
-                return await RecordProcessor.ProcessAsync<FullAggregationRecordReader<JsonArrayBatchSourceReader>, CsvRecordWriter>(reader, writer, outputSchema.Columns, ct).ConfigureAwait(false);
+                return await RecordProcessor.ProcessAsync<FullAggregationRecordReader<JsonArrayBatchSourceReader>, CsvRecordWriter>(reader, writer, outputSchema.Columns, collector, ct).ConfigureAwait(false);
             }
         }
 

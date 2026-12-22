@@ -1,5 +1,6 @@
 using System.Text;
 using AwesomeAssertions;
+using Refedle.App.Cli.Commands.Apply;
 using Refedle.App.Cli.IO;
 using Refedle.App.Cli.IO.Json;
 using Refedle.App.Tui;
@@ -172,7 +173,7 @@ public sealed class FilterRowSelectionParityTests
         string[] inputColumnNames = ["id", "v"];
         BatchOutputSchema outputSchema = ActionApplier.BuildOutputSchema(inputColumnNames, actions).Value;
         using RowReader rowReader = new(filePath);
-        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema);
+        using BareJsonLinesRecordReader reader = new(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         return await DrainSelectedIdsAsync(reader);
     }
 
@@ -185,7 +186,7 @@ public sealed class FilterRowSelectionParityTests
         // satisfied and the guarded double dispose is a no-op.
         using RowReader rowReader = new(filePath);
         using FullAggregationRecordReader<JsonLinesBatchSourceReader> reader = new(
-            new JsonLinesBatchSourceReader(rowReader),
+            new JsonLinesBatchSourceReader(rowReader, new IssueCollector()),
             keyPath,
             inputColumnNames,
             outputSchema);

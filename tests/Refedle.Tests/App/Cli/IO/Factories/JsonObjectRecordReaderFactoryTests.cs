@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Refedle.App.Cli.Commands.Apply;
 using Refedle.App.Cli.IO.Factories;
 using Refedle.App.Cli.IO.Json;
 using Refedle.Engine;
@@ -32,7 +33,7 @@ public sealed class JsonObjectRecordReaderFactoryTests : IDisposable
         JsonObjectRecordReaderFactory factory = new();
 
         // Act
-        Func<Task<JsonObjectRecordReader>> act = async () => await factory.CreateAsync(inputFile, drillDownKeyPath: null, ["id"], BuildOutputSchema(), new TestAppLogger(), CancellationToken.None);
+        Func<Task<JsonObjectRecordReader>> act = async () => await factory.CreateAsync(inputFile, drillDownKeyPath: null, ["id"], BuildOutputSchema(), new TestAppLogger(), new IssueCollector(), CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<InvalidOperationException>();
@@ -46,7 +47,7 @@ public sealed class JsonObjectRecordReaderFactoryTests : IDisposable
         JsonObjectRecordReaderFactory factory = new();
 
         // Act
-        Func<Task<JsonObjectRecordReader>> act = async () => await factory.CreateAsync(inputFile, drillDownKeyPath: [], ["id"], BuildOutputSchema(), new TestAppLogger(), CancellationToken.None);
+        Func<Task<JsonObjectRecordReader>> act = async () => await factory.CreateAsync(inputFile, drillDownKeyPath: [], ["id"], BuildOutputSchema(), new TestAppLogger(), new IssueCollector(), CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<InvalidOperationException>();
@@ -61,7 +62,7 @@ public sealed class JsonObjectRecordReaderFactoryTests : IDisposable
         JsonObjectRecordReaderFactory factory = new();
 
         // Act
-        Func<Task<JsonObjectRecordReader>> act = async () => await factory.CreateAsync(inputFile, keyPath, ["id"], BuildOutputSchema(), new TestAppLogger(), CancellationToken.None);
+        Func<Task<JsonObjectRecordReader>> act = async () => await factory.CreateAsync(inputFile, keyPath, ["id"], BuildOutputSchema(), new TestAppLogger(), new IssueCollector(), CancellationToken.None);
 
         // Assert — the underlying resolver's error message is surfaced as-is.
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*\"missing\" was not found*");
@@ -76,7 +77,7 @@ public sealed class JsonObjectRecordReaderFactoryTests : IDisposable
         JsonObjectRecordReaderFactory factory = new();
 
         // Act
-        Func<Task<JsonObjectRecordReader>> act = async () => await factory.CreateAsync(inputFile, keyPath, ["version"], BuildOutputSchema(), new TestAppLogger(), CancellationToken.None);
+        Func<Task<JsonObjectRecordReader>> act = async () => await factory.CreateAsync(inputFile, keyPath, ["version"], BuildOutputSchema(), new TestAppLogger(), new IssueCollector(), CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("Node is not a JSON Array.");
@@ -95,7 +96,7 @@ public sealed class JsonObjectRecordReaderFactoryTests : IDisposable
 
         // Act
         using JsonObjectRecordReader reader = await factory.CreateAsync(
-            inputFile, keyPath, ["id", "item"], BuildOutputSchema("id", "item"), new TestAppLogger(), CancellationToken.None);
+            inputFile, keyPath, ["id", "item"], BuildOutputSchema("id", "item"), new TestAppLogger(), new IssueCollector(), CancellationToken.None);
 
         // Assert
         (await reader.MoveNextAsync(default)).Should().BeTrue();
@@ -116,7 +117,7 @@ public sealed class JsonObjectRecordReaderFactoryTests : IDisposable
 
         // Act
         using JsonObjectRecordReader reader = await factory.CreateAsync(
-            inputFile, keyPath, ["id", "item"], BuildOutputSchema("id", "item"), new TestAppLogger(), CancellationToken.None);
+            inputFile, keyPath, ["id", "item"], BuildOutputSchema("id", "item"), new TestAppLogger(), new IssueCollector(), CancellationToken.None);
 
         // Assert
         (await reader.MoveNextAsync(default)).Should().BeTrue();

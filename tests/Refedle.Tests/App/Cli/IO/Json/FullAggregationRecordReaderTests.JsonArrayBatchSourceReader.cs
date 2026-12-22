@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Refedle.App.Cli.Commands.Apply;
 using Refedle.App.Cli.IO;
 using Refedle.App.Cli.IO.Factories;
 using Refedle.App.Cli.IO.Json;
@@ -17,11 +18,11 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
     public void Dispose() => _tempFiles.Dispose();
 
     [Fact]
-    public async Task MoveNextAsync_IteratesEveryRowAcrossBatchBoundaryThenStops()
+    public async Task MoveNextAsync_IteratesEveryRecordAcrossBatchBoundaryThenStops()
     {
-        // Arrange — 1501 records exceed BatchSize (1000), forcing a second ReadBatch.
-        string[] records = [.. Enumerable.Range(0, 1501).Select(i => $$"""{"id":{{i}}}""")];
-        using IRecordReader reader = await BuildReaderAsync(records, KeyPath(), ["id"]);
+        // Arrange — 1501 rows exceed BatchSize (1000), forcing a second ReadBatch.
+        string[] rows = [.. Enumerable.Range(0, 1501).Select(i => $$"""{"id":{{i}}}""")];
+        using IRecordReader reader = await BuildReaderAsync(rows, KeyPath(), ["id"]);
 
         // Act
         (int count, string? lastId) = await DrainColumn0Async(reader);
@@ -32,24 +33,24 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task MoveNextAsync_DrillDownAcrossBatchBoundaries_ReturnsEveryRowOnceInOrder()
+    public async Task MoveNextAsync_DrillDownAcrossBatchBoundaries_ReturnsEveryRecordOnceInOrder()
     {
-        // Arrange — 2,500 records span three batches (1000 + 1000 + 500); each expands to two rows.
-        const int recordCount = 2_500;
-        string[] records = [.. Enumerable.Range(0, recordCount).Select(DrillDownRecord)];
-        using IRecordReader reader = await BuildReaderAsync(records, KeyPath("orders"), ["orderId", "item"]);
+        // Arrange — 2,500 rows span three batches (1000 + 1000 + 500); each expands to two records.
+        const int rowCount = 2_500;
+        string[] rows = [.. Enumerable.Range(0, rowCount).Select(DrillDownRow)];
+        using IRecordReader reader = await BuildReaderAsync(rows, KeyPath("orders"), ["orderId", "item"]);
 
         // Act
-        List<string> rows = await DrainColumnsAsync(reader, 2);
+        List<string> records = await DrainColumnsAsync(reader, 2);
 
         // Assert
-        rows.Should().Equal(ExpectedDrillDownRows(recordCount));
+        records.Should().Equal(ExpectedDrillDownRecords(rowCount));
     }
 
     [Fact]
     public async Task MoveNextAsync_AfterExhaustion_KeepsReturningFalse()
     {
-        // Arrange — a single child row: the first call consumes it and every later call returns false.
+        // Arrange — a single child record: the first call consumes it and every later call returns false.
         using FullAggregationRecordReader<JsonArrayBatchSourceReader> reader = await BuildReaderAsync(
             ["""{"orders":[{"id":1}]}"""], KeyPath("orders"), ["id"]);
 
@@ -66,21 +67,21 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task MoveNextAsync_FirstBatchYieldsNoRows_ContinuesToLaterBatches()
+    public async Task MoveNextAsync_FirstBatchYieldsNoRecords_ContinuesToLaterBatches()
     {
-        // Arrange — the first 1000 records have no "orders" key, so the reader must not stop at the empty batch.
-        string[] records =
+        // Arrange — the first 1000 rows have no "orders" key, so the reader must not stop at the empty batch.
+        string[] rows =
         [
             .. Enumerable.Range(0, 1000).Select(i => $$"""{"other":{{i}}}"""),
             """{"orders":[{"id":1},{"id":2}]}""",
         ];
-        using IRecordReader reader = await BuildReaderAsync(records, KeyPath("orders"), ["id"]);
+        using IRecordReader reader = await BuildReaderAsync(rows, KeyPath("orders"), ["id"]);
 
         // Act
-        List<string> rows = await DrainColumnsAsync(reader, 1);
+        List<string> records = await DrainColumnsAsync(reader, 1);
 
         // Assert
-        rows.Should().Equal(["1", "2"]);
+        records.Should().Equal(["1", "2"]);
     }
 
     [Fact]
@@ -101,7 +102,7 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task MoveNextAsync_WithZeroRecordArray_ReturnsFalseWithoutReadingABatch()
+    public async Task MoveNextAsync_WithZeroRowArray_ReturnsFalseWithoutReadingABatch()
     {
         // Arrange — "[]" indexes to zero rows; the reader must never call ReadBatch.
         using FullAggregationRecordReader<JsonArrayBatchSourceReader> reader = await BuildReaderAsync([], KeyPath(), ["id"]);
@@ -114,7 +115,7 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task MoveNextAsync_PathAbsentInEveryRecord_YieldsNothing()
+    public async Task MoveNextAsync_PathAbsentInEveryRow_YieldsNothing()
     {
         // Arrange
         using FullAggregationRecordReader<JsonArrayBatchSourceReader> reader = await BuildReaderAsync(["""{"other":1}""", """{"other":2}"""], KeyPath("orders"), ["id"]);
@@ -204,7 +205,7 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task EvaluateFilters_FilterColumnMissingFromRow_ReturnsFalse()
+    public async Task EvaluateFilters_FilterColumnMissingFromRecord_ReturnsFalse()
     {
         // Arrange — "v" is absent from the leaf object, so the cell has Missing presence, which the reader rejects.
         FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.NotEquals, "a")];
@@ -278,6 +279,22 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
     }
 
     // Drains the reader without a loop in the test body (testing rules forbid control flow there).
+    [Fact]
+    public async Task CurrentId_WithJsonArray_ReturnsElementAndItemNumbers()
+    {
+        // Arrange — the second element has no items, so it takes a number but yields no record.
+        using IRecordReader reader = await BuildReaderAsync(
+            ["""{"orders":[{"id":1},{"id":2}]}""", """{"other":1}""", """{"orders":[{"id":3}]}"""],
+            KeyPath("orders"),
+            ["id"]);
+
+        // Act
+        List<string> ids = await DrainSelectedRecordIdsAsync(reader);
+
+        // Assert
+        ids.Should().Equal("Element 1, item 1", "Element 1, item 2", "Element 3, item 1");
+    }
+
     // The boxed IRecordReader keeps the mutating struct's cursor state across calls.
     private static async Task<(int count, string lastColumn0)> DrainColumn0Async(IRecordReader reader)
     {
@@ -294,44 +311,44 @@ public sealed partial class FullAggregationRecordReaderTests : IDisposable
 
     private static async Task<List<string>> DrainColumnsAsync(IRecordReader reader, int columnCount)
     {
-        List<string> rows = [];
+        List<string> records = [];
         while (await reader.MoveNextAsync(default))
         {
-            rows.Add(string.Join("|", Enumerable.Range(0, columnCount)
+            records.Add(string.Join("|", Enumerable.Range(0, columnCount)
                 .Select(i => reader.GetCellData(i).Value.ToString())));
         }
 
-        return rows;
+        return records;
     }
 
-    // Two children per record whose ids encode the record, so a duplicated, dropped or reordered
-    // record or child shows up as a different sequence.
-    private static string DrillDownRecord(int i) =>
+    // Two children per row whose ids encode the row, so a duplicated, dropped or reordered
+    // row or child shows up as a different sequence.
+    private static string DrillDownRow(int i) =>
         $$"""{"id":{{i}},"orders":[{"orderId":{{i * 2}},"item":"a{{i}}"},{"orderId":{{(i * 2) + 1}},"item":"b{{i}}"}]}""";
 
-    private static IEnumerable<string> ExpectedDrillDownRows(int recordCount) =>
-        Enumerable.Range(0, recordCount).SelectMany(i => new[] { $"{i * 2}|a{i}", $"{(i * 2) + 1}|b{i}" });
+    private static IEnumerable<string> ExpectedDrillDownRecords(int rowCount) =>
+        Enumerable.Range(0, rowCount).SelectMany(i => new[] { $"{i * 2}|a{i}", $"{(i * 2) + 1}|b{i}" });
 
     private static IReadOnlyList<KeyPathSegment> KeyPath(params string[] segments)
         => [.. segments.Select(static s => new KeyPathSegment(s, KeyPathSegmentKind.Key))];
 
     private Task<FullAggregationRecordReader<JsonArrayBatchSourceReader>> BuildReaderAsync(
-        IReadOnlyList<string> records,
+        IReadOnlyList<string> rows,
         IReadOnlyList<KeyPathSegment> keyPath,
         IReadOnlyList<string> columns) =>
-        BuildReaderAsync(records, keyPath, columns, []);
+        BuildReaderAsync(rows, keyPath, columns, []);
 
     private async Task<FullAggregationRecordReader<JsonArrayBatchSourceReader>> BuildReaderAsync(
-        IReadOnlyList<string> records,
+        IReadOnlyList<string> rows,
         IReadOnlyList<KeyPathSegment> keyPath,
         IReadOnlyList<string> columns,
         IReadOnlyList<FilterSpec> filters)
     {
         string path = _tempFiles.ReservePath(".json");
-        File.WriteAllText(path, $"[{string.Join(",", records)}]");
+        File.WriteAllText(path, $"[{string.Join(",", rows)}]");
 
         BatchOutputSchema outputSchema = new([.. columns.Select(c => new BatchOutputColumn(c, c))], filters);
         return await new JsonArrayRecordReaderFactory().CreateAsync(
-            path, keyPath, columns, outputSchema, new TestAppLogger(), CancellationToken.None);
+            path, keyPath, columns, outputSchema, new TestAppLogger(), new IssueCollector(), CancellationToken.None);
     }
 }

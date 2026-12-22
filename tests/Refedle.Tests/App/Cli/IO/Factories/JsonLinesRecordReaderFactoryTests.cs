@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Refedle.App.Cli.Commands.Apply;
 using Refedle.App.Cli.IO.Factories;
 using Refedle.App.Cli.IO.Json;
 using Refedle.Engine;
@@ -33,7 +34,7 @@ public sealed class JsonLinesRecordReaderFactoryTests : IDisposable
 
         // Act
         using JsonLinesRecordReader reader = await factory.CreateAsync(
-            inputFile, drillDownKeyPath: null, ["id"], BuildOutputSchema("id"), new TestAppLogger(), CancellationToken.None);
+            inputFile, drillDownKeyPath: null, ["id"], BuildOutputSchema("id"), new TestAppLogger(), new IssueCollector(), CancellationToken.None);
 
         // Assert
         (await reader.MoveNextAsync(default)).Should().BeTrue();
@@ -44,7 +45,7 @@ public sealed class JsonLinesRecordReaderFactoryTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_WithKeyPath_ReturnsFullAggregationReaderOverDrilledDownRows()
+    public async Task CreateAsync_WithKeyPath_ReturnsFullAggregationReaderOverDrilledDownRecords()
     {
         // Arrange
         string inputFile = CreateTestFile(
@@ -55,7 +56,7 @@ public sealed class JsonLinesRecordReaderFactoryTests : IDisposable
 
         // Act
         using JsonLinesRecordReader reader = await factory.CreateAsync(
-            inputFile, keyPath, ["id", "item"], BuildOutputSchema("id", "item"), new TestAppLogger(), CancellationToken.None);
+            inputFile, keyPath, ["id", "item"], BuildOutputSchema("id", "item"), new TestAppLogger(), new IssueCollector(), CancellationToken.None);
 
         // Assert
         (await reader.MoveNextAsync(default)).Should().BeTrue();

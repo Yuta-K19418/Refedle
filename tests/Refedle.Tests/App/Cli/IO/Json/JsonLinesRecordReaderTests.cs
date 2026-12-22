@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Refedle.App.Cli.Commands.Apply;
 using Refedle.App.Cli.IO.Factories;
 using Refedle.App.Cli.IO.Json;
 using Refedle.Engine;
@@ -82,6 +83,23 @@ public sealed class JsonLinesRecordReaderTests : IDisposable
         return values;
     }
 
+    [Theory]
+    [InlineData(false, "Line 1")]
+    [InlineData(true, "Line 1, item 1")]
+    public async Task CurrentId_ForwardsToTheActiveReader(bool drillDown, string expected)
+    {
+        // Arrange
+        JsonLinesRecordReader reader = await BuildReaderAsync(drillDown, ["id"], []);
+        await reader.MoveNextAsync(default);
+
+        // Act
+        string id = reader.CurrentId;
+        reader.Dispose();
+
+        // Assert
+        id.Should().Be(expected);
+    }
+
     private async Task<JsonLinesRecordReader> BuildReaderAsync(
         bool drillDown,
         IReadOnlyList<string> columns,
@@ -101,6 +119,6 @@ public sealed class JsonLinesRecordReaderTests : IDisposable
 
         BatchOutputSchema outputSchema = new([.. columns.Select(c => new BatchOutputColumn(c, c))], filters);
         return await new JsonLinesRecordReaderFactory().CreateAsync(
-            path, keyPath, columns, outputSchema, new TestAppLogger(), CancellationToken.None);
+            path, keyPath, columns, outputSchema, new TestAppLogger(), new IssueCollector(), CancellationToken.None);
     }
 }

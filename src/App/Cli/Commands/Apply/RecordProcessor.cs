@@ -9,18 +9,15 @@ internal static class RecordProcessor
         TReader reader,
         TWriter writer,
         IReadOnlyList<BatchOutputColumn> columns,
+        IssueCollector collector,
         CancellationToken ct)
         where TReader : struct, IRecordReader
         where TWriter : struct, IRecordWriter
     {
         await writer.WriteHeaderAsync(ct).ConfigureAwait(false);
 
-        CellIssueCollector issues = new();
-        int rowNumber = 0;
-
         while (await reader.MoveNextAsync(ct).ConfigureAwait(false))
         {
-            rowNumber++;
             ct.ThrowIfCancellationRequested();
 
             if (!reader.EvaluateFilters())
@@ -35,7 +32,7 @@ internal static class RecordProcessor
                 BatchOutputColumn column = columns[i];
                 CellData cell = reader.GetCellData(i);
                 ResolvedCellData resolvedCell = CellResolver.ResolveCell(column.Transform, cell);
-                AddIssueIfAny(issues, rowNumber, column.SourceName, resolvedCell);
+                AddIssueIfAny(collector, in reader, column.SourceName, resolvedCell);
                 writer.WriteCellData(i, resolvedCell.Cell);
             }
 
@@ -44,17 +41,20 @@ internal static class RecordProcessor
 
         await writer.WriteFooterAsync(ct).ConfigureAwait(false);
         await writer.FlushAsync(ct).ConfigureAwait(false);
-        return new BatchRunResult(ExitCode.Success, issues.Issues, issues.HasMore);
+        return new BatchRunResult(ExitCode.Success, collector.Issues, collector.HasMoreCellIssues, collector.SkippedRowCount);
     }
 
-    private static void AddIssueIfAny(
-        CellIssueCollector issues, int rowNumber, string sourceName, ResolvedCellData resolvedCell)
+    // Takes the reader, not its CurrentId, because the ID string is built on each read.
+    private static void AddIssueIfAny<TReader>(
+        IssueCollector collector, in TReader reader, string sourceName, ResolvedCellData resolvedCell)
+        where TReader : struct, IRecordReader
     {
-        if (!resolvedCell.HasIssue)
+        if (!resolvedCell.HasIssue || !collector.TryReserveCellIssue())
         {
             return;
         }
 
-        issues.Add(rowNumber, sourceName, resolvedCell.Cell.Value, resolvedCell.Reason);
+        collector.AddCellIssue(new CellIssue(
+            reader.CurrentId, sourceName, resolvedCell.Cell.Value.ToString(), resolvedCell.Reason));
     }
 }

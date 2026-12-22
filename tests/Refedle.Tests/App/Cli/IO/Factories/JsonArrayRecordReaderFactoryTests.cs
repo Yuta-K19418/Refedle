@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Refedle.App.Cli.Commands.Apply;
 using Refedle.App.Cli.IO.Factories;
 using Refedle.App.Cli.IO.Json;
 using Refedle.Engine;
@@ -33,22 +34,22 @@ public sealed class JsonArrayRecordReaderFactoryTests : IDisposable
 
         // Act
         Func<Task<FullAggregationRecordReader<JsonArrayBatchSourceReader>>> act = async () => await factory.CreateAsync(
-            inputFile, drillDownKeyPath: null, ["id"], BuildOutputSchema("id"), new TestAppLogger(), CancellationToken.None);
+            inputFile, drillDownKeyPath: null, ["id"], BuildOutputSchema("id"), new TestAppLogger(), new IssueCollector(), CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]
-    public async Task CreateAsync_WithEmptyKeyPath_ReturnsReaderOverWholeRecords()
+    public async Task CreateAsync_WithEmptyKeyPath_ReturnsReaderOverWholeRows()
     {
-        // Arrange — an empty path is valid: each top-level record is itself the leaf row.
+        // Arrange — an empty path is valid: each top-level row is itself the leaf record.
         string inputFile = CreateTestFile("input.json", """[{"id":1},{"id":2}]""");
         JsonArrayRecordReaderFactory factory = new();
 
         // Act
         using FullAggregationRecordReader<JsonArrayBatchSourceReader> reader = await factory.CreateAsync(
-            inputFile, drillDownKeyPath: [], ["id"], BuildOutputSchema("id"), new TestAppLogger(), CancellationToken.None);
+            inputFile, drillDownKeyPath: [], ["id"], BuildOutputSchema("id"), new TestAppLogger(), new IssueCollector(), CancellationToken.None);
 
         // Assert
         (await reader.MoveNextAsync(default)).Should().BeTrue();
@@ -59,7 +60,7 @@ public sealed class JsonArrayRecordReaderFactoryTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_WithValidKeyPath_ReturnsReaderOverDrilledDownRows()
+    public async Task CreateAsync_WithValidKeyPath_ReturnsReaderOverDrilledDownRecords()
     {
         // Arrange
         string inputFile = CreateTestFile(
@@ -69,7 +70,7 @@ public sealed class JsonArrayRecordReaderFactoryTests : IDisposable
 
         // Act
         using FullAggregationRecordReader<JsonArrayBatchSourceReader> reader = await factory.CreateAsync(
-            inputFile, keyPath, ["id", "item"], BuildOutputSchema("id", "item"), new TestAppLogger(), CancellationToken.None);
+            inputFile, keyPath, ["id", "item"], BuildOutputSchema("id", "item"), new TestAppLogger(), new IssueCollector(), CancellationToken.None);
 
         // Assert
         (await reader.MoveNextAsync(default)).Should().BeTrue();
@@ -81,17 +82,17 @@ public sealed class JsonArrayRecordReaderFactoryTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_WithPathAbsentInEveryRecord_ReturnsReaderThatYieldsNoRows()
+    public async Task CreateAsync_WithPathAbsentInEveryRow_ReturnsReaderThatYieldsNoRecords()
     {
         // Arrange — the factory does no schema resolution, so a non-matching path is not an error;
-        // the traverser simply skips every record and the reader yields nothing.
+        // the traverser simply skips every row and the reader yields nothing.
         string inputFile = CreateTestFile("input.json", """[{"other":1},{"other":2}]""");
         KeyPathSegment[] keyPath = [new("orders", KeyPathSegmentKind.Key)];
         JsonArrayRecordReaderFactory factory = new();
 
         // Act
         using FullAggregationRecordReader<JsonArrayBatchSourceReader> reader = await factory.CreateAsync(
-            inputFile, keyPath, ["id"], BuildOutputSchema("id"), new TestAppLogger(), CancellationToken.None);
+            inputFile, keyPath, ["id"], BuildOutputSchema("id"), new TestAppLogger(), new IssueCollector(), CancellationToken.None);
 
         // Assert
         (await reader.MoveNextAsync(default)).Should().BeFalse();

@@ -1,3 +1,4 @@
+using Refedle.App.Cli.Commands.Apply;
 using Refedle.App.Cli.IO.Json;
 using Refedle.Engine;
 using Refedle.Engine.IO.DrillDown;
@@ -19,6 +20,7 @@ internal readonly struct JsonLinesRecordReaderFactory : IRecordReaderFactory<Jso
         IReadOnlyList<string> inputColumnNames,
         BatchOutputSchema outputSchema,
         IAppLogger logger,
+        IssueCollector collector,
         CancellationToken ct)
     {
         if (drillDownKeyPath is null)
@@ -27,11 +29,11 @@ internal readonly struct JsonLinesRecordReaderFactory : IRecordReaderFactory<Jso
             // cannot open on an empty file) is always constructible on either arm.
             RowReader bareRowReader = new(inputFile);
             return new(new JsonLinesRecordReader(
-                new BareJsonLinesRecordReader(bareRowReader, inputColumnNames, outputSchema)));
+                new BareJsonLinesRecordReader(bareRowReader, inputColumnNames, outputSchema, collector)));
         }
 
         return new(new JsonLinesRecordReader(
             new FullAggregationRecordReader<JsonLinesBatchSourceReader>(
-                new JsonLinesBatchSourceReader(new RowReader(inputFile)), drillDownKeyPath, inputColumnNames, outputSchema)));
+                new JsonLinesBatchSourceReader(new RowReader(inputFile), collector), drillDownKeyPath, inputColumnNames, outputSchema)));
     }
 }

@@ -41,6 +41,27 @@ public sealed class JsonObjectRecordReaderTests
     }
 
     [Fact]
+    public async Task CurrentId_ReturnsTheOneBasedItemNumber()
+    {
+        // Arrange
+        JsonRawBytes[] rows = [Row("""{"value":"a"}"""), Row("""{"value":"b"}""")];
+        (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
+        JsonObjectRecordReader reader = new(rows, inputColumnNames, outputSchema);
+
+        // Act
+        await reader.MoveNextAsync(default);
+        string first = reader.CurrentId;
+        await reader.MoveNextAsync(default);
+        string second = reader.CurrentId;
+
+        reader.Dispose();
+
+        // Assert
+        first.Should().Be("Item 1");
+        second.Should().Be("Item 2");
+    }
+
+    [Fact]
     public async Task MoveNextAsync_AfterDispose_ThrowsObjectDisposedException()
     {
         // Arrange

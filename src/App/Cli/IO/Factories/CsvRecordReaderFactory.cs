@@ -1,4 +1,5 @@
 using nietras.SeparatedValues;
+using Refedle.App.Cli.Commands.Apply;
 using Refedle.App.Cli.IO.Csv;
 using Refedle.Engine;
 using Refedle.Engine.IO.Csv;
@@ -16,6 +17,7 @@ internal readonly struct CsvRecordReaderFactory : IRecordReaderFactory<CsvRecord
         IReadOnlyList<string> inputColumnNames,
         BatchOutputSchema outputSchema,
         IAppLogger logger,
+        IssueCollector collector,
         CancellationToken ct)
     {
         SepReader sepReader = await CsvSep.FromFileAsync(inputFile, cancellationToken: ct).ConfigureAwait(false);
