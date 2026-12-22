@@ -10,6 +10,7 @@ All development guidelines have been organized into `.claude/rules/` for better 
 - **Safety & Nullability**: See [.claude/rules/safety-and-nullability.md](.claude/rules/safety-and-nullability.md)
 - **Performance & Native AOT**: See [.claude/rules/performance-and-aot.md](.claude/rules/performance-and-aot.md)
 - **TUI Layer Dependencies**: See [.claude/rules/tui-layer-dependencies.md](.claude/rules/tui-layer-dependencies.md)
+- **CLI Terminology**: See [.claude/rules/cli-terminology.md](.claude/rules/cli-terminology.md)
 - **Testing (shared)**: See [.claude/rules/testing.md](.claude/rules/testing.md)
 - **Unit Testing**: See [.claude/rules/unit-testing.md](.claude/rules/unit-testing.md)
 - **TUI Test Layers**: See [.claude/rules/tui-test-layers.md](.claude/rules/tui-test-layers.md)
