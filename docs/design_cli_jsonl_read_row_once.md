@@ -1,5 +1,7 @@
 # Design: Reading CLI JSON Lines Rows Once
 
+This design was revised in [design_cli_jsonl_match_only_used_columns.md](design_cli_jsonl_match_only_used_columns.md).
+
 ## Context
 The CLI JSON Lines reader (`BareJsonLinesRecordReader`) searches for the target key from the start of the row every time it reads a value, both for values compared by filters and for values to output. As a result, it re-reads the same row as many times as there are filters and output columns.
 
