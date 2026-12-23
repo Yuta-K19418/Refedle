@@ -1,5 +1,6 @@
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Jobs;
+using Refedle.App.Cli.Commands.Apply;
 using Refedle.App.Cli.IO.Json;
 using Refedle.Engine;
 using Refedle.Engine.IO.JsonLines;
@@ -38,7 +39,7 @@ public class JsonLinesRecordReaderBenchmarks
 
         RowReader rowReader = new(_tempFilePath);
         (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas();
-        _reader = new BareJsonLinesRecordReader(rowReader, inputColumnNames, outputSchema);
+        _reader = new BareJsonLinesRecordReader(rowReader, inputColumnNames, outputSchema, new IssueCollector());
         _ = _reader.MoveNextAsync(default).AsTask().GetAwaiter().GetResult();
 
         _ = _reader.GetCellData(0).Value.Length;

@@ -1,22 +1,25 @@
 namespace Refedle.App.Cli.IO.Json;
 
 /// <summary>
-/// Collects up to a requested number of records from a forward-only enumerator, so the batch
+/// Collects up to a requested number of rows from a forward-only enumerator, so the batch
 /// sources share one continue-where-you-left-off implementation.
 /// </summary>
 internal static class EnumeratorBatchReader
 {
-    public static IReadOnlyList<JsonRawBytes> ReadNext(IEnumerator<JsonRawBytes> records, int fetch)
+    public static NumberedRows ReadNext(IEnumerator<NumberedRow> rows, int fetch)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(fetch);
 
         List<JsonRawBytes> batch = [];
         batch.EnsureCapacity(fetch);
-        while (batch.Count < fetch && records.MoveNext())
+        List<long> numbers = [];
+        numbers.EnsureCapacity(fetch);
+        while (batch.Count < fetch && rows.MoveNext())
         {
-            batch.Add(records.Current);
+            batch.Add(rows.Current.Bytes);
+            numbers.Add(rows.Current.Number);
         }
 
-        return batch;
+        return new NumberedRows(batch, numbers);
     }
 }

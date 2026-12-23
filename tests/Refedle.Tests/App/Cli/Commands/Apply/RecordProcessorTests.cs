@@ -50,7 +50,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -90,7 +90,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -125,7 +125,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -160,7 +160,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -192,7 +192,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _twoColumns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _twoColumns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -221,7 +221,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _oneColumn, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _oneColumn, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -252,7 +252,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -288,7 +288,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        Func<Task> act = async () => await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, cts.Token);
+        Func<Task> act = async () => await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, new IssueCollector(), cts.Token);
         OperationCanceledException exception = (await act.Should().ThrowExactlyAsync<OperationCanceledException>()).Which;
 
         // Assert
@@ -322,7 +322,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        Func<Task> act = async () => await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, cts.Token);
+        Func<Task> act = async () => await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, new IssueCollector(), cts.Token);
         OperationCanceledException exception = (await act.Should().ThrowExactlyAsync<OperationCanceledException>()).Which;
 
         // Assert
@@ -357,7 +357,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -385,7 +385,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -422,7 +422,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -457,7 +457,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -495,7 +495,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -525,7 +525,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -552,7 +552,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -588,7 +588,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -618,7 +618,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -650,7 +650,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -683,7 +683,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -712,7 +712,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -743,7 +743,7 @@ public sealed partial class RecordProcessorTests
         );
 
         // Act
-        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, default);
+        BatchRunResult result = await RecordProcessor.ProcessAsync(reader, writer, columns, new IssueCollector(), default);
 
         // Assert
         result.ExitCode.Should().Be(ExitCode.Success);
@@ -773,7 +773,7 @@ public sealed partial class RecordProcessorTests
             flushCallback: () => events.Add("flush"));
 
         // Act
-        await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, default);
+        await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, new IssueCollector(), default);
 
         // Assert
         events.Should().Equal(["header", "record", "record", "footer", "flush"]);
@@ -792,7 +792,7 @@ public sealed partial class RecordProcessorTests
             flushCallback: () => events.Add("flush"));
 
         // Act
-        await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, default);
+        await RecordProcessor.ProcessAsync(reader, writer, _threeColumns, new IssueCollector(), default);
 
         // Assert
         events.Should().Equal(["header", "footer", "flush"]);

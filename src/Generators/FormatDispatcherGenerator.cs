@@ -234,9 +234,10 @@ public class FormatDispatcherGenerator : IIncrementalGenerator
                 sb.AppendLine("        CancellationToken ct)");
                 sb.AppendLine("    {");
 
+                sb.AppendLine("        var collector = new IssueCollector();");
                 sb.AppendLine($"        var readerFactory = new {reader.FactoryTypeName}();");
                 sb.AppendLine(
-                    $"        using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, ct).ConfigureAwait(false);"
+                    $"        using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);"
                 );
 
                 sb.AppendLine($"        var writerFactory = new {writer.FactoryTypeName}();");
@@ -245,7 +246,7 @@ public class FormatDispatcherGenerator : IIncrementalGenerator
                 );
 
                 sb.AppendLine(
-                    $"        return await RecordProcessor.ProcessAsync<{reader.CreatedTypeName}, {writer.CreatedTypeName}>(reader, writer, outputSchema.Columns, ct).ConfigureAwait(false);"
+                    $"        return await RecordProcessor.ProcessAsync<{reader.CreatedTypeName}, {writer.CreatedTypeName}>(reader, writer, outputSchema.Columns, collector, ct).ConfigureAwait(false);"
                 );
                 sb.AppendLine("    }");
             }

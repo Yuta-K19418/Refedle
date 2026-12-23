@@ -21,7 +21,7 @@ public sealed class JsonArrayBatchSourceReaderTests : IDisposable
         using JsonArrayBatchSourceReader source = new(reader);
 
         // Act
-        IReadOnlyList<JsonRawBytes> batch = source.ReadNextBatch(3, CancellationToken.None);
+        IReadOnlyList<JsonRawBytes> batch = source.ReadNextBatch(3, CancellationToken.None).RowBytes;
 
         // Assert
         batch.Select(b => Encoding.UTF8.GetString(b.Span))
@@ -29,7 +29,7 @@ public sealed class JsonArrayBatchSourceReaderTests : IDisposable
     }
 
     [Fact]
-    public void ReadNextBatch_WithUtf8Bom_FirstRecordExcludesTheBom()
+    public void ReadNextBatch_WithUtf8Bom_FirstRowExcludesTheBom()
     {
         // Arrange — a UTF-8 BOM prefixes the root array and must not appear in the first element's bytes.
         string path = _tempFiles.ReservePath(".json");
@@ -38,7 +38,7 @@ public sealed class JsonArrayBatchSourceReaderTests : IDisposable
         using JsonArrayBatchSourceReader source = new(reader);
 
         // Act
-        IReadOnlyList<JsonRawBytes> batch = source.ReadNextBatch(2, CancellationToken.None);
+        IReadOnlyList<JsonRawBytes> batch = source.ReadNextBatch(2, CancellationToken.None).RowBytes;
 
         // Assert
         batch.Select(b => Encoding.UTF8.GetString(b.Span))
@@ -67,7 +67,7 @@ public sealed class JsonArrayBatchSourceReaderTests : IDisposable
     }
 
     [Fact]
-    public void ReadNextBatch_FetchZero_ReturnsEmptyWithoutConsumingRecords()
+    public void ReadNextBatch_FetchZero_ReturnsEmptyWithoutConsumingRows()
     {
         // Arrange
         string path = CreateFile("""[{"id":1}]""");
@@ -75,7 +75,7 @@ public sealed class JsonArrayBatchSourceReaderTests : IDisposable
         using JsonArrayBatchSourceReader source = new(reader);
 
         // Act
-        IReadOnlyList<JsonRawBytes> empty = source.ReadNextBatch(0, CancellationToken.None);
+        IReadOnlyList<JsonRawBytes> empty = source.ReadNextBatch(0, CancellationToken.None).RowBytes;
         List<string> next = ReadStrings(source, 1);
 
         // Assert
@@ -132,7 +132,7 @@ public sealed class JsonArrayBatchSourceReaderTests : IDisposable
     }
 
     private static List<string> ReadStrings(JsonArrayBatchSourceReader source, int fetch) =>
-        [.. source.ReadNextBatch(fetch, CancellationToken.None).Select(b => Encoding.UTF8.GetString(b.Span))];
+        [.. source.ReadNextBatch(fetch, CancellationToken.None).RowBytes.Select(b => Encoding.UTF8.GetString(b.Span))];
 
     private string CreateFile(string content)
     {

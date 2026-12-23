@@ -50,6 +50,8 @@ public sealed partial class RecordProcessorTests
             return ValueTask.FromResult(hasNext);
         }
 
+        public readonly string CurrentId => $"Row {_currentIndex + 1}";
+
         public readonly bool EvaluateFilters()
         {
             if (Filters.Count == 0)

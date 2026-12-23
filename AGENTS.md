@@ -11,6 +11,7 @@ Read each matching rule file in full before starting work. If multiple rules mat
 - `.claude/rules/csharp-standards.md` (`src/**/*.cs`) - Read when changing or reviewing C# source files under `src/`.
 - `.claude/rules/performance-and-aot.md` (`src/**/*.cs`) - Read when changing or reviewing C# source files under `src/`.
 - `.claude/rules/safety-and-nullability.md` (`src/**/*.cs`) - Read when changing or reviewing C# source files under `src/`.
+- `.claude/rules/cli-terminology.md` (`src/App/Cli/**/*.cs`, `tests/Refedle.Tests/App/Cli/**/*.cs`) - Read when changing or reviewing the CLI or its unit tests.
 
 ## Test Rules
 - `.claude/rules/testing.md` (`tests/**/*.cs`) - Read when changing or reviewing C# test files.

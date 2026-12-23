@@ -6,7 +6,7 @@ using Refedle.App.Cli.Parsing;
 
 namespace Refedle.Tests.App.Cli.Commands.Apply;
 
-// End-of-run cell-issue warning coverage: issues collected by the pipeline are reported once,
+// End-of-run warning coverage: issues collected by the pipeline are reported once,
 // only after a successful run has published its output.
 public sealed partial class RunnerTests
 {
@@ -20,7 +20,7 @@ public sealed partial class RunnerTests
         Arguments args = new() { InputFile = inputFile, RecipeFile = recipeFile, OutputFile = outputFile };
         TestAppLogger logger = new();
         TestFormatDispatcher dispatcher = new(
-            cellIssues: [new CellIssue(3, "age", "twenty", "not recognized as a timestamp")]);
+            issues: [new CellIssue("Row 3", "age", "twenty", "not recognized as a timestamp")]);
 
         // Act
         ExitCode exitCode = await Runner.RunAsync(args, logger, dispatcher, new TempOutputPathProvider(), new TestStatusReporter());
@@ -64,21 +64,21 @@ public sealed partial class RunnerTests
         string outputFile = Path.Combine(_testDir, "output.csv");
         Arguments args = new() { InputFile = inputFile, RecipeFile = recipeFile, OutputFile = outputFile };
         TestAppLogger logger = new();
-        CellIssue[] issues = [.. Enumerable.Range(1, CellIssue.MaxReportedIssues).Select(rowNumber => new CellIssue(rowNumber, "age", $"bad{rowNumber}", "not recognized as a timestamp"))];
-        TestFormatDispatcher dispatcher = new(cellIssues: issues, hasMoreCellIssues: true);
+        CellIssue[] issues = [.. Enumerable.Range(1, Issue.MaxReportedIssues).Select(rowNumber => new CellIssue($"Row {rowNumber}", "age", $"bad{rowNumber}", "not recognized as a timestamp"))];
+        TestFormatDispatcher dispatcher = new(issues: issues, hasMoreCellIssues: true);
 
         // Act
         ExitCode exitCode = await Runner.RunAsync(args, logger, dispatcher, new TempOutputPathProvider(), new TestStatusReporter());
 
         // Assert — header, the capped entries in row order, then the closing indicator.
         exitCode.Should().Be(ExitCode.Success);
-        logger.Warnings.Should().HaveCount(CellIssue.MaxReportedIssues + 2);
+        logger.Warnings.Should().HaveCount(Issue.MaxReportedIssues + 2);
         logger.Warnings[0].Should().Be("Some source cells could not be processed as specified:");
         logger.Warnings[1].Should().Be("Row 1, column \"age\": not recognized as a timestamp (\"bad1\")");
-        logger.Warnings[CellIssue.MaxReportedIssues].Should().Be(
-            $"Row {CellIssue.MaxReportedIssues}, column \"age\": not recognized as a timestamp (\"bad{CellIssue.MaxReportedIssues}\")");
+        logger.Warnings[Issue.MaxReportedIssues].Should().Be(
+            $"Row {Issue.MaxReportedIssues}, column \"age\": not recognized as a timestamp (\"bad{Issue.MaxReportedIssues}\")");
         logger.Warnings[^1].Should().Be(
-            $"More than {CellIssue.MaxReportedIssues} source cells could not be processed; only the first {CellIssue.MaxReportedIssues} are listed.");
+            $"More than {Issue.MaxReportedIssues} source cells could not be processed; only the first {Issue.MaxReportedIssues} are listed.");
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed partial class RunnerTests
         Arguments args = new() { InputFile = inputFile, RecipeFile = recipeFile, OutputFile = outputFile };
         OutputCheckingLogger logger = new(outputFile);
         TestFormatDispatcher dispatcher = new(
-            cellIssues: [new CellIssue(3, "age", "twenty", "not recognized as a timestamp")]);
+            issues: [new CellIssue("Row 3", "age", "twenty", "not recognized as a timestamp")]);
 
         // Act
         ExitCode exitCode = await Runner.RunAsync(args, logger, dispatcher, new TempOutputPathProvider(), new TestStatusReporter());
@@ -115,7 +115,7 @@ public sealed partial class RunnerTests
         TestAppLogger logger = new();
         TestFormatDispatcher dispatcher = new(
             result: ExitCode.Failure,
-            cellIssues: [new CellIssue(1, "age", "twenty", "not recognized as a timestamp")]);
+            issues: [new CellIssue("Row 1", "age", "twenty", "not recognized as a timestamp")]);
 
         // Act
         ExitCode exitCode = await Runner.RunAsync(args, logger, dispatcher, new TempOutputPathProvider(), new TestStatusReporter());
@@ -177,7 +177,10 @@ public sealed partial class RunnerTests
 
         // Assert
         exitCode.Should().Be(ExitCode.Success);
-        logger.Warnings.Should().BeEmpty();
+        logger.Warnings.Should().Equal(
+            "Some JSON Lines rows were skipped:",
+            "Line 2: skipped because it is blank or not valid JSON",
+            "Skipped 1 row in total.");
         string[] outputLines = await File.ReadAllLinesAsync(outputFile);
         outputLines.Should().Equal(["""{"date":"2024/03/15"}"""]);
     }
@@ -202,7 +205,10 @@ public sealed partial class RunnerTests
 
         // Assert
         exitCode.Should().Be(ExitCode.Success);
-        logger.Warnings.Should().BeEmpty();
+        logger.Warnings.Should().Equal(
+            "Some JSON Lines rows were skipped:",
+            "Line 2: skipped because it is blank or not valid JSON",
+            "Skipped 1 row in total.");
         logger.Errors.Should().BeEmpty();
         string[] outputLines = await File.ReadAllLinesAsync(outputFile);
         outputLines.Should().Equal(["""{"date":"N/A"}"""]);
@@ -229,10 +235,47 @@ public sealed partial class RunnerTests
 
         // Assert
         exitCode.Should().Be(ExitCode.Success);
-        logger.Warnings.Should().BeEmpty();
+        logger.Warnings.Should().Equal(
+            "Some JSON Lines rows were skipped:",
+            "Line 2: skipped because it is blank or not valid JSON",
+            "Skipped 1 row in total.");
         logger.Errors.Should().BeEmpty();
         string[] outputLines = await File.ReadAllLinesAsync(outputFile);
         outputLines.Should().Equal(["""{"age":35,"other":1}"""]);
+    }
+
+    [Theory]
+    [InlineData("", "Line 2, column \"date\":")]
+    [InlineData("\ndrillDownKeyPath:\n  - key: \"items\"", "Line 2, item 1, column \"date\":")]
+    public async Task RunAsync_JsonLinesWithSkippedRowsAndBadCells_WarnsBothAndSucceeds(
+        string drillDownSection, string expectedCellPrefix)
+    {
+        // Arrange — the same file feeds both read paths; Full Aggregation reads it twice.
+        const string content = """
+
+            {"date":"bad","items":[{"date":"bad"}]}
+            {"date":
+            """;
+        string recipeYaml = "name: Format date\nactions:\n  - type: FormatTimestamp\n    columnName: date\n    targetFormat: yyyy/MM/dd"
+            + drillDownSection;
+        string inputFile = CreateTestFile("input.jsonl", content + "\n");
+        string recipeFile = CreateTestFile("recipe.yaml", recipeYaml);
+        string outputFile = Path.Combine(_testDir, "output.jsonl");
+        Arguments args = new() { InputFile = inputFile, RecipeFile = recipeFile, OutputFile = outputFile };
+        TestAppLogger logger = new();
+
+        // Act
+        ExitCode exitCode = await Runner.RunAsync(args, logger, new GeneratedFormatDispatcher(), new TempOutputPathProvider(), new TestStatusReporter());
+
+        // Assert
+        exitCode.Should().Be(ExitCode.Success);
+        logger.Warnings.Should().HaveCount(6);
+        logger.Warnings.Take(4).Should().Equal(
+            "Some JSON Lines rows were skipped:",
+            "Line 1: skipped because it is blank or not valid JSON",
+            "Line 3: skipped because it is blank or not valid JSON",
+            "Skipped 2 rows in total.");
+        logger.Warnings[5].Should().StartWith(expectedCellPrefix);
     }
 
     /// <summary>

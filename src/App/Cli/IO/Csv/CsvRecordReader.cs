@@ -1,3 +1,4 @@
+using System.Globalization;
 using nietras.SeparatedValues;
 using Refedle.Engine;
 using Refedle.Engine.Filtering;
@@ -51,6 +52,16 @@ internal struct CsvRecordReader : IRecordReader
         }
 
         return _reader.MoveNextAsync(ct);
+    }
+
+    // Sep counts the header as row 0, so its row index is the 1-based data row number.
+    public readonly string CurrentId
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return string.Create(CultureInfo.InvariantCulture, $"Row {_reader?.Current.RowIndex}");
+        }
     }
 
     public readonly void ThrowIfDisposed()

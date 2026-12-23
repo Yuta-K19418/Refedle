@@ -94,7 +94,7 @@ public class ApplyInputReadBenchmarks
 
         long count = await ReadAllAsync(
             new JsonLinesRecordReaderFactory().CreateAsync(
-                _jsonLinesPath, null, columnNames, _bareSchema, NullAppLogger.Instance, CancellationToken.None)).ConfigureAwait(false);
+                _jsonLinesPath, null, columnNames, _bareSchema, NullAppLogger.Instance, new IssueCollector(), CancellationToken.None)).ConfigureAwait(false);
         VerifyCount(count, RowCount);
         return count;
     }
@@ -108,7 +108,7 @@ public class ApplyInputReadBenchmarks
 
         long count = await ReadAllAsync(
             new JsonLinesRecordReaderFactory().CreateAsync(
-                _jsonLinesDrillDownPath, _ordersKeyPath, columnNames, _drillDownSchema, NullAppLogger.Instance, CancellationToken.None)).ConfigureAwait(false);
+                _jsonLinesDrillDownPath, _ordersKeyPath, columnNames, _drillDownSchema, NullAppLogger.Instance, new IssueCollector(), CancellationToken.None)).ConfigureAwait(false);
         VerifyCount(count, ExpectedDrillDownCount);
         return count;
     }
@@ -122,7 +122,7 @@ public class ApplyInputReadBenchmarks
 
         long count = await ReadAllAsync(
             new JsonArrayRecordReaderFactory().CreateAsync(
-                _jsonArrayPath, _ordersKeyPath, columnNames, _drillDownSchema, NullAppLogger.Instance, CancellationToken.None)).ConfigureAwait(false);
+                _jsonArrayPath, _ordersKeyPath, columnNames, _drillDownSchema, NullAppLogger.Instance, new IssueCollector(), CancellationToken.None)).ConfigureAwait(false);
         VerifyCount(count, ExpectedDrillDownCount);
         return count;
     }

@@ -6,6 +6,12 @@ internal interface IRecordReader : IDisposable
     bool EvaluateFilters();
 
     /// <summary>
+    /// Gets where in the input the current row comes from, as shown in warnings. The string is
+    /// built on each read, so read it only when it is needed.
+    /// </summary>
+    string CurrentId { get; }
+
+    /// <summary>
     /// Gets the cell data at the specified output column index for the current row.
     /// </summary>
     /// <remarks>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Refedle.Engine;
 using Refedle.Engine.Filtering;
@@ -60,6 +61,15 @@ internal struct JsonObjectRecordReader : IRecordReader
 
         _currentRowBytes = _rows[_rowIndex];
         return new ValueTask<bool>(true);
+    }
+
+    public readonly string CurrentId
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return string.Create(CultureInfo.InvariantCulture, $"Item {_rowIndex + 1}");
+        }
     }
 
     public readonly bool EvaluateFilters()

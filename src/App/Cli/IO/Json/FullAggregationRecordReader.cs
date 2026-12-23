@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Refedle.Engine;
 using Refedle.Engine.Filtering;
@@ -7,15 +8,18 @@ using Refedle.Engine.IO.Json;
 
 namespace Refedle.App.Cli.IO.Json;
 
+// Suppressed per line: a GlobalSuppressions entry for the type would also hide its other MA0240 diagnostics.
+#pragma warning disable MA0240
 /// <summary>
 /// Full Aggregation DrillDown record reader: streams the input through
 /// <typeparamref name="TBatchSourceReader"/> in bounded batches, extracting each batch's
-/// DrillDown rows via <see cref="FullAggregationRowExtractor.ExtractRows"/> and yielding them
-/// one at a time — rows are never all held at once, unlike the TUI's FullAggregationScanner
+/// DrillDown records via <see cref="FullAggregationRowExtractor.ExtractRows"/> and yielding them
+/// one at a time — records are never all held at once, unlike the TUI's FullAggregationScanner
 /// (ADR-3). Generic over the batch source so JSON Lines DrillDown (Phase 6) reuses this logic
 /// without struct inheritance or boxing.
 /// </summary>
-internal struct FullAggregationRecordReader<TBatchSourceReader> : IRecordReader
+internal partial struct FullAggregationRecordReader<TBatchSourceReader> : IRecordReader
+#pragma warning restore MA0240
     where TBatchSourceReader : struct, IBatchSourceReader
 {
     private const int BatchSize = 1000;
@@ -25,9 +29,7 @@ internal struct FullAggregationRecordReader<TBatchSourceReader> : IRecordReader
     private readonly Memory<byte>[] _columnNameUtf8Bytes;
     private readonly Dictionary<int, ReadOnlyMemory<byte>> _filterIndexToNameBytes;
     private readonly IReadOnlyList<FilterSpec> _filters;
-    private IReadOnlyList<FocusedTableRow> _currentRows;
-    private int _rowIndex;
-    private JsonRawBytes _currentRowBytes;
+    private RecordBatch _recordBatch;
     private bool _disposed;
     private readonly PooledValueBuffer _valueBuffer;
 
@@ -51,9 +53,7 @@ internal struct FullAggregationRecordReader<TBatchSourceReader> : IRecordReader
 
         _filters = outputSchema.Filters;
 
-        _currentRows = [];
-        _rowIndex = -1;
-        _currentRowBytes = default;
+        _recordBatch = new RecordBatch([], []);
         _disposed = false;
         _valueBuffer = new PooledValueBuffer();
     }
@@ -62,25 +62,32 @@ internal struct FullAggregationRecordReader<TBatchSourceReader> : IRecordReader
     {
         ThrowIfDisposed();
 
-        while (true)
+        while (!_recordBatch.MoveNext())
         {
-            _rowIndex++;
-            if (_rowIndex < _currentRows.Count)
-            {
-                _currentRowBytes = _currentRows[_rowIndex].Bytes;
-                return new ValueTask<bool>(true);
-            }
-
             ct.ThrowIfCancellationRequested();
 
-            IReadOnlyList<JsonRawBytes> recordBatch = _batchSource.ReadNextBatch(BatchSize, ct);
-            if (recordBatch.Count == 0)
+            NumberedRows rows = _batchSource.ReadNextBatch(BatchSize, ct);
+            if (rows.RowBytes.Count == 0)
             {
                 return new ValueTask<bool>(false);
             }
 
-            _currentRows = FullAggregationRowExtractor.ExtractRows(recordBatch, _keyPath);
-            _rowIndex = -1;
+            // The Engine's "rows" are table rows for the TUI; here they are records to output.
+            _recordBatch = new RecordBatch(
+                FullAggregationRowExtractor.ExtractRows(rows.RowBytes, _keyPath), rows.RowNumbers);
+        }
+
+        return new ValueTask<bool>(true);
+    }
+
+    public readonly string CurrentId
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"{_batchSource.RowLabel} {_recordBatch.RowNumber}, item {_recordBatch.Current.ItemNumber}");
         }
     }
 
@@ -95,7 +102,7 @@ internal struct FullAggregationRecordReader<TBatchSourceReader> : IRecordReader
                 continue;
             }
 
-            (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(_currentRowBytes.Span, sourceColNameBytes.Span);
+            (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(_recordBatch.Current.Bytes.Span, sourceColNameBytes.Span);
 
             if (presence != CellPresence.Value)
             {
@@ -116,7 +123,7 @@ internal struct FullAggregationRecordReader<TBatchSourceReader> : IRecordReader
         ThrowIfDisposed();
 
         return JsonObjectCellReader.ReadCell(
-            _currentRowBytes, _columnNameUtf8Bytes[outputColumnIndex].Span, _valueBuffer);
+            _recordBatch.Current.Bytes, _columnNameUtf8Bytes[outputColumnIndex].Span, _valueBuffer);
     }
 
     public void Dispose()

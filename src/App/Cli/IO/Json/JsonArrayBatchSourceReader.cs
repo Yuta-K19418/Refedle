@@ -10,17 +10,19 @@ namespace Refedle.App.Cli.IO.Json;
 internal struct JsonArrayBatchSourceReader : IBatchSourceReader
 {
     private readonly ElementReader _reader;
-    private readonly IEnumerator<JsonRawBytes> _elements;
+    private readonly IEnumerator<NumberedRow> _elements;
     private bool _disposed;
 
     public JsonArrayBatchSourceReader(ElementReader reader)
     {
         _reader = reader;
-        _elements = reader.EnumerateElements().GetEnumerator();
+        _elements = NumberedRow.Enumerate(reader.EnumerateElements()).GetEnumerator();
         _disposed = false;
     }
 
-    public readonly IReadOnlyList<JsonRawBytes> ReadNextBatch(int fetch, CancellationToken ct)
+    public readonly string RowLabel => "Element";
+
+    public readonly NumberedRows ReadNextBatch(int fetch, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, typeof(JsonArrayBatchSourceReader));
 

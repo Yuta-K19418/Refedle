@@ -1,42 +1,66 @@
-using Refedle.Engine.IO.DrillDown;
+using Refedle.App.Cli.Commands.Apply;
 using Refedle.Engine.IO.JsonLines;
 
 namespace Refedle.App.Cli.IO.Json;
 
 /// <summary>
 /// Adapts <see cref="RowReader"/> to <see cref="IBatchSourceReader"/> for JSON Lines DrillDown,
-/// reading forward through <see cref="RowReader.EnumerateLines"/>. A ReadNextBatch after
-/// Dispose throws <see cref="ObjectDisposedException"/>.
+/// reading forward through <see cref="RowReader.EnumerateLines"/>. Blank and malformed lines
+/// are left out of the batches and recorded as skipped. A ReadNextBatch after Dispose throws
+/// <see cref="ObjectDisposedException"/>.
 /// </summary>
 internal struct JsonLinesBatchSourceReader : IBatchSourceReader
 {
     private readonly RowReader _reader;
-    private readonly IEnumerator<JsonRawBytes> _lines;
+    private readonly IEnumerator<NumberedRow> _lines;
+    private readonly IssueCollector _collector;
     private bool _disposed;
 
-    public JsonLinesBatchSourceReader(RowReader reader)
+    public JsonLinesBatchSourceReader(RowReader reader, IssueCollector collector)
     {
         _reader = reader;
-        _lines = reader.EnumerateLines(0).GetEnumerator();
+        _lines = NumberedRow.Enumerate(reader.EnumerateLines(0)).GetEnumerator();
+        _collector = collector;
         _disposed = false;
     }
 
-    public readonly IReadOnlyList<JsonRawBytes> ReadNextBatch(int fetch, CancellationToken ct)
+    public readonly string RowLabel => "Line";
+
+    public readonly NumberedRows ReadNextBatch(int fetch, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, typeof(JsonLinesBatchSourceReader));
+        ArgumentOutOfRangeException.ThrowIfNegative(fetch);
 
-        // Filtered per call so that this call's token reaches every skipped line.
-        using IEnumerator<JsonRawBytes> validLines =
-            InvalidLineFilter.SkipInvalidLines(Remaining(_lines), ct).GetEnumerator();
+        using IEnumerator<NumberedRow> validLines = ValidLines(_lines, _collector, ct);
         return EnumeratorBatchReader.ReadNext(validLines, fetch);
     }
 
-    // Leaves the underlying enumerator open, so the next call continues where this one stopped.
-    private static IEnumerable<JsonRawBytes> Remaining(IEnumerator<JsonRawBytes> lines)
+    // Built per call so that this call's token reaches every skipped line. The underlying
+    // enumerator stays open, so the next call continues where this one stopped.
+    private static IEnumerator<NumberedRow> ValidLines(
+        IEnumerator<NumberedRow> lines,
+        IssueCollector collector,
+        CancellationToken ct)
     {
-        while (lines.MoveNext())
+        while (true)
         {
-            yield return lines.Current;
+            // Checked before advancing, the end of the source included, so a long malformed
+            // run cannot outlast a cancellation.
+            ct.ThrowIfCancellationRequested();
+
+            if (!lines.MoveNext())
+            {
+                yield break;
+            }
+
+            NumberedRow line = lines.Current;
+            if (!JsonLineValidator.IsSingleJsonValue(line.Bytes.Span))
+            {
+                collector.AddSkippedLine(line.Number, RowIssue.BlankOrInvalidJsonReason);
+                continue;
+            }
+
+            yield return line;
         }
     }
 

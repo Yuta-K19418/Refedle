@@ -28,6 +28,8 @@ internal struct JsonLinesRecordReader : IRecordReader
     public ValueTask<bool> MoveNextAsync(CancellationToken ct) =>
         _isDrillDown ? _drillDown.MoveNextAsync(ct) : _bare.MoveNextAsync(ct);
 
+    public readonly string CurrentId => _isDrillDown ? _drillDown.CurrentId : _bare.CurrentId;
+
     public readonly bool EvaluateFilters() =>
         _isDrillDown ? _drillDown.EvaluateFilters() : _bare.EvaluateFilters();
 

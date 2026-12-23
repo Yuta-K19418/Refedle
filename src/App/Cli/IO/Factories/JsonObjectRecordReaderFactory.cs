@@ -1,3 +1,4 @@
+using Refedle.App.Cli.Commands.Apply;
 using Refedle.App.Cli.IO.Json;
 using Refedle.Engine;
 using Refedle.Engine.IO.DrillDown;
@@ -23,6 +24,7 @@ internal readonly struct JsonObjectRecordReaderFactory : IRecordReaderFactory<Js
         IReadOnlyList<string> inputColumnNames,
         BatchOutputSchema outputSchema,
         IAppLogger logger,
+        IssueCollector collector,
         CancellationToken ct)
     {
         if (drillDownKeyPath is not { Count: > 0 })

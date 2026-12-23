@@ -18,7 +18,7 @@ internal static class Runner
     /// mid-run failure never leaves a truncated file at the real output path. A symlinked
     /// <c>--output</c> is resolved to its final target before publishing, so content lands at
     /// the link's destination, matching the pre-atomic-write <c>FileMode.Create</c> behavior.
-    /// Cell issues collected during a successful run are reported as warnings once, after the
+    /// Issues collected during a successful run are reported as warnings once, after the
     /// output has been published.
     /// </summary>
     /// <param name="args">The validated CLI arguments.</param>
@@ -115,9 +115,9 @@ internal static class Runner
             File.Move(tempOutputFile, publishPath, overwrite: true);
 
             // Reported only on success: a failed run discards its output and already
-            // reports its own error, so cell-level detail would only add noise.
-            await CellIssueReporter.ReportAsync(
-                batchRunResult.CellIssues, batchRunResult.HasMoreCellIssues, logger).ConfigureAwait(false);
+            // reports its own error, so issue-level detail would only add noise.
+            await IssueReporter.ReportAsync(
+                batchRunResult.Issues, batchRunResult.HasMoreCellIssues, batchRunResult.SkippedRowCount, logger).ConfigureAwait(false);
         }
         finally
         {

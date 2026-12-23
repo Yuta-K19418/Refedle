@@ -41,6 +41,27 @@ public sealed class CsvRecordReaderTests
         cell.Value.ToString().Should().Be(input);
     }
 
+    [Fact]
+    public async Task CurrentId_CountsDataRowsFromOne_IgnoringLineBreaksInsideCells()
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.CreateEmpty(".tmp");
+        await File.WriteAllTextAsync(tempFile.Path, "value\n\"a\nb\"\nc\n");
+        SepReader sepReader = await CsvSep.FromFileAsync(tempFile.Path);
+        BatchOutputSchema outputSchema = new([new BatchOutputColumn("value", "value")], []);
+        using CsvRecordReader recordReader = new(sepReader, ["value"], outputSchema);
+
+        // Act
+        await recordReader.MoveNextAsync(default);
+        string first = recordReader.CurrentId;
+        await recordReader.MoveNextAsync(default);
+        string second = recordReader.CurrentId;
+
+        // Assert
+        first.Should().Be("Row 1");
+        second.Should().Be("Row 2");
+    }
+
     // The caller resolves blank header cells to generated names; the reader must map through them.
     [Theory]
     [InlineData(",a")]

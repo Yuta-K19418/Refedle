@@ -277,13 +277,14 @@ public sealed partial class RunnerTests
     /// <summary>
     /// Stub dispatcher that simulates the real batch pipeline: writes partial content to the
     /// output path it receives, then throws the configured exception (or reports the
-    /// configured exit code and cell issues).
+    /// configured exit code and issues).
     /// </summary>
     private sealed class TestFormatDispatcher(
         Exception? exception = null,
         ExitCode result = ExitCode.Success,
-        IReadOnlyList<CellIssue>? cellIssues = null,
+        IReadOnlyList<Issue>? issues = null,
         bool hasMoreCellIssues = false,
+        long skippedRowCount = 0,
         string? loggedWarning = null) : IFormatDispatcher
     {
         public const string WrittenContent = "partial output written by the dispatcher";
@@ -313,7 +314,7 @@ public sealed partial class RunnerTests
                 throw exception;
             }
 
-            return new BatchRunResult(result, cellIssues ?? [], hasMoreCellIssues);
+            return new BatchRunResult(result, issues ?? [], hasMoreCellIssues, skippedRowCount);
         }
     }
 }

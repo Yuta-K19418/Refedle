@@ -1,3 +1,4 @@
+using Refedle.App.Cli.Commands.Apply;
 using Refedle.Engine;
 using Refedle.Engine.IO.DrillDown;
 
@@ -11,5 +12,6 @@ internal interface IRecordReaderFactory<TReader> where TReader : struct, IRecord
         IReadOnlyList<string> inputColumnNames,
         BatchOutputSchema outputSchema,
         IAppLogger logger,
+        IssueCollector collector,
         CancellationToken ct);
 }
