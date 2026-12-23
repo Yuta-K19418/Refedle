@@ -235,6 +235,25 @@ public sealed partial class FullAggregationRecordReaderTests
         ids[^1].Should().Be("Line 1101, item 1");
     }
 
+    [Fact]
+    public async Task CurrentId_SameRowPositionInNextBatch_RestartsItemNumber()
+    {
+        // Arrange — only the first row of each 1000-row batch yields a record, so both sit at position 1.
+        string[] lines =
+        [
+            """{"orders":[{"id":1}]}""",
+            .. Enumerable.Repeat("""{"other":1}""", 999),
+            """{"orders":[{"id":2}]}""",
+        ];
+        using IRecordReader reader = BuildJsonLinesReader(lines, KeyPath("orders"), ["id"]);
+
+        // Act
+        List<string> ids = await DrainSelectedRecordIdsAsync(reader);
+
+        // Assert
+        ids.Should().Equal("Line 1, item 1", "Line 1001, item 1");
+    }
+
     private static async Task<List<string>> DrainSelectedRecordIdsAsync(IRecordReader reader)
     {
         List<string> ids = [];
