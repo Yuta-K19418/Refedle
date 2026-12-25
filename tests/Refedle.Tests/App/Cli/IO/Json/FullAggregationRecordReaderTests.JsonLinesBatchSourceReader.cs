@@ -302,14 +302,15 @@ public sealed partial class FullAggregationRecordReaderTests
         IReadOnlyList<string> columns,
         IReadOnlyList<FilterSpec> filters)
     {
-        string path = _tempFiles.ReservePath(".jsonl");
-        File.WriteAllText(path, string.Join("\n", lines) + "\n");
-
-        RowReader rowReader = new(path);
-
         BatchOutputSchema outputSchema = new([.. columns.Select(c => new BatchOutputColumn(c, c))], filters);
         return new FullAggregationRecordReader<JsonLinesBatchSourceReader>(
-            new JsonLinesBatchSourceReader(rowReader, new IssueCollector()), keyPath, columns, outputSchema);
+            new JsonLinesBatchSourceReader(BuildRowReader(lines), new IssueCollector()), keyPath, columns, outputSchema);
     }
 
+    private RowReader BuildRowReader(IReadOnlyList<string> lines)
+    {
+        string path = _tempFiles.ReservePath(".jsonl");
+        File.WriteAllText(path, string.Join("\n", lines) + "\n");
+        return new RowReader(path);
+    }
 }

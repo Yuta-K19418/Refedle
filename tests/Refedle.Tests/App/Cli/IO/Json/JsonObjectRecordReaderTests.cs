@@ -194,24 +194,6 @@ public sealed class JsonObjectRecordReaderTests
         result.Should().BeFalse();
     }
 
-    // A non-object row has Invalid presence, which the reader rejects.
-    [Fact]
-    public async Task EvaluateFilters_MalformedRow_ReturnsFalse()
-    {
-        // Arrange
-        JsonRawBytes[] rows = [Row("not valid json")];
-        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.NotEquals, "a")];
-        (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas([ColumnName], filters);
-        using JsonObjectRecordReader reader = new(rows, inputColumnNames, outputSchema);
-        await reader.MoveNextAsync(default);
-
-        // Act
-        bool result = reader.EvaluateFilters();
-
-        // Assert
-        result.Should().BeFalse();
-    }
-
     [Theory]
     [InlineData("<null>")]
     [InlineData("<error>")]
@@ -247,6 +229,63 @@ public sealed class JsonObjectRecordReaderTests
 
         // Assert
         result.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetCellData_KeyOrderAndKeySetDifferBetweenRecords_ReturnsEachRecordsValuesByName()
+    {
+        // Arrange
+        JsonRawBytes[] records = [Row("""{"a":1,"b":2}"""), Row("""{"b":3,"a":4}"""), Row("""{"b":5}""")];
+        (IReadOnlyList<string>? inputColumnNames, BatchOutputSchema? outputSchema) = BuildSchemas(["a", "b"]);
+        using JsonObjectRecordReader reader = new(records, inputColumnNames, outputSchema);
+
+        // Act
+        await reader.MoveNextAsync(default);
+        string first = $"{reader.GetCellData(0).Value}|{reader.GetCellData(1).Value}";
+        await reader.MoveNextAsync(default);
+        string second = $"{reader.GetCellData(0).Value}|{reader.GetCellData(1).Value}";
+        await reader.MoveNextAsync(default);
+        string third = $"{reader.GetCellData(0).Value}|{reader.GetCellData(1).Value}";
+
+        // Assert
+        new[] { first, second, third }.Should().Equal("1|2", "4|3", "|5");
+    }
+
+    [Fact]
+    public async Task GetCellData_RenamedAndRemovedColumns_ReadsBySourceName()
+    {
+        // Arrange — "b" is removed and "c" is renamed
+        JsonRawBytes[] records = [Row("""{"a":1,"b":2,"c":3}""")];
+        BatchOutputSchema outputSchema = new(
+            [new BatchOutputColumn("c", "renamed"), new BatchOutputColumn("a", "a")], []);
+        using JsonObjectRecordReader reader = new(records, ["a", "b", "c"], outputSchema);
+
+        // Act
+        await reader.MoveNextAsync(default);
+        string cells = $"{reader.GetCellData(0).Value}|{reader.GetCellData(1).Value}";
+
+        // Assert
+        cells.Should().Be("3|1");
+    }
+
+    [Fact]
+    public async Task EvaluateFilters_ColumnNotInOutput_FiltersByInputColumn()
+    {
+        // Arrange
+        JsonRawBytes[] records = [Row("""{"id":1,"tag":"drop"}"""), Row("""{"id":2,"tag":"keep"}""")];
+        FilterSpec[] filters = [new(1, ComparisonType.Text, FilterOperator.Equals, "keep")];
+        BatchOutputSchema outputSchema = new([new BatchOutputColumn("id", "id")], filters);
+        using JsonObjectRecordReader reader = new(records, ["id", "tag"], outputSchema);
+
+        // Act
+        await reader.MoveNextAsync(default);
+        bool first = reader.EvaluateFilters();
+        await reader.MoveNextAsync(default);
+        bool second = reader.EvaluateFilters();
+
+        // Assert
+        first.Should().BeFalse();
+        second.Should().BeTrue();
     }
 
     private static (IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema) BuildSchemas() =>

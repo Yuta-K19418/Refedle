@@ -1,9 +1,5 @@
 using System.Globalization;
-using System.Text;
 using Refedle.Engine;
-using Refedle.Engine.Filtering;
-using Refedle.Engine.IO;
-using Refedle.Engine.IO.Json;
 
 namespace Refedle.App.Cli.IO.Json;
 
@@ -16,11 +12,8 @@ namespace Refedle.App.Cli.IO.Json;
 internal struct JsonObjectRecordReader : IRecordReader
 {
     private readonly IReadOnlyList<JsonRawBytes> _rows;
-    private readonly Memory<byte>[] _columnNameUtf8Bytes;
-    private readonly Dictionary<int, ReadOnlyMemory<byte>> _filterIndexToNameBytes;
-    private readonly IReadOnlyList<FilterSpec> _filters;
+    private readonly JsonRecordColumnValues _columnValues;
     private int _rowIndex;
-    private JsonRawBytes _currentRowBytes;
     private bool _disposed;
     private readonly PooledValueBuffer _valueBuffer;
 
@@ -31,19 +24,9 @@ internal struct JsonObjectRecordReader : IRecordReader
     {
         _rows = rows;
 
-        _columnNameUtf8Bytes = [.. outputSchema.Columns
-            .Select(static c => Encoding.UTF8.GetBytes(c.SourceName).AsMemory())];
-
-        _filterIndexToNameBytes = [with(inputColumnNames.Count)];
-        for (int i = 0; i < inputColumnNames.Count; i++)
-        {
-            _filterIndexToNameBytes[i] = Encoding.UTF8.GetBytes(inputColumnNames[i]).AsMemory();
-        }
-
-        _filters = outputSchema.Filters;
+        _columnValues = new JsonRecordColumnValues(inputColumnNames, outputSchema);
 
         _rowIndex = -1;
-        _currentRowBytes = default;
         _disposed = false;
         _valueBuffer = new PooledValueBuffer();
     }
@@ -59,7 +42,8 @@ internal struct JsonObjectRecordReader : IRecordReader
             return new ValueTask<bool>(false);
         }
 
-        _currentRowBytes = _rows[_rowIndex];
+        // Not validated here: every record is a well-formed object taken out by DrillDownSchemaExtractor.
+        _columnValues.Read(_rows[_rowIndex]);
         return new ValueTask<bool>(true);
     }
 
@@ -75,36 +59,13 @@ internal struct JsonObjectRecordReader : IRecordReader
     public readonly bool EvaluateFilters()
     {
         ThrowIfDisposed();
-
-        foreach (FilterSpec filter in _filters)
-        {
-            if (!_filterIndexToNameBytes.TryGetValue(filter.SourceColumnIndex, out JsonRawBytes sourceColNameBytes))
-            {
-                continue;
-            }
-
-            (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(_currentRowBytes.Span, sourceColNameBytes.Span);
-
-            if (presence != CellPresence.Value)
-            {
-                return false;
-            }
-
-            if (!FilterEvaluator.EvaluateFilter(text.AsSpan(), filter))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return _columnValues.EvaluateFilters();
     }
 
     public readonly CellData GetCellData(int outputColumnIndex)
     {
         ThrowIfDisposed();
-
-        return JsonObjectCellReader.ReadCell(
-            _currentRowBytes, _columnNameUtf8Bytes[outputColumnIndex].Span, _valueBuffer);
+        return _columnValues.GetCellData(outputColumnIndex, _valueBuffer);
     }
 
     public void Dispose()

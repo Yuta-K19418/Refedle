@@ -1,10 +1,6 @@
 using System.Globalization;
-using System.Text;
 using Refedle.Engine;
-using Refedle.Engine.Filtering;
-using Refedle.Engine.IO;
 using Refedle.Engine.IO.DrillDown;
-using Refedle.Engine.IO.Json;
 
 namespace Refedle.App.Cli.IO.Json;
 
@@ -26,9 +22,7 @@ internal partial struct FullAggregationRecordReader<TBatchSourceReader> : IRecor
 
     private TBatchSourceReader _batchSource;
     private readonly IReadOnlyList<KeyPathSegment> _keyPath;
-    private readonly Memory<byte>[] _columnNameUtf8Bytes;
-    private readonly Dictionary<int, ReadOnlyMemory<byte>> _filterIndexToNameBytes;
-    private readonly IReadOnlyList<FilterSpec> _filters;
+    private readonly JsonRecordColumnValues _columnValues;
     private RecordBatch _recordBatch;
     private bool _disposed;
     private readonly PooledValueBuffer _valueBuffer;
@@ -42,16 +36,7 @@ internal partial struct FullAggregationRecordReader<TBatchSourceReader> : IRecor
         _batchSource = batchSource;
         _keyPath = keyPath;
 
-        _columnNameUtf8Bytes = [.. outputSchema.Columns
-            .Select(static c => Encoding.UTF8.GetBytes(c.SourceName).AsMemory())];
-
-        _filterIndexToNameBytes = [with(inputColumnNames.Count)];
-        for (int i = 0; i < inputColumnNames.Count; i++)
-        {
-            _filterIndexToNameBytes[i] = Encoding.UTF8.GetBytes(inputColumnNames[i]).AsMemory();
-        }
-
-        _filters = outputSchema.Filters;
+        _columnValues = new JsonRecordColumnValues(inputColumnNames, outputSchema);
 
         _recordBatch = new RecordBatch([], []);
         _disposed = false;
@@ -77,6 +62,8 @@ internal partial struct FullAggregationRecordReader<TBatchSourceReader> : IRecor
                 FullAggregationRowExtractor.ExtractRows(rows.RowBytes, _keyPath), rows.RowNumbers);
         }
 
+        // Not validated here: every record is a well-formed object, parsed upstream or synthesized.
+        _columnValues.Read(_recordBatch.Current.Bytes);
         return new ValueTask<bool>(true);
     }
 
@@ -94,36 +81,13 @@ internal partial struct FullAggregationRecordReader<TBatchSourceReader> : IRecor
     public readonly bool EvaluateFilters()
     {
         ThrowIfDisposed();
-
-        foreach (FilterSpec filter in _filters)
-        {
-            if (!_filterIndexToNameBytes.TryGetValue(filter.SourceColumnIndex, out JsonRawBytes sourceColNameBytes))
-            {
-                continue;
-            }
-
-            (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractCell(_recordBatch.Current.Bytes.Span, sourceColNameBytes.Span);
-
-            if (presence != CellPresence.Value)
-            {
-                return false;
-            }
-
-            if (!FilterEvaluator.EvaluateFilter(text.AsSpan(), filter))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return _columnValues.EvaluateFilters();
     }
 
     public readonly CellData GetCellData(int outputColumnIndex)
     {
         ThrowIfDisposed();
-
-        return JsonObjectCellReader.ReadCell(
-            _recordBatch.Current.Bytes, _columnNameUtf8Bytes[outputColumnIndex].Span, _valueBuffer);
+        return _columnValues.GetCellData(outputColumnIndex, _valueBuffer);
     }
 
     public void Dispose()
