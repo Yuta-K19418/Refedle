@@ -253,9 +253,9 @@ internal sealed class AppKeyHandler(
             KeyPath: KeyPathBuilder.Build(selectedNode),
             InitialActionStack: []);
 
-        void onDrillDownConfirmed(string actionName) => _viewManager.DrillDown(request);
+        void OnDrillDownConfirmed(string actionName) => _viewManager.DrillDown(request);
 
-        ActionMenuDialog dialog = new(["DrillDown"], onDrillDownConfirmed);
+        ActionMenuDialog dialog = new(["DrillDown"], OnDrillDownConfirmed);
         _app.Run(dialog);
         return true;
     }
@@ -271,12 +271,12 @@ internal sealed class AppKeyHandler(
             KeyPath: keyPath,
             InitialActionStack: []);
 
-        void onDrillDownConfirmed(string actionName) =>
+        void OnDrillDownConfirmed(string actionName) =>
             _ = _viewManager.FullAggregationDrillDownAsync(request, _state.Cts.Token)
                 .AsTask()
                 .ContinueWith(HandleTaskError, TaskScheduler.Default);
 
-        ActionMenuDialog dialog = new(["DrillDown"], onDrillDownConfirmed);
+        ActionMenuDialog dialog = new(["DrillDown"], OnDrillDownConfirmed);
         _app.Run(dialog);
         return true;
     }

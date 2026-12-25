@@ -40,12 +40,12 @@ internal sealed class JsonObjectRangeTreeNode : RangeTreeNodeBase
     internal static ITreeNode CreateKeyNode(string key, JsonRawBytes valueBytes)
     {
         string prefix = $"{key}: ";
-        ITreeNode invalidNode() =>
+        ITreeNode InvalidNode() =>
             new JsonValueTreeNode($"{prefix}[Invalid JSON]") { ValueKind = JsonValueKind.Undefined };
 
         if (valueBytes.IsEmpty)
         {
-            return invalidNode();
+            return InvalidNode();
         }
 
         Utf8JsonReader reader = new(valueBytes.Span);
@@ -73,7 +73,7 @@ internal sealed class JsonObjectRangeTreeNode : RangeTreeNodeBase
         }
         catch (JsonException)
         {
-            return invalidNode();
+            return InvalidNode();
         }
     }
 

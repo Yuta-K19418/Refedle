@@ -13,8 +13,10 @@ internal sealed class DeferredAppLogger : IAppLogger
         Error,
     }
 
+    private readonly record struct Entry(Level Level, string Message);
+
     private readonly Lock _gate = new();
-    private readonly List<(Level Level, string Message)> _messages = [];
+    private readonly List<Entry> _messages = [];
 
     /// <inheritdoc/>
     public ValueTask WriteInfoAsync(string message) => AddAsync(Level.Info, message);
@@ -34,7 +36,7 @@ internal sealed class DeferredAppLogger : IAppLogger
     {
         ArgumentNullException.ThrowIfNull(target);
 
-        (Level Level, string Message)[] snapshot = [];
+        Entry[] snapshot = [];
         lock (_gate)
         {
             snapshot = [.. _messages];
@@ -57,7 +59,7 @@ internal sealed class DeferredAppLogger : IAppLogger
     {
         lock (_gate)
         {
-            _messages.Add((level, message));
+            _messages.Add(new Entry(level, message));
         }
 
         return ValueTask.CompletedTask;

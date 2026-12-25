@@ -42,7 +42,7 @@ internal static class JsonCellWriter
 
         if (cell.Encoding == CellEncoding.Numeric)
         {
-            writeNumericValue(writer, cell.Value);
+            WriteNumericValue(writer, cell.Value);
             return;
         }
 
@@ -60,7 +60,7 @@ internal static class JsonCellWriter
 
         throw new UnreachableException($"Unhandled CellEncoding: {cell.Encoding}");
 
-        static void writeNumericValue(Utf8JsonWriter writer, ReadOnlySpan<char> value)
+        static void WriteNumericValue(Utf8JsonWriter writer, ReadOnlySpan<char> value)
         {
             if (NumericParser.TryParseWholeNumber(value, out long longValue))
             {

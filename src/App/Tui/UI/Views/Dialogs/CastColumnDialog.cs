@@ -69,7 +69,7 @@ internal sealed class CastColumnDialog : Dialog
 
         IReadOnlySet<ColumnType> validTypes = format.GetValidCastTargets();
 
-        void updateErrorState(ColumnType? selected)
+        void UpdateErrorState(ColumnType? selected)
         {
             bool isValid = selected is not null && validTypes.Contains(selected.Value);
             errorLabel.Visible = !isValid;
@@ -77,7 +77,7 @@ internal sealed class CastColumnDialog : Dialog
         }
 
         // Initial state
-        updateErrorState(currentType);
+        UpdateErrorState(currentType);
 
         foreach (CheckBox cb in selector.SubViews.OfType<CheckBox>())
         {
@@ -85,13 +85,13 @@ internal sealed class CastColumnDialog : Dialog
             {
                 if (cb.HasFocus)
                 {
-                    // Value is not yet updated on focus change; confirm() performs final validation.
-                    updateErrorState(selector.Value);
+                    // Value is not yet updated on focus change; Confirm() performs final validation.
+                    UpdateErrorState(selector.Value);
                 }
             };
         }
 
-        void confirm()
+        void Confirm()
         {
             ColumnType? selected = selector.Value;
             if (selected is null || selected == currentType)
@@ -112,13 +112,13 @@ internal sealed class CastColumnDialog : Dialog
         okButton.Accepting += (sender, e) =>
         {
             e.Handled = true;
-            confirm();
+            Confirm();
         };
 
         selector.Accepting += (sender, e) =>
         {
             e.Handled = true;
-            confirm();
+            Confirm();
         };
 
         AddButton(okButton);

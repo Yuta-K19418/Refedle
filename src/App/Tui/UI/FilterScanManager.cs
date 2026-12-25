@@ -83,12 +83,12 @@ internal sealed class FilterScanManager : IDisposable
         // cannot touch this scan's token source.
         CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(_parentToken());
         Action<int, int> progressHandler = (scannedRows, totalRows) =>
-            _uiThreadInvoke(() => HandleProgress(isProgressCurrent, scannedRows, totalRows));
+            _uiThreadInvoke(() => HandleProgress(IsProgressCurrent, scannedRows, totalRows));
         FilterScanSession session = new(cts, indexer, source, style, progressHandler);
         // Evaluated when a queued UI callback runs, not when it is created. Cancellation keeps
         // IsCancellationRequested readable after the CTS is disposed.
-        bool isProgressCurrent() => ReferenceEquals(_session?.Cts, cts) && !cts.IsCancellationRequested;
-        bool isScanCurrent() => ReferenceEquals(_session, session) && !session.Cts.IsCancellationRequested;
+        bool IsProgressCurrent() => ReferenceEquals(_session?.Cts, cts) && !cts.IsCancellationRequested;
+        bool IsScanCurrent() => ReferenceEquals(_session, session) && !session.Cts.IsCancellationRequested;
 
         indexer.ProgressChanged += progressHandler;
         _session = session;
@@ -99,7 +99,7 @@ internal sealed class FilterScanManager : IDisposable
         // Refreshed once the session is registered so the item count label stays hidden during the scan.
         _refreshStatusBarHints();
 
-        _ = RunScanAsync(isScanCurrent);
+        _ = RunScanAsync(IsScanCurrent);
     }
 
     /// <summary>

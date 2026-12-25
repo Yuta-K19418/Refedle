@@ -106,14 +106,14 @@ public sealed class DataRowReader : IDisposable
 
         // Checking disposal before every advance keeps it observable even after the final row,
         // where the underlying reader would otherwise just report the end of input.
-        bool advance()
+        bool Advance()
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             return reader.MoveNext();
         }
 
         int skipped = 0;
-        while (skipped < rowsToSkip && advance())
+        while (skipped < rowsToSkip && Advance())
         {
             skipped++;
         }
@@ -123,7 +123,7 @@ public sealed class DataRowReader : IDisposable
             yield break;
         }
 
-        while (advance())
+        while (Advance())
         {
             yield return ParseRow(reader.Current);
         }

@@ -161,11 +161,11 @@ internal sealed class TableViewFactory(
             return;
         }
 
-        void onReady()
+        void OnReady()
         {
             // Unsubscribe immediately to ensure initial selection logic runs only once
             // and to release the captured view reference for garbage collection.
-            indexer.FirstCheckpointReached -= onReady;
+            indexer.FirstCheckpointReached -= OnReady;
 
             uiThreadInvoke(() =>
             {
@@ -180,6 +180,6 @@ internal sealed class TableViewFactory(
             });
         }
 
-        indexer.FirstCheckpointReached += onReady;
+        indexer.FirstCheckpointReached += OnReady;
     }
 }

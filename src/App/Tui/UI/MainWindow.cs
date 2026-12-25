@@ -34,15 +34,15 @@ internal sealed class MainWindow : Window
         _app = app;
         _state = state;
         // Only the UI loop stopping cancels this dispatch, never a file session token.
-        Task invokeOnUiThreadAsync(Action action) => app.InvokeAsync(action, CancellationToken.None);
-        ModeController modeController = new(state, app.Invoke, invokeOnUiThreadAsync, static path => new Workers.Schema.JsonLines.IncrementalSchemaScanner(path));
+        Task InvokeOnUiThreadAsync(Action action) => app.InvokeAsync(action, CancellationToken.None);
+        ModeController modeController = new(state, app.Invoke, InvokeOnUiThreadAsync, static path => new Workers.Schema.JsonLines.IncrementalSchemaScanner(path));
 
         X = 0;
         Y = 0;
         Width = Dim.Fill();
         Height = Dim.Fill();
 
-        _viewManager = new ViewManager(this, state, modeController, new FilterIndexingRunner(), app.Invoke, invokeOnUiThreadAsync);
+        _viewManager = new ViewManager(this, state, modeController, new FilterIndexingRunner(), app.Invoke, InvokeOnUiThreadAsync);
 
         RecipeCommandHandler recipeCommandHandler = new(app, state, _viewManager);
         FileDialogHandler fileDialogHandler = new(
@@ -119,14 +119,14 @@ internal sealed class MainWindow : Window
 
         // Unsubscribing cannot cancel notifications already queued via Invoke, so each handler
         // binds its source indexer and re-checks it on the UI thread before touching the overlay.
-        bool isActiveIndexer() => ReferenceEquals(_activeIndexer, indexer);
+        bool IsActiveIndexer() => ReferenceEquals(_activeIndexer, indexer);
         // A newly selected file cancels the session before its own indexer replaces this one.
         CancellationToken sessionToken = _state.Cts.Token;
-        bool canShowFailure() => isActiveIndexer() && !sessionToken.IsCancellationRequested;
+        bool CanShowFailure() => IsActiveIndexer() && !sessionToken.IsCancellationRequested;
 
         _onProgressChanged = (bytesRead, fileSize) => _app.Invoke(() =>
         {
-            if (!isActiveIndexer())
+            if (!IsActiveIndexer())
             {
                 return;
             }
@@ -135,13 +135,13 @@ internal sealed class MainWindow : Window
         });
         _onBuildIndexCompleted = () => _app.Invoke(() =>
         {
-            if (!isActiveIndexer())
+            if (!IsActiveIndexer())
             {
                 return;
             }
 
             _indexingOverlay.Dismiss();
-            ShowIndexingFailure(indexer, canShowFailure);
+            ShowIndexingFailure(indexer, CanShowFailure);
             _viewManager.RefreshStatusBarHints();
         });
         _activeIndexer = indexer;

@@ -36,12 +36,12 @@ internal sealed class JsonArrayRangeTreeNode : RangeTreeNodeBase
     internal static ITreeNode CreateElementNode(JsonRawBytes bytes, long index)
     {
         string prefix = string.Create(CultureInfo.InvariantCulture, $"[{index:N0}]: ");
-        ITreeNode invalidNode() =>
+        ITreeNode InvalidNode() =>
             new JsonValueTreeNode($"{prefix}[Invalid JSON]") { ValueKind = JsonValueKind.Undefined };
 
         if (bytes.IsEmpty)
         {
-            return invalidNode();
+            return InvalidNode();
         }
 
         Utf8JsonReader reader = new(bytes.Span);
@@ -50,7 +50,7 @@ internal sealed class JsonArrayRangeTreeNode : RangeTreeNodeBase
         {
             if (!reader.Read())
             {
-                return invalidNode();
+                return InvalidNode();
             }
 
             if (reader.TokenType == JsonTokenType.StartObject)
@@ -70,7 +70,7 @@ internal sealed class JsonArrayRangeTreeNode : RangeTreeNodeBase
         }
         catch (JsonException)
         {
-            return invalidNode();
+            return InvalidNode();
         }
     }
 

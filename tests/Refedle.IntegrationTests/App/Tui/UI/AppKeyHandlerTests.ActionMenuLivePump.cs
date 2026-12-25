@@ -237,6 +237,40 @@ public sealed partial class AppKeyHandlerTests
         result.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task HandleActionMenu_WhenJsonLinesDrillDownMenuCancelled_StaysOnTree()
+    {
+        // Arrange
+        using TempFile tempFile = TempFile.ReservePath(".jsonl");
+        string filePath = tempFile.Path;
+        File.WriteAllText(filePath, "{\"orders\":[{\"id\":1}]}\n");
+        await using LivePumpTestSession<LiveTestContext<AppKeyHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            state.StartNewFile(filePath);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
+            JsonLinesRowIndexer indexer = new(filePath);
+            indexer.BuildIndex();
+            viewManager.SwitchToJsonLinesTree(indexer);
+            MorphTreeView treeView = GetCurrentTreeViewOrThrow(viewManager, "SwitchToJsonLinesTree");
+            treeView.SelectedObject = JsonObjectRangeTreeNode.CreateKeyNode("orders", "[{\"id\":1}]"u8.ToArray());
+            FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
+            AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
+            ModalKeys.SendOnceOnTop(app, window, Key.Esc);
+            return new LiveTestContext<AppKeyHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        bool result = await session.InvokeAsync((_, ctx) => Task.FromResult(ctx.Handler.HandleActionMenu()));
+
+        // Assert
+        result.Should().BeTrue();
+        Type? viewType = await session.InvokeAsync((_, ctx) => Task.FromResult(ctx.ViewManager.GetCurrentView()?.GetType()));
+        viewType.Should().Be<JsonLinesTreeView>();
+    }
+
     /// <summary>
     /// Returns the current view as a <see cref="MorphTreeView"/>, or throws when the tree
     /// switch failed to install one — a broken setup, not a nullable expectation.

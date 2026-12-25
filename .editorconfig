@@ -299,6 +299,10 @@ dotnet_naming_rule.non_field_members_should_be_pascal_case.severity = warning
 dotnet_naming_rule.non_field_members_should_be_pascal_case.symbols = non_field_members
 dotnet_naming_rule.non_field_members_should_be_pascal_case.style = pascal_case
 
+dotnet_naming_rule.local_function_should_be_pascal_case.severity = warning
+dotnet_naming_rule.local_function_should_be_pascal_case.symbols = local_function
+dotnet_naming_rule.local_function_should_be_pascal_case.style = pascal_case
+
 dotnet_naming_rule.const_field_should_be_pascal_case.severity = warning
 dotnet_naming_rule.const_field_should_be_pascal_case.symbols = const_field
 dotnet_naming_rule.const_field_should_be_pascal_case.style = pascal_case
@@ -327,6 +331,8 @@ dotnet_naming_symbols.const_field.required_modifiers = const
 dotnet_naming_symbols.private_field.applicable_kinds = field
 dotnet_naming_symbols.private_field.applicable_accessibilities = private, private_protected
 dotnet_naming_symbols.private_field.required_modifiers =
+
+dotnet_naming_symbols.local_function.applicable_kinds = local_function
 
 # Naming styles
 dotnet_naming_style.pascal_case.required_prefix =
