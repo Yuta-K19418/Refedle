@@ -8,7 +8,7 @@ This document revises the design in [design_cli_jsonl_read_row_once.md](design_c
 When a row is read once and each column's value is put into an array, the row is read to the end and every property is matched against the names of all input columns. In measurements, when only the first 2 of 50 columns were used, this was 44% slower than before the change, when the row was searched again for each column (from 632.9 ms to 912.4 ms for 20,000 rows). On the other hand, when all 5 columns of data with only 5 columns were used, it was 10% faster.
 
 ### Options Considered
-- Option A: Match only the columns used by filters or the output, and stop reading once all of them are found (Pros: Removes unnecessary matching and reading for rows where few columns are used / Cons: The order of the array no longer matches the order of the input columns, so a mapping is needed)
+- Option A: Match only the columns used by filters or the output, and stop reading once all of them are found (Pros: Removes unnecessary matching and reading for rows where few columns are used / Cons: The used columns must be picked out in advance, and the filters and the output must be linked to them)
 - Option B: Match all input columns and read the row to the end (Pros: Simple structure / Cons: Slower than before the change when there are many input columns and few used columns)
 
 ### Decision
