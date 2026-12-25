@@ -1,4 +1,4 @@
-using System.Text;
+using System.Buffers;
 using Refedle.Engine;
 using Refedle.Engine.IO;
 
@@ -6,77 +6,66 @@ namespace Refedle.App.Cli.IO.Csv;
 
 internal struct CsvRecordWriter : IRecordWriter
 {
+    private const int InitialBufferSize = 1024 * 64; // 64 KB
     private readonly BatchOutputSchema _outputSchema;
-    private readonly StringBuilder _sb;
-    private StreamWriter? _writer;
+    private Stream? _stream;
+    private PooledBufferWriter? _bufferWriter;
     private bool _disposed;
 
-    public CsvRecordWriter(StreamWriter writer, BatchOutputSchema outputSchema)
+    public CsvRecordWriter(Stream stream, BatchOutputSchema outputSchema)
     {
-        // Pin the line ending so batch output is byte-identical regardless of the host OS
-        // (StreamWriter otherwise defaults to Environment.NewLine — CRLF on Windows).
-        writer.NewLine = "\n";
-        _writer = writer;
+        _stream = stream;
         _outputSchema = outputSchema;
-        _sb = new StringBuilder();
+        _bufferWriter = new(InitialBufferSize);
         _disposed = false;
     }
 
     public readonly async ValueTask WriteHeaderAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
-        if (_writer is null)
+        if (_bufferWriter is null)
         {
             return;
         }
 
+        _bufferWriter.Clear();
         for (int i = 0; i < _outputSchema.Columns.Count; i++)
         {
-            if (i > 0)
-            {
-                await _writer.WriteAsync(",".AsMemory(), ct).ConfigureAwait(false);
-            }
-
-            BatchOutputColumn col = _outputSchema.Columns[i];
-            string escaped = CsvEscaper.EscapeCsvValue(col.OutputName);
-            await _writer.WriteAsync(escaped.AsMemory(), ct).ConfigureAwait(false);
+            WriteSeparator(_bufferWriter, i);
+            CsvEscaper.WriteCsvValue(_outputSchema.Columns[i].OutputName, _bufferWriter);
         }
 
-        await _writer.WriteLineAsync(string.Empty.AsMemory(), ct).ConfigureAwait(false);
+        await WriteLineAsync(ct).ConfigureAwait(false);
     }
 
     public readonly ValueTask WriteStartRecordAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
-        _sb.Clear();
+        _bufferWriter?.Clear();
         return default;
     }
 
     public readonly void WriteCellData(int outputColumnIndex, CellData cell)
     {
         ThrowIfDisposed();
-        if (outputColumnIndex > 0)
+        if (_bufferWriter is null)
         {
-            _sb.Append(',');
+            return;
         }
 
+        WriteSeparator(_bufferWriter, outputColumnIndex);
         if (cell.Presence != CellPresence.Value)
         {
             return;
         }
 
-        CsvEscaper.EscapeCsvValueToBuilder(cell.Value, _sb);
+        CsvEscaper.WriteCsvValue(cell.Value, _bufferWriter);
     }
 
     public readonly async ValueTask WriteEndRecordAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
-        if (_writer is null)
-        {
-            return;
-        }
-
-        await _writer.WriteLineAsync(_sb.ToString().AsMemory(), ct).ConfigureAwait(false);
+        await WriteLineAsync(ct).ConfigureAwait(false);
     }
 
     // CSV has no closing frame.
@@ -89,12 +78,12 @@ internal struct CsvRecordWriter : IRecordWriter
     public readonly async ValueTask FlushAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
-        if (_writer is null)
+        if (_stream is null)
         {
             return;
         }
 
-        await _writer.FlushAsync(ct).ConfigureAwait(false);
+        await _stream.FlushAsync(ct).ConfigureAwait(false);
     }
 
     public readonly void ThrowIfDisposed()
@@ -109,8 +98,10 @@ internal struct CsvRecordWriter : IRecordWriter
             return;
         }
 
-        _writer?.Dispose();
-        _writer = null;
+        _bufferWriter?.Dispose();
+        _bufferWriter = null;
+        _stream?.Dispose();
+        _stream = null;
         _disposed = true;
     }
 
@@ -121,12 +112,34 @@ internal struct CsvRecordWriter : IRecordWriter
             return;
         }
 
-        if (_writer is not null)
+        _bufferWriter?.Dispose();
+        _bufferWriter = null;
+        if (_stream is not null)
         {
-            await _writer.DisposeAsync().ConfigureAwait(false);
-            _writer = null;
+            await _stream.DisposeAsync().ConfigureAwait(false);
+            _stream = null;
         }
 
         _disposed = true;
+    }
+
+    private static void WriteSeparator(PooledBufferWriter bufferWriter, int columnIndex)
+    {
+        if (columnIndex > 0)
+        {
+            bufferWriter.Write(","u8);
+        }
+    }
+
+    // The line ending is always "\n" so batch output is byte-identical regardless of the host OS.
+    private readonly async ValueTask WriteLineAsync(CancellationToken ct)
+    {
+        if (_stream is null || _bufferWriter is null)
+        {
+            return;
+        }
+
+        _bufferWriter.Write("\n"u8);
+        await _stream.WriteAsync(_bufferWriter.WrittenMemory, ct).ConfigureAwait(false);
     }
 }

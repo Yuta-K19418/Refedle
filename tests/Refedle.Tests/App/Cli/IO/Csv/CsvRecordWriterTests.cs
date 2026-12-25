@@ -13,6 +13,14 @@ public sealed class CsvRecordWriterTests
         [new BatchOutputColumn("value", "value")],
         []);
 
+    private static readonly BatchOutputSchema _threeColumnSchema = new(
+        [
+            new BatchOutputColumn("a", "a"),
+            new BatchOutputColumn("b", "b,\"c\""),
+            new BatchOutputColumn("c", "名前"),
+        ],
+        []);
+
     // CSV output is always plain text, so Encoding is ignored; only Presence matters.
     // CellPresence is internal, so each case is standalone.
     [Fact]
@@ -22,10 +30,47 @@ public sealed class CsvRecordWriterTests
         const string value = "hello, world";
 
         // Act
-        string output = await WriteSingleCellAndReadAsync(CellPresence.Value, value);
+        byte[] output = await WriteSingleCellAndReadAsync(CellPresence.Value, value);
 
         // Assert
-        output.Should().Be("\"hello, world\"\n");
+        output.Should().Equal(Utf8("\"hello, world\"\n"));
+    }
+
+    [Theory]
+    [InlineData("plain", "plain\n")]
+    [InlineData("", "\"\"\n")]
+    [InlineData("\"", "\"\"\"\"\n")]
+    [InlineData("\"start", "\"\"\"start\"\n")]
+    [InlineData("end\"", "\"end\"\"\"\n")]
+    [InlineData("a\"\"b", "\"a\"\"\"\"b\"\n")]
+    [InlineData("a,b", "\"a,b\"\n")]
+    [InlineData("a\nb", "\"a\nb\"\n")]
+    [InlineData("a\rb", "\"a\rb\"\n")]
+    [InlineData("日本語😀", "日本語😀\n")]
+    [InlineData("😀\"東京\",🎉", "\"😀\"\"東京\"\",🎉\"\n")]
+    public async Task WriteCellData_VariousValues_WritesExpectedBytes(string value, string expected)
+    {
+        // Arrange
+
+        // Act
+        byte[] output = await WriteSingleCellAndReadAsync(CellPresence.Value, value);
+
+        // Assert
+        output.Should().Equal(Utf8(expected));
+    }
+
+    // Built in code because an unpaired surrogate cannot be stored in attribute arguments.
+    [Fact]
+    public async Task WriteCellData_UnpairedSurrogateBeforeQuote_WritesReplacementCharacter()
+    {
+        // Arrange
+        string value = new(['\ud83d', '"']);
+
+        // Act
+        byte[] output = await WriteSingleCellAndReadAsync(CellPresence.Value, value);
+
+        // Assert
+        output.Should().Equal(Utf8("\"\ufffd\"\"\"\n"));
     }
 
     [Fact]
@@ -35,10 +80,10 @@ public sealed class CsvRecordWriterTests
         const CellPresence presence = CellPresence.Null;
 
         // Act
-        string output = await WriteSingleCellAndReadAsync(presence);
+        byte[] output = await WriteSingleCellAndReadAsync(presence);
 
         // Assert
-        output.Should().Be("\n");
+        output.Should().Equal(Utf8("\n"));
     }
 
     [Fact]
@@ -48,10 +93,10 @@ public sealed class CsvRecordWriterTests
         const CellPresence presence = CellPresence.Missing;
 
         // Act
-        string output = await WriteSingleCellAndReadAsync(presence);
+        byte[] output = await WriteSingleCellAndReadAsync(presence);
 
         // Assert
-        output.Should().Be("\n");
+        output.Should().Equal(Utf8("\n"));
     }
 
     [Fact]
@@ -61,10 +106,10 @@ public sealed class CsvRecordWriterTests
         const CellPresence presence = CellPresence.Invalid;
 
         // Act
-        string output = await WriteSingleCellAndReadAsync(presence);
+        byte[] output = await WriteSingleCellAndReadAsync(presence);
 
         // Assert
-        output.Should().Be("\n");
+        output.Should().Equal(Utf8("\n"));
     }
 
     // CsvRecordWriter never reads Encoding for a Value cell — the CSV text is written as-is
@@ -78,10 +123,52 @@ public sealed class CsvRecordWriterTests
         // Arrange
 
         // Act
-        string output = await WriteSingleCellAndReadAsync(CellPresence.Value, value, encoding);
+        byte[] output = await WriteSingleCellAndReadAsync(CellPresence.Value, value, encoding);
 
         // Assert
-        output.Should().Be($"{value}\n");
+        output.Should().Equal(Utf8($"{value}\n"));
+    }
+
+    [Fact]
+    public async Task WriteEndRecordAsync_WithHeaderAndMultipleColumns_WritesLfTerminatedUtf8WithoutBom()
+    {
+        // Arrange
+        using MemoryStream stream = new();
+        using CsvRecordWriter writer = new(stream, _threeColumnSchema);
+
+        // Act
+        await writer.WriteHeaderAsync(default);
+        await writer.WriteStartRecordAsync(default);
+        writer.WriteCellData(0, new CellData("1", CellPresence.Value));
+        writer.WriteCellData(1, new CellData("", CellPresence.Missing));
+        writer.WriteCellData(2, new CellData("3", CellPresence.Value));
+        await writer.WriteEndRecordAsync(default);
+        await writer.FlushAsync(default);
+
+        // Assert
+        stream.ToArray().Should().Equal(Utf8("a,\"b,\"\"c\"\"\",名前\n1,,3\n"));
+    }
+
+    [Fact]
+    public async Task WriteEndRecordAsync_WithRecordOver64KbFollowedByShortRecord_WritesBothCompletely()
+    {
+        // Arrange
+        string longValue = string.Concat(Enumerable.Repeat("東\"京😀", 10_000));
+        string escapedLongValue = string.Concat(Enumerable.Repeat("東\"\"京😀", 10_000));
+        using MemoryStream stream = new();
+        using CsvRecordWriter writer = new(stream, _outputSchema);
+
+        // Act
+        await writer.WriteStartRecordAsync(default);
+        writer.WriteCellData(0, new CellData(longValue, CellPresence.Value));
+        await writer.WriteEndRecordAsync(default);
+        await writer.WriteStartRecordAsync(default);
+        writer.WriteCellData(0, new CellData("x", CellPresence.Value));
+        await writer.WriteEndRecordAsync(default);
+        await writer.FlushAsync(default);
+
+        // Assert
+        stream.ToArray().Should().Equal(Utf8($"\"{escapedLongValue}\"\nx\n"));
     }
 
     [Fact]
@@ -89,8 +176,7 @@ public sealed class CsvRecordWriterTests
     {
         // Arrange
         using MemoryStream stream = new();
-        using StreamWriter streamWriter = new(stream, new UTF8Encoding(false), leaveOpen: true);
-        using CsvRecordWriter writer = new(streamWriter, _outputSchema);
+        using CsvRecordWriter writer = new(stream, _outputSchema);
         await writer.WriteStartRecordAsync(default);
         writer.WriteCellData(0, new CellData("x", CellPresence.Value));
         await writer.WriteEndRecordAsync(default);
@@ -100,28 +186,7 @@ public sealed class CsvRecordWriterTests
         await writer.FlushAsync(default);
 
         // Assert — no closing frame is appended.
-        string output = Encoding.UTF8.GetString(stream.ToArray());
-        output.Should().Be("x\n");
-    }
-
-    [Fact]
-    public async Task Constructor_WithCrlfConfiguredWriter_PinsLineEndingsToLf()
-    {
-        // Arrange — an explicitly CRLF-configured StreamWriter proves the constructor's NewLine
-        // override deterministically, independent of the host OS's Environment.NewLine.
-        using MemoryStream stream = new();
-        using StreamWriter streamWriter = new(stream, new UTF8Encoding(false), leaveOpen: true) { NewLine = "\r\n" };
-        using CsvRecordWriter writer = new(streamWriter, _outputSchema);
-        await writer.WriteStartRecordAsync(default);
-        writer.WriteCellData(0, new CellData("x", CellPresence.Value));
-        await writer.WriteEndRecordAsync(default);
-
-        // Act
-        await writer.FlushAsync(default);
-
-        // Assert — the record terminator is LF regardless of the injected writer's NewLine.
-        string output = Encoding.UTF8.GetString(stream.ToArray());
-        output.Should().Be("x\n");
+        stream.ToArray().Should().Equal(Utf8("x\n"));
     }
 
     [Fact]
@@ -129,8 +194,7 @@ public sealed class CsvRecordWriterTests
     {
         // Arrange
         using MemoryStream stream = new();
-        using StreamWriter streamWriter = new(stream, new UTF8Encoding(false), leaveOpen: true);
-        CsvRecordWriter writer = new(streamWriter, _outputSchema);
+        CsvRecordWriter writer = new(stream, _outputSchema);
         writer.Dispose();
 
         // Act
@@ -141,17 +205,87 @@ public sealed class CsvRecordWriterTests
         exception.ObjectName.Should().Be(typeof(CsvRecordWriter).FullName);
     }
 
-    private static async Task<string> WriteSingleCellAndReadAsync(CellPresence presence, string value = "", CellEncoding encoding = CellEncoding.PlainText)
+    [Fact]
+    public void Dispose_CalledTwice_DisposesStreamWithoutThrowing()
+    {
+        // Arrange
+        using MemoryStream stream = new();
+        CsvRecordWriter writer = new(stream, _outputSchema);
+        writer.Dispose();
+
+        // Act
+        Action act = () => writer.Dispose();
+
+        // Assert
+        act.Should().NotThrow();
+        stream.CanWrite.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task DisposeAsync_CalledTwice_DisposesStreamWithoutThrowing()
+    {
+        // Arrange
+        using MemoryStream stream = new();
+        CsvRecordWriter writer = new(stream, _outputSchema);
+        await writer.DisposeAsync();
+
+        // Act
+        Func<Task> act = async () => await writer.DisposeAsync();
+
+        // Assert
+        await act.Should().NotThrowAsync();
+        stream.CanWrite.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task WriteStartRecordAsync_OnCopyAfterOriginalDisposed_ThrowsObjectDisposedException()
+    {
+        // Arrange — struct copies share the pooled buffer, which must not be usable once returned.
+        using MemoryStream stream = new();
+        CsvRecordWriter writer = new(stream, _outputSchema);
+        CsvRecordWriter copy = writer;
+        await writer.DisposeAsync();
+        await copy.WriteStartRecordAsync(default);
+
+        // Act
+        Action act = () => copy.WriteCellData(0, new CellData("x", CellPresence.Value));
+
+        // Assert
+        act.Should().Throw<ObjectDisposedException>();
+    }
+
+    [Fact]
+    public async Task WriteEndRecordAsync_OnDefaultInstance_DoesNothing()
+    {
+        // Arrange
+        CsvRecordWriter writer = default;
+
+        // Act
+        Func<Task> act = async () =>
+        {
+            await writer.WriteHeaderAsync(default);
+            await writer.WriteStartRecordAsync(default);
+            writer.WriteCellData(0, new CellData("x", CellPresence.Value));
+            await writer.WriteEndRecordAsync(default);
+            await writer.FlushAsync(default);
+        };
+
+        // Assert
+        await act.Should().NotThrowAsync();
+    }
+
+    private static byte[] Utf8(string text) => Encoding.UTF8.GetBytes(text);
+
+    private static async Task<byte[]> WriteSingleCellAndReadAsync(CellPresence presence, string value = "", CellEncoding encoding = CellEncoding.PlainText)
     {
         using MemoryStream stream = new();
-        using StreamWriter streamWriter = new(stream, new UTF8Encoding(false), leaveOpen: true);
-        using CsvRecordWriter writer = new(streamWriter, _outputSchema);
+        using CsvRecordWriter writer = new(stream, _outputSchema);
 
         await writer.WriteStartRecordAsync(default);
         writer.WriteCellData(0, new CellData(value, presence, encoding));
         await writer.WriteEndRecordAsync(default);
         await writer.FlushAsync(default);
 
-        return Encoding.UTF8.GetString(stream.ToArray());
+        return stream.ToArray();
     }
 }

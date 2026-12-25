@@ -15,7 +15,7 @@ internal sealed class PooledBufferWriter : IBufferWriter<byte>, IDisposable
         _buffer = ArrayPool<byte>.Shared.Rent(initialSize);
     }
 
-    public JsonRawBytes WrittenMemory
+    public ReadOnlyMemory<byte> WrittenMemory
     {
         get
         {
