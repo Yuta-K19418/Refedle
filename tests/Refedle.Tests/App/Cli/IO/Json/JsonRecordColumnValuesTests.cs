@@ -92,6 +92,24 @@ public sealed class JsonRecordColumnValuesTests : IDisposable
     }
 
     [Theory]
+    [InlineData("1")]
+    [InlineData("[1]")]
+    public void Read_NextRecordIsNotAnObject_DropsThePreviousValue(string record)
+    {
+        // Arrange
+        FilterSpec[] filters = [new(0, ComparisonType.Text, FilterOperator.Equals, "1")];
+        JsonRecordColumnValues values = Create(["a"], ["a"], filters);
+        values.Read(Record("""{"a":1}"""));
+
+        // Act
+        values.Read(Record(record));
+
+        // Assert
+        Cell(values, 0).Should().Be((CellPresence.Missing, ""));
+        values.EvaluateFilters().Should().BeFalse();
+    }
+
+    [Theory]
     [InlineData("""{"a":"x"}""", "x", true)]
     [InlineData("""{"a":"y"}""", "x", false)]
     [InlineData("""{"a":"x","a":"y"}""", "x", true)]

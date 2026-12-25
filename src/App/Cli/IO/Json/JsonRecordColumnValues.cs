@@ -16,32 +16,32 @@ namespace Refedle.App.Cli.IO.Json;
 /// </summary>
 internal sealed class JsonRecordColumnValues
 {
-    private readonly byte[][] _columnNameUtf8Bytes;
-    private readonly int[] _valueIndexByOutputColumn;
-
-    // Filters whose source column is not an input column are left out.
-    private readonly FilterSpec[] _filters;
-    private readonly int[] _valueIndexByFilter;
-
-    // The current record's raw value bytes per used column; empty means the record has no such key.
-    private readonly JsonRawBytes[] _values;
+    // One per input column that is used; the other two arrays refer to these same objects.
+    private readonly UsedColumn[] _usedColumns;
+    private readonly UsedColumn[] _outputColumns;
+    private readonly ColumnFilter[] _filters;
 
     public JsonRecordColumnValues(IReadOnlyList<string> inputColumnNames, BatchOutputSchema outputSchema)
     {
         string[] sourceNames = [.. inputColumnNames];
-        int[] outputSourceIndexes = [.. outputSchema.Columns
+
+        int[] inputIndexesByOutputIndex = [.. outputSchema.Columns
             .Select(c => Array.IndexOf(sourceNames, c.SourceName) is >= 0 and int index
                 ? index
                 : throw new UnreachableException($"Output source column '{c.SourceName}' is not an input column."))];
 
-        _filters = [.. outputSchema.Filters
+        // Filters whose source column is not an input column are left out.
+        FilterSpec[] filters = [.. outputSchema.Filters
             .Where(f => f.SourceColumnIndex >= 0 && f.SourceColumnIndex < sourceNames.Length)];
 
-        int[] usedIndexes = [.. outputSourceIndexes.Union(_filters.Select(static f => f.SourceColumnIndex))];
-        _columnNameUtf8Bytes = [.. usedIndexes.Select(i => Encoding.UTF8.GetBytes(sourceNames[i]))];
-        _valueIndexByOutputColumn = [.. outputSourceIndexes.Select(i => Array.IndexOf(usedIndexes, i))];
-        _valueIndexByFilter = [.. _filters.Select(f => Array.IndexOf(usedIndexes, f.SourceColumnIndex))];
-        _values = new JsonRawBytes[usedIndexes.Length];
+        // Keyed by input column index, so that every use of one input column shares one object.
+        Dictionary<int, UsedColumn> columnsByInputIndex = inputIndexesByOutputIndex
+            .Union(filters.Select(static f => f.SourceColumnIndex))
+            .ToDictionary(static i => i, i => new UsedColumn(Encoding.UTF8.GetBytes(sourceNames[i])));
+
+        _usedColumns = [.. columnsByInputIndex.Values];
+        _outputColumns = [.. inputIndexesByOutputIndex.Select(i => columnsByInputIndex[i])];
+        _filters = [.. filters.Select(f => new ColumnFilter(f, columnsByInputIndex[f.SourceColumnIndex]))];
     }
 
     /// <summary>
@@ -53,9 +53,12 @@ internal sealed class JsonRecordColumnValues
     /// </param>
     public void Read(JsonRawBytes record)
     {
-        Array.Clear(_values);
+        foreach (UsedColumn column in _usedColumns)
+        {
+            column.Value = default;
+        }
 
-        int remaining = _values.Length;
+        int remaining = _usedColumns.Length;
         if (remaining == 0)
         {
             return;
@@ -79,22 +82,21 @@ internal sealed class JsonRecordColumnValues
     /// </summary>
     public bool EvaluateFilters()
     {
-        for (int i = 0; i < _filters.Length; i++)
+        foreach ((FilterSpec spec, UsedColumn column) in _filters)
         {
-            JsonRawBytes value = _values[_valueIndexByFilter[i]];
-            if (value.IsEmpty)
+            if (column.Value.IsEmpty)
             {
                 return false;
             }
 
-            (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractValue(value.Span);
+            (CellPresence presence, string text) = JsonObjectCellExtractor.ExtractValue(column.Value.Span);
 
             if (presence != CellPresence.Value)
             {
                 return false;
             }
 
-            if (!FilterEvaluator.EvaluateFilter(text.AsSpan(), _filters[i]))
+            if (!FilterEvaluator.EvaluateFilter(text.AsSpan(), spec))
             {
                 return false;
             }
@@ -111,7 +113,7 @@ internal sealed class JsonRecordColumnValues
     /// <param name="valueBuffer">The pooled buffer the decoded value is written into.</param>
     public CellData GetCellData(int outputColumnIndex, PooledValueBuffer valueBuffer)
     {
-        JsonRawBytes value = _values[_valueIndexByOutputColumn[outputColumnIndex]];
+        JsonRawBytes value = _outputColumns[outputColumnIndex].Value;
         return value.IsEmpty
             ? new CellData([], CellPresence.Missing)
             : JsonObjectCellReader.ReadValue(value, valueBuffer);
@@ -121,28 +123,38 @@ internal sealed class JsonRecordColumnValues
     // The first occurrence of a duplicated key wins, even when it is null.
     private bool ReadPropertyInto(ref Utf8JsonReader reader, JsonRawBytes record)
     {
-        int valueIndex = FindValueIndex(ref reader);
-        if (valueIndex < 0 || !_values[valueIndex].IsEmpty)
+        UsedColumn? column = FindUsedColumn(ref reader);
+        if (column is null || !column.Value.IsEmpty)
         {
             reader.Skip();
             return false;
         }
 
         reader.Read();
-        _values[valueIndex] = JsonByteExtractor.ExtractValueBytes(ref reader, record);
+        column.Value = JsonByteExtractor.ExtractValueBytes(ref reader, record);
         return true;
     }
 
-    private int FindValueIndex(ref Utf8JsonReader reader)
+    private UsedColumn? FindUsedColumn(ref Utf8JsonReader reader)
     {
-        for (int i = 0; i < _columnNameUtf8Bytes.Length; i++)
+        foreach (UsedColumn column in _usedColumns)
         {
-            if (reader.ValueTextEquals(_columnNameUtf8Bytes[i]))
+            if (reader.ValueTextEquals(column.NameUtf8Bytes))
             {
-                return i;
+                return column;
             }
         }
 
-        return -1;
+        return null;
     }
+
+    private sealed class UsedColumn(byte[] nameUtf8Bytes)
+    {
+        public byte[] NameUtf8Bytes { get; } = nameUtf8Bytes;
+
+        // The current record's raw value bytes; empty means the record has no such key.
+        public JsonRawBytes Value { get; set; }
+    }
+
+    private sealed record ColumnFilter(FilterSpec Spec, UsedColumn Column);
 }
