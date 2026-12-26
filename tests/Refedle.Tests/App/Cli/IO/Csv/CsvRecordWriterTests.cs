@@ -190,51 +190,50 @@ public sealed class CsvRecordWriterTests
     }
 
     [Fact]
-    public void ThrowIfDisposed_AfterDispose_ThrowsWithConcreteTypeName()
+    public async Task PublicMethods_AfterDispose_ThrowWithConcreteTypeName()
     {
         // Arrange
-        using MemoryStream stream = new();
+        using DisposeCountingStream stream = new();
         CsvRecordWriter writer = new(stream, _outputSchema);
         writer.Dispose();
 
         // Act
-        Action act = () => writer.ThrowIfDisposed();
+        Func<Task>[] calls =
+        [
+            () =>
+            {
+                writer.ThrowIfDisposed();
+                return Task.CompletedTask;
+            },
+            async () => await writer.WriteHeaderAsync(default),
+            async () => await writer.WriteStartRecordAsync(default),
+            () =>
+            {
+                writer.WriteCellData(0, new CellData("x", CellPresence.Value));
+                return Task.CompletedTask;
+            },
+            async () => await writer.WriteEndRecordAsync(default),
+            async () => await writer.WriteFooterAsync(default),
+            async () => await writer.FlushAsync(default),
+        ];
 
         // Assert
-        ObjectDisposedException exception = act.Should().Throw<ObjectDisposedException>().Which;
-        exception.ObjectName.Should().Be(typeof(CsvRecordWriter).FullName);
+        await AssertAllThrowDisposedAsync(calls);
     }
 
     [Fact]
-    public void Dispose_CalledTwice_DisposesStreamWithoutThrowing()
+    public void Dispose_CalledTwice_DisposesStreamOnce()
     {
         // Arrange
-        using MemoryStream stream = new();
+        using DisposeCountingStream stream = new();
         CsvRecordWriter writer = new(stream, _outputSchema);
         writer.Dispose();
 
         // Act
-        Action act = () => writer.Dispose();
+        writer.Dispose();
 
         // Assert
-        act.Should().NotThrow();
-        stream.CanWrite.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task DisposeAsync_CalledTwice_DisposesStreamWithoutThrowing()
-    {
-        // Arrange
-        using MemoryStream stream = new();
-        CsvRecordWriter writer = new(stream, _outputSchema);
-        await writer.DisposeAsync();
-
-        // Act
-        Func<Task> act = async () => await writer.DisposeAsync();
-
-        // Assert
-        await act.Should().NotThrowAsync();
-        stream.CanWrite.Should().BeFalse();
+        stream.DisposeCount.Should().Be(1);
     }
 
     [Fact]
@@ -244,7 +243,7 @@ public sealed class CsvRecordWriterTests
         using MemoryStream stream = new();
         CsvRecordWriter writer = new(stream, _outputSchema);
         CsvRecordWriter copy = writer;
-        await writer.DisposeAsync();
+        writer.Dispose();
         await copy.WriteStartRecordAsync(default);
 
         // Act
@@ -254,24 +253,13 @@ public sealed class CsvRecordWriterTests
         act.Should().Throw<ObjectDisposedException>();
     }
 
-    [Fact]
-    public async Task WriteEndRecordAsync_OnDefaultInstance_DoesNothing()
+    private static async Task AssertAllThrowDisposedAsync(Func<Task>[] calls)
     {
-        // Arrange
-        CsvRecordWriter writer = default;
-
-        // Act
-        Func<Task> act = async () =>
+        foreach (Func<Task> call in calls)
         {
-            await writer.WriteHeaderAsync(default);
-            await writer.WriteStartRecordAsync(default);
-            writer.WriteCellData(0, new CellData("x", CellPresence.Value));
-            await writer.WriteEndRecordAsync(default);
-            await writer.FlushAsync(default);
-        };
-
-        // Assert
-        await act.Should().NotThrowAsync();
+            ObjectDisposedException exception = (await call.Should().ThrowExactlyAsync<ObjectDisposedException>()).Which;
+            exception.ObjectName.Should().Be(typeof(CsvRecordWriter).FullName);
+        }
     }
 
     private static byte[] Utf8(string text) => Encoding.UTF8.GetBytes(text);

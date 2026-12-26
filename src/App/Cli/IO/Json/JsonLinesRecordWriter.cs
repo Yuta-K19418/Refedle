@@ -8,9 +8,9 @@ internal struct JsonLinesRecordWriter : IRecordWriter
 {
     private const int InitialBufferSize = 1024 * 64; // 64 KB
     private readonly BatchOutputSchema _outputSchema;
-    private Stream? _stream;
-    private PooledBufferWriter? _bufferWriter;
-    private Utf8JsonWriter? _jsonWriter;
+    private readonly Stream _stream;
+    private readonly PooledBufferWriter _bufferWriter;
+    private readonly Utf8JsonWriter _jsonWriter;
     private bool _disposed;
 
     public JsonLinesRecordWriter(Stream stream, BatchOutputSchema outputSchema)
@@ -40,11 +40,6 @@ internal struct JsonLinesRecordWriter : IRecordWriter
     public readonly ValueTask WriteStartRecordAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
-        if (_jsonWriter is null || _bufferWriter is null)
-        {
-            return default;
-        }
-
         _bufferWriter.Clear();
         _jsonWriter.Reset();
         _jsonWriter.WriteStartObject();
@@ -54,22 +49,12 @@ internal struct JsonLinesRecordWriter : IRecordWriter
     public readonly void WriteCellData(int outputColumnIndex, CellData cell)
     {
         ThrowIfDisposed();
-        if (_jsonWriter is null)
-        {
-            return;
-        }
-
         JsonCellWriter.WriteCellData(_jsonWriter, _outputSchema, outputColumnIndex, cell);
     }
 
     public readonly async ValueTask WriteEndRecordAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
-        if (_jsonWriter is null || _stream is null || _bufferWriter is null)
-        {
-            return;
-        }
-
         _jsonWriter.WriteEndObject();
 
         _jsonWriter.Flush();
@@ -97,11 +82,6 @@ internal struct JsonLinesRecordWriter : IRecordWriter
     public readonly async ValueTask FlushAsync(CancellationToken ct)
     {
         ThrowIfDisposed();
-        if (_stream is null)
-        {
-            return;
-        }
-
         await _stream.FlushAsync(ct).ConfigureAwait(false);
     }
 
@@ -117,36 +97,9 @@ internal struct JsonLinesRecordWriter : IRecordWriter
             return;
         }
 
-        _jsonWriter?.Dispose();
-        _jsonWriter = null;
-        _bufferWriter?.Dispose();
-        _bufferWriter = null;
-        _stream?.Dispose();
-        _stream = null;
         _disposed = true;
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        if (_jsonWriter is not null)
-        {
-            await _jsonWriter.DisposeAsync().ConfigureAwait(false);
-            _jsonWriter = null;
-        }
-
-        _bufferWriter?.Dispose();
-        _bufferWriter = null;
-        if (_stream is not null)
-        {
-            await _stream.DisposeAsync().ConfigureAwait(false);
-            _stream = null;
-        }
-
-        _disposed = true;
+        _jsonWriter.Dispose();
+        _bufferWriter.Dispose();
+        _stream.Dispose();
     }
 }

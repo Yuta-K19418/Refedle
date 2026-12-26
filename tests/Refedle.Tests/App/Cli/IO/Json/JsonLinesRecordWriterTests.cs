@@ -75,18 +75,74 @@ public sealed class JsonLinesRecordWriterTests
     }
 
     [Fact]
-    public void ThrowIfDisposed_AfterDispose_ThrowsWithConcreteTypeName()
+    public async Task PublicMethods_AfterDispose_ThrowWithConcreteTypeName()
     {
         // Arrange
-        using MemoryStream stream = new();
+        using DisposeCountingStream stream = new();
         JsonLinesRecordWriter writer = new(stream, _outputSchema);
         writer.Dispose();
 
         // Act
-        Action act = () => writer.ThrowIfDisposed();
+        Func<Task>[] calls =
+        [
+            () =>
+            {
+                writer.ThrowIfDisposed();
+                return Task.CompletedTask;
+            },
+            async () => await writer.WriteHeaderAsync(default),
+            async () => await writer.WriteStartRecordAsync(default),
+            () =>
+            {
+                writer.WriteCellData(0, new CellData("x", CellPresence.Value));
+                return Task.CompletedTask;
+            },
+            async () => await writer.WriteEndRecordAsync(default),
+            async () => await writer.WriteFooterAsync(default),
+            async () => await writer.FlushAsync(default),
+        ];
 
         // Assert
-        ObjectDisposedException exception = act.Should().Throw<ObjectDisposedException>().Which;
-        exception.ObjectName.Should().Be(typeof(JsonLinesRecordWriter).FullName);
+        await AssertAllThrowDisposedAsync(calls);
+    }
+
+    [Fact]
+    public void Dispose_CalledTwice_DisposesStreamOnce()
+    {
+        // Arrange
+        using DisposeCountingStream stream = new();
+        JsonLinesRecordWriter writer = new(stream, _outputSchema);
+        writer.Dispose();
+
+        // Act
+        writer.Dispose();
+
+        // Assert
+        stream.DisposeCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task WriteStartRecordAsync_OnCopyAfterOriginalDisposed_ThrowsObjectDisposedException()
+    {
+        // Arrange — struct copies share the JSON writer, which must not be usable once disposed.
+        using MemoryStream stream = new();
+        JsonLinesRecordWriter writer = new(stream, _outputSchema);
+        JsonLinesRecordWriter copy = writer;
+        writer.Dispose();
+
+        // Act
+        Func<Task> act = async () => await copy.WriteStartRecordAsync(default);
+
+        // Assert
+        await act.Should().ThrowAsync<ObjectDisposedException>();
+    }
+
+    private static async Task AssertAllThrowDisposedAsync(Func<Task>[] calls)
+    {
+        foreach (Func<Task> call in calls)
+        {
+            ObjectDisposedException exception = (await call.Should().ThrowExactlyAsync<ObjectDisposedException>()).Which;
+            exception.ObjectName.Should().Be(typeof(JsonLinesRecordWriter).FullName);
+        }
     }
 }
