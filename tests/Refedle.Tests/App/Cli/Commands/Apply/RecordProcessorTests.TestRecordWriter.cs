@@ -26,7 +26,6 @@ public sealed partial class RecordProcessorTests
         }
 
         public readonly void Dispose() { }
-        public readonly ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
         public readonly ValueTask WriteHeaderAsync(CancellationToken ct)
         {

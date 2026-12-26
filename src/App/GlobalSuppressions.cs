@@ -303,7 +303,7 @@ using System.Diagnostics.CodeAnalysis;
     "CA1001:Types that own disposable fields should be disposable",
     Scope = "type",
     Target = "~T:Refedle.App.Cli.IO.Json.JsonLinesRecordWriter",
-    Justification = "JsonLinesRecordWriter is a struct designed for monomorphization as per ADR. It implements IRecordWriter which inherits from IDisposable and IAsyncDisposable, but CA1001 analyzer may be confused by structs or specific field types.")]
+    Justification = "JsonLinesRecordWriter is a struct designed for monomorphization as per ADR. It implements IRecordWriter which inherits from IDisposable, but CA1001 analyzer may be confused by structs or specific field types.")]
 
 // Cli.JsonArrayRecordWriter
 [assembly: SuppressMessage(
@@ -311,7 +311,7 @@ using System.Diagnostics.CodeAnalysis;
     "CA1001:Types that own disposable fields should be disposable",
     Scope = "type",
     Target = "~T:Refedle.App.Cli.IO.Json.JsonArrayRecordWriter",
-    Justification = "JsonArrayRecordWriter is a struct designed for monomorphization as per ADR. It implements IRecordWriter which inherits from IDisposable and IAsyncDisposable, but CA1001 analyzer may be confused by structs or specific field types — same false positive as JsonLinesRecordWriter.")]
+    Justification = "JsonArrayRecordWriter is a struct designed for monomorphization as per ADR. It implements IRecordWriter which inherits from IDisposable, but CA1001 analyzer may be confused by structs or specific field types — same false positive as JsonLinesRecordWriter.")]
 
 // Cli.CsvRecordWriter
 [assembly: SuppressMessage(
@@ -319,7 +319,7 @@ using System.Diagnostics.CodeAnalysis;
     "CA1001:Types that own disposable fields should be disposable",
     Scope = "type",
     Target = "~T:Refedle.App.Cli.IO.Csv.CsvRecordWriter",
-    Justification = "CsvRecordWriter is a struct designed for monomorphization. It implements IRecordWriter (which inherits IDisposable and IAsyncDisposable) and disposes _bufferWriter in both, but the CA1001 analyzer is confused by structs — same false positive as JsonLinesRecordWriter.")]
+    Justification = "CsvRecordWriter is a struct designed for monomorphization. It implements IRecordWriter (which inherits IDisposable) and disposes _bufferWriter in Dispose(), but the CA1001 analyzer is confused by structs — same false positive as JsonLinesRecordWriter.")]
 
 // Cli.BareJsonLinesRecordReader
 [assembly: SuppressMessage(
