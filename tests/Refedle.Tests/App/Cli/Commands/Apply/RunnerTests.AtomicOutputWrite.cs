@@ -299,6 +299,7 @@ public sealed partial class RunnerTests
             IReadOnlyList<KeyPathSegment>? drillDownKeyPath,
             IReadOnlyList<string> inputColumnNames,
             BatchOutputSchema outputSchema,
+            bool isStrict,
             IAppLogger logger,
             CancellationToken ct)
         {

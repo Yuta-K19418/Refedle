@@ -187,6 +187,7 @@ public class FormatDispatcherGenerator : IIncrementalGenerator
         sb.AppendLine("        IReadOnlyList<KeyPathSegment>? drillDownKeyPath,");
         sb.AppendLine("        IReadOnlyList<string> inputColumnNames,");
         sb.AppendLine("        BatchOutputSchema outputSchema,");
+        sb.AppendLine("        bool isStrict,");
         sb.AppendLine("        IAppLogger logger,");
         sb.AppendLine("        CancellationToken ct)");
         sb.AppendLine("    {");
@@ -201,7 +202,7 @@ public class FormatDispatcherGenerator : IIncrementalGenerator
                     $"            (DataFormat.{reader.FormatName}, DataFormat.{writer.FormatName}) =>"
                 );
                 sb.AppendLine(
-                    $"                await Run{reader.FormatName}To{writer.FormatName}Async(inputFile, outputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, ct),"
+                    $"                await Run{reader.FormatName}To{writer.FormatName}Async(inputFile, outputFile, drillDownKeyPath, inputColumnNames, outputSchema, isStrict, logger, ct),"
                 );
             }
         }
@@ -225,11 +226,12 @@ public class FormatDispatcherGenerator : IIncrementalGenerator
                 sb.AppendLine("        IReadOnlyList<KeyPathSegment>? drillDownKeyPath,");
                 sb.AppendLine("        IReadOnlyList<string> inputColumnNames,");
                 sb.AppendLine("        BatchOutputSchema outputSchema,");
+                sb.AppendLine("        bool isStrict,");
                 sb.AppendLine("        IAppLogger logger,");
                 sb.AppendLine("        CancellationToken ct)");
                 sb.AppendLine("    {");
 
-                sb.AppendLine("        var collector = new IssueCollector();");
+                sb.AppendLine("        var collector = new IssueCollector(isStrict);");
                 sb.AppendLine($"        var readerFactory = new {reader.FactoryTypeName}();");
                 sb.AppendLine(
                     $"        using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);"

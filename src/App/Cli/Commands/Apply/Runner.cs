@@ -19,7 +19,8 @@ internal static class Runner
     /// <c>--output</c> is resolved to its final target before publishing, so content lands at
     /// the link's destination, matching the pre-atomic-write <c>FileMode.Create</c> behavior.
     /// Issues collected during a successful run are reported as warnings once, after the
-    /// output has been published.
+    /// output has been published. With <c>--strict</c>, the first issue fails the run instead:
+    /// the issues are reported and no output is published.
     /// </summary>
     /// <param name="args">The validated CLI arguments.</param>
     /// <param name="logger">The app logger for logging messages.</param>
@@ -75,6 +76,14 @@ internal static class Runner
             if (batchRunResult.ExitCode is ExitCode.Success)
             {
                 await PublishAsync(batchRunResult, publishPath, tempOutputFile, logger).ConfigureAwait(false);
+                return batchRunResult.ExitCode;
+            }
+
+            if (args.IsStrict)
+            {
+                // The issues are why a strict run failed, so they are all the user gets to see.
+                await IssueReporter.ReportAsync(
+                    batchRunResult.Issues, batchRunResult.HasMoreCellIssues, batchRunResult.SkippedRowCount, logger).ConfigureAwait(false);
             }
 
             return batchRunResult.ExitCode;
@@ -114,8 +123,7 @@ internal static class Runner
         {
             File.Move(tempOutputFile, publishPath, overwrite: true);
 
-            // Reported only on success: a failed run discards its output and already
-            // reports its own error, so issue-level detail would only add noise.
+            // Reported after the move, so a failed publish shows only its own error.
             await IssueReporter.ReportAsync(
                 batchRunResult.Issues, batchRunResult.HasMoreCellIssues, batchRunResult.SkippedRowCount, logger).ConfigureAwait(false);
         }
@@ -184,7 +192,7 @@ internal static class Runner
         {
             BatchRunResult batchRunResult = await dispatcher.DispatchAsync(
                 preparation.InputFormat, outputFormat, args.InputFile, tempOutputFile,
-                preparation.Recipe.DrillDownKeyPath, preparation.ColumnNames, preparation.OutputSchema, logger, ct).ConfigureAwait(false);
+                preparation.Recipe.DrillDownKeyPath, preparation.ColumnNames, preparation.OutputSchema, args.IsStrict, logger, ct).ConfigureAwait(false);
 
             // Only a successful batch hands its temp file on to be published.
             keepTempFile = batchRunResult.ExitCode is ExitCode.Success;

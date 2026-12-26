@@ -25,6 +25,7 @@ internal sealed class HelpCommand(IAppLogger logger)
           --recipe <path>    Recipe YAML to apply
           --output <path>    Output file (optional with --dry-run)
           --dry-run          Validate and print the resolved plan without writing output
+          --strict           Fail on the first data issue and write no output
 
         Options:
           --file <path>      Open the given data file on TUI startup

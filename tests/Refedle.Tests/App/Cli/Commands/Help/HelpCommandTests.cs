@@ -40,6 +40,7 @@ public sealed class HelpCommandTests
     [InlineData("--recipe <path>")]
     [InlineData("--output <path>")]
     [InlineData("--dry-run")]
+    [InlineData("--strict")]
     [InlineData("--file <path>")]
     [InlineData("--version")]
     [InlineData("--help, -h")]
@@ -62,7 +63,7 @@ public sealed class HelpCommandTests
     [Fact]
     public async Task RunAsync_WithAnyState_WritesApplyOptionsSectionAsAContiguousBlock()
     {
-        // Arrange — a contiguous block proves the four options belong to the 'apply options:'
+        // Arrange — a contiguous block proves the five options belong to the 'apply options:'
         // section rather than each line floating anywhere in the help text.
         const string expectedSection = """
             apply options:
@@ -70,6 +71,7 @@ public sealed class HelpCommandTests
               --recipe <path>    Recipe YAML to apply
               --output <path>    Output file (optional with --dry-run)
               --dry-run          Validate and print the resolved plan without writing output
+              --strict           Fail on the first data issue and write no output
             """;
         TestAppLogger logger = new();
         HelpCommand command = new(logger);

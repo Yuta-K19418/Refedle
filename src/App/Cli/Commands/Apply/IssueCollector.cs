@@ -7,7 +7,8 @@ namespace Refedle.App.Cli.Commands.Apply;
 /// detailed entries of each kind (accumulation across loop iterations). It is a class so that
 /// the record readers, which are structs, record into the same instance from any copy.
 /// </summary>
-internal sealed class IssueCollector
+/// <param name="isStrict">Whether the run fails on its first issue (<c>--strict</c>).</param>
+internal sealed class IssueCollector(bool isStrict = false)
 {
     private readonly List<Issue> _issues = [];
     private int _listedCellIssueCount;
@@ -18,6 +19,9 @@ internal sealed class IssueCollector
 
     /// <summary>Gets the number of skipped rows, including the ones beyond the listed entries.</summary>
     public long SkippedRowCount { get; private set; }
+
+    /// <summary>Gets a value indicating whether a strict run has an issue and must stop.</summary>
+    public bool ShouldStop => isStrict && _issues.Count > 0;
 
     /// <summary>
     /// Returns whether another cell issue can be listed, and otherwise remembers that there were
