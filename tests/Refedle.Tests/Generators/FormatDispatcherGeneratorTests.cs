@@ -82,7 +82,7 @@ public sealed class FormatDispatcherGeneratorTests
         {
         }
 
-        public interface IRecordWriter : IDisposable, IAsyncDisposable
+        public interface IRecordWriter : IDisposable
         {
         }
 
@@ -98,8 +98,6 @@ public sealed class FormatDispatcherGeneratorTests
         """;
 
     private const string CsvStubsSource = """
-        using System.Threading.Tasks;
-
         namespace Refedle.App.Cli.IO.Csv;
 
         public struct CsvRecordReader : IRecordReader
@@ -110,14 +108,10 @@ public sealed class FormatDispatcherGeneratorTests
         public struct CsvRecordWriter : IRecordWriter
         {
             public void Dispose() { }
-
-            public ValueTask DisposeAsync() => default;
         }
         """;
 
     private const string JsonStubsSource = """
-        using System.Threading.Tasks;
-
         namespace Refedle.App.Cli.IO.Json;
 
         public struct JsonLinesRecordReader : IRecordReader
@@ -128,8 +122,6 @@ public sealed class FormatDispatcherGeneratorTests
         public struct JsonLinesRecordWriter : IRecordWriter
         {
             public void Dispose() { }
-
-            public ValueTask DisposeAsync() => default;
         }
         """;
 
@@ -335,7 +327,7 @@ public sealed class FormatDispatcherGeneratorTests
                 var readerFactory = new CsvRecordReaderFactory();
                 using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);
                 var writerFactory = new CsvRecordWriterFactory();
-                await using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);
+                using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);
                 return await RecordProcessor.ProcessAsync<CsvRecordReader, CsvRecordWriter>(reader, writer, outputSchema.Columns, collector, ct).ConfigureAwait(false);
             }
 
@@ -352,7 +344,7 @@ public sealed class FormatDispatcherGeneratorTests
                 var readerFactory = new CsvRecordReaderFactory();
                 using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);
                 var writerFactory = new JsonLinesRecordWriterFactory();
-                await using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);
+                using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);
                 return await RecordProcessor.ProcessAsync<CsvRecordReader, JsonLinesRecordWriter>(reader, writer, outputSchema.Columns, collector, ct).ConfigureAwait(false);
             }
 
@@ -369,7 +361,7 @@ public sealed class FormatDispatcherGeneratorTests
                 var readerFactory = new JsonLinesRecordReaderFactory();
                 using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);
                 var writerFactory = new CsvRecordWriterFactory();
-                await using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);
+                using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);
                 return await RecordProcessor.ProcessAsync<JsonLinesRecordReader, CsvRecordWriter>(reader, writer, outputSchema.Columns, collector, ct).ConfigureAwait(false);
             }
 
@@ -386,7 +378,7 @@ public sealed class FormatDispatcherGeneratorTests
                 var readerFactory = new JsonLinesRecordReaderFactory();
                 using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);
                 var writerFactory = new JsonLinesRecordWriterFactory();
-                await using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);
+                using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);
                 return await RecordProcessor.ProcessAsync<JsonLinesRecordReader, JsonLinesRecordWriter>(reader, writer, outputSchema.Columns, collector, ct).ConfigureAwait(false);
             }
         }
@@ -513,7 +505,7 @@ public sealed class FormatDispatcherGeneratorTests
                 var readerFactory = new JsonArrayRecordReaderFactory();
                 using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);
                 var writerFactory = new CsvRecordWriterFactory();
-                await using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);
+                using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);
                 return await RecordProcessor.ProcessAsync<FullAggregationRecordReader<JsonArrayBatchSourceReader>, CsvRecordWriter>(reader, writer, outputSchema.Columns, collector, ct).ConfigureAwait(false);
             }
         }
