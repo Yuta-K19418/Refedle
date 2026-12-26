@@ -19,6 +19,7 @@ internal sealed class GeneratedFormatDispatcher : IFormatDispatcher
         IReadOnlyList<KeyPathSegment>? drillDownKeyPath,
         IReadOnlyList<string> inputColumnNames,
         BatchOutputSchema outputSchema,
+        bool isStrict,
         IAppLogger logger,
         CancellationToken ct) => Generated.FormatDispatcher.DispatchAsync(
             inputFormat,
@@ -28,6 +29,7 @@ internal sealed class GeneratedFormatDispatcher : IFormatDispatcher
             drillDownKeyPath,
             inputColumnNames,
             outputSchema,
+            isStrict,
             logger,
             ct);
 }

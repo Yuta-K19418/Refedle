@@ -22,4 +22,10 @@ internal sealed record Arguments
     /// pipeline, print the resolved plan, and write no output file.
     /// </summary>
     public bool IsDryRun { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the run fails on its first issue instead of warning.
+    /// A dry run reads no rows, so it has no effect there.
+    /// </summary>
+    public bool IsStrict { get; init; }
 }

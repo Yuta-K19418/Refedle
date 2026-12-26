@@ -26,3 +26,13 @@ Adding `--dry-run` validates the recipe and input without writing any output fil
 ```bash
 refedle apply --input <input> --recipe <recipe.yaml> [--output <output>] --dry-run
 ```
+
+## Strict Mode
+
+By default, `apply` warns about data it cannot process, such as cells that cannot be converted or broken lines, and still writes the output. With `--strict`, it stops at the first problem, exits with code 1, and writes no output.
+
+```bash
+refedle apply --input <input> --recipe <recipe.yaml> --output <output> --strict
+```
+
+`--strict` has no effect with `--dry-run`.

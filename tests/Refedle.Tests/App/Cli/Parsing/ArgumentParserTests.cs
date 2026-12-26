@@ -190,6 +190,23 @@ public sealed class ArgumentParserTests
         result.Value.IsDryRun.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(true, "--input", "input.csv", "--recipe", "recipe.yaml", "--output", "output.csv", "--strict")]
+    [InlineData(true, "--strict", "--input", "input.csv", "--recipe", "recipe.yaml", "--output", "output.csv")]
+    [InlineData(false, "--input", "input.csv", "--recipe", "recipe.yaml", "--output", "output.csv")]
+    public void Parse_WithOrWithoutStrictFlag_SetsIsStrict(bool expected, params string[] args)
+    {
+        // Arrange
+
+        // Act
+        Result<Arguments> result = ArgumentParser.Parse(args);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.IsStrict.Should().Be(expected);
+        result.Value.OutputFile.Should().Be("output.csv");
+    }
+
     [Fact]
     public void Parse_WithDryRunAndNoOutput_ReturnsSuccessWithNullOutputFile()
     {

@@ -110,7 +110,7 @@ See [docs/usage/drilldown.md](docs/usage/drilldown.md) for exact behavior per no
 refedle apply --input <input> --recipe <recipe.yaml> --output <output>
 ```
 
-Replays a saved recipe against a file, no UI. Add `--dry-run` to preview the plan without writing output.
+Replays a saved recipe against a file, no UI. Add `--dry-run` to preview the plan without writing output, or `--strict` to fail instead of warning when some data cannot be processed.
 
 Supported input/output combinations, drill-down recipe rules, and `--dry-run` details: [docs/usage/cli.md](docs/usage/cli.md)
 
