@@ -1,8 +1,8 @@
 namespace Refedle.App.Cli.Commands.Apply;
 
 /// <summary>
-/// Something in the input that one run could not process as specified. Issues are only
-/// data-quality signals: they are reported as warnings and do not change the exit code.
+/// Something in the input that one run could not process as specified. Issues are data-quality
+/// signals reported as warnings; they change the exit code only with <c>--strict</c>.
 /// </summary>
 /// <param name="Id">Where in the input it happened, as shown to the user (e.g. <c>Line 11</c>).</param>
 /// <param name="Reason">Why it could not be processed.</param>

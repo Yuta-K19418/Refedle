@@ -24,6 +24,7 @@ internal interface IFormatDispatcher
     /// <param name="drillDownKeyPath">The optional drill-down key path into nested records.</param>
     /// <param name="inputColumnNames">The resolved column names of the input file.</param>
     /// <param name="outputSchema">The format-agnostic output plan.</param>
+    /// <param name="isStrict">Whether the run fails on its first issue.</param>
     /// <param name="logger">The app logger for logging messages.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The batch run result: exit code plus the collected cell issues.</returns>
@@ -35,6 +36,7 @@ internal interface IFormatDispatcher
         IReadOnlyList<KeyPathSegment>? drillDownKeyPath,
         IReadOnlyList<string> inputColumnNames,
         BatchOutputSchema outputSchema,
+        bool isStrict,
         IAppLogger logger,
         CancellationToken ct);
 }

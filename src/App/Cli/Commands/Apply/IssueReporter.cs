@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Refedle.App.Cli.Commands.Apply;
 
 /// <summary>
-/// Renders the issues collected during a successful batch run as end-of-run warnings.
+/// Renders the issues collected during a batch run as end-of-run warnings.
 /// Reported once after the run, not per row, so the worst case (a wrong-column recipe where
 /// every row fails) stays bounded by <see cref="Issue.MaxReportedIssues"/> entries per kind.
 /// </summary>

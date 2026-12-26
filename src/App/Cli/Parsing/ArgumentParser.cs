@@ -5,7 +5,7 @@ namespace Refedle.App.Cli.Parsing;
 /// <summary>
 /// Parses command-line arguments into an <see cref="Arguments"/> record.
 /// Accepts named flags in the form <c>--key value</c>, plus the value-less
-/// <c>--dry-run</c> flag.
+/// <c>--dry-run</c> and <c>--strict</c> flags.
 /// Required flags: <c>--input</c>, <c>--recipe</c>, <c>--output</c>
 /// (<c>--output</c> is optional when <c>--dry-run</c> is present).
 /// Unknown flags are rejected.
@@ -20,6 +20,7 @@ internal static partial class ArgumentParser
     private const string RecipeFlag = "--recipe";
     private const string OutputFlag = "--output";
     private const string DryRunFlag = "--dry-run";
+    private const string StrictFlag = "--strict";
 
     /// <summary>
     /// Parses the given command-line argument array into an <see cref="Arguments"/> record.
@@ -81,6 +82,12 @@ internal static partial class ArgumentParser
             return Results.Success(i + 1);
         }
 
+        if (args[i].Equals(StrictFlag, StringComparison.Ordinal))
+        {
+            result.IsStrict = true;
+            return Results.Success(i + 1);
+        }
+
         return Results.Failure<int>($"Unknown flag: {args[i]}");
     }
 
@@ -119,6 +126,7 @@ internal static partial class ArgumentParser
             RecipeFile = result.RecipeFile,
             OutputFile = result.OutputFile,
             IsDryRun = result.IsDryRun,
+            IsStrict = result.IsStrict,
         });
     }
 }
