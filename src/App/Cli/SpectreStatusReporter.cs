@@ -16,8 +16,8 @@ internal sealed class SpectreStatusReporter : IStatusReporter
         Status status = AnsiConsole.Status().Spinner(Spinner.Known.Dots);
         return await status.StartAsync(Markup.Escape(initialPhase), async ctx =>
         {
-            void setPhase(string phase) => ctx.Status(Markup.Escape(phase));
-            return await work(setPhase).ConfigureAwait(false);
+            void SetPhase(string phase) => ctx.Status(Markup.Escape(phase));
+            return await work(SetPhase).ConfigureAwait(false);
         }).ConfigureAwait(false);
     }
 }

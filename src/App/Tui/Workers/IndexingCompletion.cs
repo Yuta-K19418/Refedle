@@ -26,16 +26,16 @@ internal static class IndexingCompletion
         // Subscribe first, then check, so completion is never missed; whichever of the two
         // runs second is a no-op (idempotent -= and TrySetResult), so a race between the
         // completion event and the status check stays safe and leaves no handler attached.
-        void onBuildIndexCompleted()
+        void OnBuildIndexCompleted()
         {
-            indexer.BuildIndexCompleted -= onBuildIndexCompleted;
+            indexer.BuildIndexCompleted -= OnBuildIndexCompleted;
             indexingCompleted.TrySetResult();
         }
 
-        indexer.BuildIndexCompleted += onBuildIndexCompleted;
+        indexer.BuildIndexCompleted += OnBuildIndexCompleted;
         if (indexer.IsIndexingCompleted)
         {
-            onBuildIndexCompleted();
+            OnBuildIndexCompleted();
         }
 
         return indexingCompleted.Task;

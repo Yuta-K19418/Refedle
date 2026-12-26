@@ -39,3 +39,10 @@ SuppressNullableWarningExpression;Do not use the null-forgiving operator; handle
 //ClassDeclaration[substring(@Identifier,string-length(@Identifier)-9)='Extensions']/MethodDeclaration[not(ParameterList/Parameter[contains(@Modifiers,'this')])]/@Identifier;Keep only extension methods in an Extensions class (csharp-standards.md)
 //ClassDeclaration[substring(@Identifier,string-length(@Identifier)-9)='Extensions']/PropertyDeclaration/@Identifier;Keep only extension methods in an Extensions class (csharp-standards.md)
 //ClassDeclaration[substring(@Identifier,string-length(@Identifier)-9)='Extensions']/FieldDeclaration[not(contains(@Modifiers,'private'))];Keep only extension methods and private fields in an Extensions class (csharp-standards.md)
+# Tuple types as state. Explicit ValueTuple<...>, indexer and event types, and primary constructor
+# parameters of non-records are not checked.
+//FieldDeclaration//TupleType[not(ancestor::EqualsValueClause or ancestor::AttributeList)];Do not use a tuple as a field type; define a record or struct (csharp-standards.md)
+//PropertyDeclaration//TupleType[not(ancestor::AccessorList or ancestor::ArrowExpressionClause or ancestor::EqualsValueClause or ancestor::AttributeList)];Do not use a tuple as a property type; define a record or struct (csharp-standards.md)
+(//RecordDeclaration | //RecordStructDeclaration)/ParameterList//TupleType[not(ancestor::EqualsValueClause or ancestor::AttributeList)];Do not use a tuple as a property type; define a record or struct (csharp-standards.md)
+# Matches only an if without else followed directly by a return, returning opposite bool literals.
+//IfStatement[not(ElseClause)][((ReturnStatement | Block[count(*)=1]/ReturnStatement)[TrueLiteralExpression] and following-sibling::*[1][self::ReturnStatement[FalseLiteralExpression]]) or ((ReturnStatement | Block[count(*)=1]/ReturnStatement)[FalseLiteralExpression] and following-sibling::*[1][self::ReturnStatement[TrueLiteralExpression]])];Return the bool condition directly (csharp-standards.md)

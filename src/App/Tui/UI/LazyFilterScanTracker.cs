@@ -96,7 +96,7 @@ internal sealed class LazyFilterScanTracker : IDisposable
         // Captured by value: loading another file cancels this token, which marks the
         // outcome stale before its completion callback runs.
         CancellationToken sessionToken = _parentToken();
-        bool isScanCurrent() =>
+        bool IsScanCurrent() =>
             !_disposed
             && !sessionToken.IsCancellationRequested
             && _activeScan is { Indexer: var activeIndexer, ScanView: var activeView }
@@ -104,13 +104,13 @@ internal sealed class LazyFilterScanTracker : IDisposable
             && ReferenceEquals(activeView, view)
             && ReferenceEquals(_getCurrentView(), view);
         Action<int, int> progressHandler = (scannedRows, totalRows) =>
-            _uiThreadInvoke(() => HandleProgress(isScanCurrent, view, scannedRows, totalRows));
+            _uiThreadInvoke(() => HandleProgress(IsScanCurrent, view, scannedRows, totalRows));
 
         // Attached before the wait so the item count label stays hidden while indexing runs.
         ActiveScan scan = new(indexer, view, progressHandler);
         _activeScan = scan;
 
-        return StartScanAfterIndexingAsync(scan, isScanCurrent, indexingCompleted, sessionToken);
+        return StartScanAfterIndexingAsync(scan, IsScanCurrent, indexingCompleted, sessionToken);
     }
 
     /// <summary>

@@ -55,12 +55,7 @@ public class FormatDispatcherGenerator : IIncrementalGenerator
             return true;
         }
 
-        if (node is ClassDeclarationSyntax classDecl && classDecl.AttributeLists.Count > 0)
-        {
-            return true;
-        }
-
-        return false;
+        return node is ClassDeclarationSyntax classDecl && classDecl.AttributeLists.Count > 0;
     }
 
     private static FormatInfo? GetFormatAndType(GeneratorSyntaxContext context)
