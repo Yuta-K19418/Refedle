@@ -53,6 +53,44 @@ public sealed partial class ViewManagerTests
     }
 
     [Fact]
+    public async Task FullAggregationDrillDownAsync_WhileScanIsPending_HidesItemCountLabel()
+    {
+        // Arrange
+        using PendingDrillDownScanFixture fixture = new(_tempFiles);
+        string? textBeforeScan = GetItemCountText(fixture.Window);
+
+        // Act
+        Task scan = fixture.StartScanAsync("user");
+
+        // Assert
+        textBeforeScan.Should().Be("1 items");
+        GetItemCountText(fixture.Window).Should().BeNull();
+
+        fixture.ResumeScan();
+        await scan;
+    }
+
+    [Fact]
+    public async Task FullAggregationDrillDownAsync_WhenScanCompletes_ShowsFocusedTableRowCount()
+    {
+        // Arrange — one of the three lines has no "user", so the result and the file differ in count
+        using PendingDrillDownScanFixture fixture = new(
+            _tempFiles,
+            content: "{\"user\":{\"name\":\"Alice\"}}\n{\"other\":1}\n{\"user\":{\"name\":\"Bob\"}}\n");
+        string? textBeforeScan = GetItemCountText(fixture.Window);
+        Task scan = fixture.StartScanAsync("user");
+
+        // Act
+        fixture.ResumeScan();
+        await scan;
+
+        // Assert
+        textBeforeScan.Should().Be("3 items");
+        fixture.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>();
+        GetItemCountText(fixture.Window).Should().Be("2 items");
+    }
+
+    [Fact]
     public async Task ReturnFromDrillDown_AfterScanThroughLoadingView_RestoresOriginalTree()
     {
         // Arrange

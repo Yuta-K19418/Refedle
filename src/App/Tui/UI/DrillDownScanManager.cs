@@ -7,7 +7,7 @@ namespace Refedle.App.Tui.UI;
 /// <summary>
 /// Owns the lifecycle of the Full Aggregation DrillDown scan: the pending session, the loading view
 /// shown for it, and how it ends by result, failure or cancellation. <see cref="ViewManager"/> drives
-/// it through <see cref="RunAsync"/>, <see cref="Cancel"/> and <see cref="Dispose"/>.
+/// it through <see cref="RunAsync"/>, <see cref="Cancel"/>, <see cref="Abandon"/> and <see cref="Dispose"/>.
 /// </summary>
 /// <remarks>
 /// Threading contract: all state is UI-thread exclusive. <see cref="RunAsync"/> may be called off the
@@ -67,13 +67,14 @@ internal sealed class DrillDownScanManager : IDisposable
     /// Shows the loading view, then runs <paramref name="scanAsync"/> and queues how it ended to the UI
     /// thread. Nothing runs, and no view or state changes, when this was disposed or the file session was
     /// replaced before the view was shown. A thrown scan shows its error here and is not rethrown, so no caller shows it again.
-    /// A cancellation is rethrown unless the user caused it through <see cref="Cancel"/>.
+    /// A cancellation is rethrown unless <see cref="Cancel"/> or <see cref="Abandon"/> caused it.
     /// A result or failure of a scan whose file session was replaced meanwhile (another file was opened)
     /// is discarded without changing the new file's view or state; only the status bar hints are recomputed.
     /// A result or failure that is handled after this was disposed is ignored.
     /// </summary>
     /// <param name="scanAsync">
-    /// Runs the scan with a token that <see cref="Cancel"/> or replacing the file session cancels.
+    /// Runs the scan with a token that <see cref="Cancel"/>, <see cref="Abandon"/> or replacing the
+    /// file session cancels.
     /// </param>
     /// <param name="applyResult">Applies the scan's result on the UI thread.</param>
     /// <param name="fileSessionToken">The token of the file session the caller started the DrillDown for.</param>
@@ -115,8 +116,8 @@ internal sealed class DrillDownScanManager : IDisposable
         {
             End(session);
 
-            // This can be disposed, the user can cancel, or another file can be opened before this runs.
-            if (_disposed || session.IsCanceledByUser)
+            // This can be disposed, the scan abandoned, or another file opened before this runs.
+            if (_disposed || session.IsAbandoned)
             {
                 return;
             }
@@ -137,16 +138,28 @@ internal sealed class DrillDownScanManager : IDisposable
     /// </summary>
     internal void Cancel()
     {
+        if (Abandon())
+        {
+            _restoreViewBeforeScan();
+        }
+    }
+
+    /// <summary>
+    /// Cancels the pending scan and leaves the screen to the caller: the scan's result or failure
+    /// is never shown. Returns <c>false</c> when no scan is pending.
+    /// </summary>
+    internal bool Abandon()
+    {
         if (_session is not { } session)
         {
-            return;
+            return false;
         }
 
         // Released first: canceling can resume the scan's continuation on this thread. The session
         // is disposed once the scan has actually ended.
         _session = null;
-        session.Cancel();
-        _restoreViewBeforeScan();
+        session.Abandon();
+        return true;
     }
 
     /// <inheritdoc/>
@@ -206,7 +219,7 @@ internal sealed class DrillDownScanManager : IDisposable
         catch (OperationCanceledException)
         {
             _uiThreadInvoke(() => EndCanceled(session));
-            if (session.IsCanceledByUser)
+            if (session.IsAbandoned)
             {
                 return null;
             }
@@ -224,7 +237,7 @@ internal sealed class DrillDownScanManager : IDisposable
     {
         End(session);
 
-        if (_disposed || session.IsCanceledByUser)
+        if (_disposed || session.IsAbandoned)
         {
             return;
         }
@@ -249,7 +262,7 @@ internal sealed class DrillDownScanManager : IDisposable
     {
         End(session);
 
-        if (_disposed || session.IsCanceledByUser)
+        if (_disposed || session.IsAbandoned)
         {
             return;
         }

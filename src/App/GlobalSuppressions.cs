@@ -147,8 +147,8 @@ using System.Diagnostics.CodeAnalysis;
     "Design",
     "MA0045:Do not use blocking calls, even when the calling method must become async",
     Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.DrillDownScanSession.Cancel",
-    Justification = "The user's cancel is handled synchronously on the UI thread, which restores the previous view right after it.")]
+    Target = "~M:Refedle.App.Tui.UI.DrillDownScanSession.Abandon",
+    Justification = "Abandoning a scan, for a user's cancel or to show an error, is synchronous on the UI thread, which replaces the view right after it.")]
 [assembly: SuppressMessage(
     "Reliability",
     "CA2000:Dispose objects before losing scope",

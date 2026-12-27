@@ -376,7 +376,8 @@ internal sealed class ViewManager : IDisposable
     }
 
     /// <summary>
-    /// Displays an error message in a placeholder view.
+    /// Displays an error message in a placeholder view. A pending DrillDown scan is abandoned, so
+    /// its outcome cannot replace the message.
     /// </summary>
     /// <param name="message">The error message to display.</param>
     internal void ShowError(string message)
@@ -384,10 +385,17 @@ internal sealed class ViewManager : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentException.ThrowIfNullOrEmpty(message);
 
+        bool abandonedScan = _drillDownScanManager.Abandon();
         _state.EnterPlaceholderMode();
         PlaceholderView view = Views.PlaceholderView.Create(_state);
         view.Text = message;
         SwapView(view);
+
+        // Not every caller refreshes, and the scan's hints would otherwise stay.
+        if (abandonedScan)
+        {
+            RefreshStatusBarHints();
+        }
     }
 
     // Raised while the table is drawing, so the view swap is queued until the draw has finished.
@@ -460,8 +468,8 @@ internal sealed class ViewManager : IDisposable
     /// Orchestrates the Full Aggregation DrillDown transition: offloads file scan to a background thread
     /// via ModeController, then applies state and switches to FocusedTable view on the UI thread.
     /// A loading view replaces the content while the scan runs. A scan that throws shows the error and
-    /// is not rethrown. A canceled scan rethrows, unless the user canceled it through
-    /// <see cref="CancelDrillDownScan"/>.
+    /// is not rethrown. A canceled scan rethrows, unless <see cref="CancelDrillDownScan"/> or
+    /// <see cref="ShowError"/> abandoned it.
     /// Nothing changes when <paramref name="fileSessionToken"/> is already canceled, and the scan's
     /// outcome is discarded when it is canceled later.
     /// </summary>

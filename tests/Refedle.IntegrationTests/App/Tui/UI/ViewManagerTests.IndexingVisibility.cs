@@ -41,6 +41,24 @@ public sealed partial class ViewManagerTests
     }
 
     [Fact]
+    public async Task IndexingProgressVisibility_WhenErrorAbandonsPendingScan_IsShownAgain()
+    {
+        // Arrange
+        using PendingDrillDownScanFixture fixture = new(_tempFiles);
+        List<bool> visibilities = [];
+        fixture.ViewManager.IndexingProgressVisibilityChanged += visibilities.Add;
+        Task scan = fixture.StartScanAsync("user");
+
+        // Act
+        fixture.ViewManager.ShowError("indexing failed");
+        fixture.ResumeScan();
+        await scan;
+
+        // Assert — loading view, error screen; the abandoned scan's end adds nothing
+        visibilities.Should().Equal(false, true);
+    }
+
+    [Fact]
     public async Task IndexingProgressVisibility_WhenNewFileStartsFromDrillDownTable_IsShownForItsFirstScreen()
     {
         // Arrange — CurrentMode still reads FocusedTable until the new file's first mode change
