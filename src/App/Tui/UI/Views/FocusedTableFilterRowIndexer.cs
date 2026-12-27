@@ -17,9 +17,6 @@ internal sealed class FocusedTableFilterRowIndexer : IFilterRowIndexer
     private readonly IReadOnlyList<FocusedTableRow> _rows;
     private readonly IReadOnlyList<byte[]> _columnNamesUtf8;
     private readonly IReadOnlyList<FilterSpec> _filterSpecs;
-    private readonly int _revealThreshold;
-    private readonly TaskCompletionSource _thresholdReached =
-        new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Lock _lock = new();
     private readonly List<int> _matchedRows = [];
     private readonly ScanProgressThrottle _progressThrottle = new();
@@ -27,18 +24,15 @@ internal sealed class FocusedTableFilterRowIndexer : IFilterRowIndexer
     internal FocusedTableFilterRowIndexer(
         IReadOnlyList<FocusedTableRow> rows,
         IReadOnlyList<byte[]> columnNamesUtf8,
-        IReadOnlyList<FilterSpec> filterSpecs,
-        int revealThreshold)
+        IReadOnlyList<FilterSpec> filterSpecs)
     {
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(columnNamesUtf8);
         ArgumentNullException.ThrowIfNull(filterSpecs);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(revealThreshold);
 
         _rows = rows;
         _columnNamesUtf8 = columnNamesUtf8;
         _filterSpecs = filterSpecs;
-        _revealThreshold = revealThreshold;
     }
 
     /// <summary>
@@ -47,13 +41,6 @@ internal sealed class FocusedTableFilterRowIndexer : IFilterRowIndexer
     /// raises it with the full row count, so completion observers see the final state.
     /// </summary>
     public event Action<int, int>? ProgressChanged;
-
-    /// <summary>
-    /// Completes the moment the matched-row count reaches the reveal threshold, mid-scan.
-    /// Canceled when <see cref="BuildIndexAsync"/> ends first (success, fault, or cancellation),
-    /// so awaiting it via <c>Task.WhenAny</c> never hangs or leaks the cancellation.
-    /// </summary>
-    public Task ThresholdReached => _thresholdReached.Task;
 
     /// <inheritdoc/>
     public int TotalMatchedRows
@@ -84,20 +71,10 @@ internal sealed class FocusedTableFilterRowIndexer : IFilterRowIndexer
     /// <inheritdoc/>
     public async Task BuildIndexAsync(CancellationToken ct)
     {
-        try
-        {
-            int totalRows = _rows.Count;
-            await ScanBatchesAsync(totalRows, ct).ConfigureAwait(false);
+        await ScanBatchesAsync(_rows.Count, ct).ConfigureAwait(false);
 
-            // The final check also covers the empty source, where the loop body never runs.
-            ct.ThrowIfCancellationRequested();
-        }
-        finally
-        {
-            // A scan that never reached the threshold must not leave its wait pending,
-            // whatever way it ended; after TrySetResult this cancel is a no-op.
-            _thresholdReached.TrySetCanceled(ct);
-        }
+        // The final check also covers the empty source, where the loop body never runs.
+        ct.ThrowIfCancellationRequested();
     }
 
     private async Task ScanBatchesAsync(int totalRows, CancellationToken ct)
@@ -133,18 +110,7 @@ internal sealed class FocusedTableFilterRowIndexer : IFilterRowIndexer
         lock (_lock)
         {
             _matchedRows.Add(row);
-            SignalThresholdIfReached();
         }
-    }
-
-    private void SignalThresholdIfReached()
-    {
-        if (_matchedRows.Count < _revealThreshold)
-        {
-            return;
-        }
-
-        _thresholdReached.TrySetResult();
     }
 
     private void OnProgressChanged(int scannedRows, int totalRows)

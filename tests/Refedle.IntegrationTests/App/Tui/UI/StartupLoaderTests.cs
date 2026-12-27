@@ -42,7 +42,7 @@ public sealed class StartupLoaderTests : IDisposable
                 ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
                 RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
                 FileDialogHandler fileDialogHandler = new(
-                    app, state, viewManager, _ => { }, () => { }, _ => scanner, _ => { }, recipeCommandHandler);
+                    app, state, viewManager, _ => { }, () => { }, _ => scanner, _ => { }, recipeCommandHandler, JsonObjectScanRunner.RunAsync);
                 StartupLoader handler = new(fileDialogHandler, recipeCommandHandler);
                 return new LiveTestContext<StartupLoader>(state, viewManager, handler);
             });
@@ -104,7 +104,7 @@ public sealed class StartupLoaderTests : IDisposable
                 ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
                 RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
                 FileDialogHandler fileDialogHandler = new(
-                    app, state, viewManager, _ => { }, () => { }, _ => scanner, _ => { }, recipeCommandHandler);
+                    app, state, viewManager, _ => { }, () => { }, _ => scanner, _ => { }, recipeCommandHandler, JsonObjectScanRunner.RunAsync);
                 StartupLoader handler = new(fileDialogHandler, recipeCommandHandler);
                 return new LiveTestContext<StartupLoader>(state, viewManager, handler);
             });

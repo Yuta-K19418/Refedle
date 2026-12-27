@@ -53,15 +53,11 @@ internal sealed class FocusedTableTransformer : LazyTransformerBase
     /// <param name="rows">The materialized rows whose bytes the filter indexer scans.</param>
     /// <param name="originalSchema">The DrillDown schema before any actions are applied (no <c>"#"</c> entry).</param>
     /// <param name="actions">The ordered list of transformation actions to apply.</param>
-    /// <param name="filterRevealThreshold">
-    /// Matched rows the filter indexer must confirm before its threshold wait completes.
-    /// </param>
     public static FocusedTableTransformer Create(
         IExtendedTableSource source,
         IReadOnlyList<FocusedTableRow> rows,
         TableSchema originalSchema,
-        IReadOnlyList<IMorphAction> actions,
-        int filterRevealThreshold
+        IReadOnlyList<IMorphAction> actions
     )
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -83,8 +79,7 @@ internal sealed class FocusedTableTransformer : LazyTransformerBase
             ? new FocusedTableFilterRowIndexer(
                 rows,
                 [.. originalSchema.Columns.Select(static c => Encoding.UTF8.GetBytes(c.Name))],
-                schema.filterSpecs,
-                filterRevealThreshold)
+                schema.filterSpecs)
             : null;
 
         return new FocusedTableTransformer(

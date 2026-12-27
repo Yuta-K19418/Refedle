@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Text;
 using System.Threading.Channels;
 using AwesomeAssertions;
@@ -899,47 +898,12 @@ public sealed partial class ViewManagerTests : IDisposable
         view.Table.ColumnNames.Should().Contain("label (text)");
     }
 
-    private static async Task<Action> WaitForCallbackAsync(System.Collections.Concurrent.ConcurrentQueue<Action> captured)
-    {
-        DateTime deadline = DateTime.UtcNow.AddSeconds(10);
-        Action? callback = null;
-        while (!captured.TryDequeue(out callback) && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(10);
-        }
-
-        return callback ?? throw new TimeoutException("The filter scan did not produce a UI callback.");
-    }
-
     private static void ExecuteRemainingCallbacks(System.Collections.Concurrent.ConcurrentQueue<Action> captured)
     {
         while (captured.TryDequeue(out Action? callback))
         {
             callback();
         }
-    }
-
-    private static async Task<FocusedTableView> WaitForFocusedTableViewAsync(
-        ViewManager viewManager,
-        System.Collections.Concurrent.ConcurrentQueue<Action> captured)
-    {
-        DateTime deadline = DateTime.UtcNow.AddSeconds(10);
-        while (viewManager.GetCurrentView() is not FocusedTableView && DateTime.UtcNow < deadline)
-        {
-            bool executedAny = false;
-            while (captured.TryDequeue(out Action? callback))
-            {
-                callback();
-                executedAny = true;
-            }
-
-            if (!executedAny)
-            {
-                await Task.Delay(10);
-            }
-        }
-
-        return viewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
     }
 
     private static void AssertAtFirstPageAndRow(FocusedTableView view)
@@ -968,6 +932,64 @@ public sealed partial class ViewManagerTests : IDisposable
         captured.Count.Should().BeGreaterThanOrEqualTo(expectedCount);
     }
 
+    /// <summary>
+    /// Executes queued callbacks, waiting on the queue for the next one, until the current view is a
+    /// FocusedTable view whose scan overlay is gone.
+    /// </summary>
+    private static async Task<FocusedTableView> RunUntilFilterCompletedAsync(
+        ViewManager viewManager,
+        SignalingCallbackQueue captured,
+        Terminal.Gui.ViewBase.View root)
+    {
+        ExecuteRemainingCallbacks(captured);
+        while (viewManager.GetCurrentView() is not FocusedTableView || OverlayLabels(root).Count > 0)
+        {
+            (await captured.DequeueAsync())();
+        }
+
+        return viewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Subject;
+    }
+
+    /// <summary>
+    /// Callback queue that signals each arrival, so a test waits for worker notifications without
+    /// polling. The time limit only turns a lost notification into a failure instead of a hang.
+    /// </summary>
+    private sealed class SignalingCallbackQueue : System.Collections.Concurrent.ConcurrentQueue<Action>, IDisposable
+    {
+        private static readonly TimeSpan _deadlockGuard = TimeSpan.FromSeconds(30);
+        private readonly SemaphoreSlim _arrivals = new(0);
+
+        public new void Enqueue(Action callback)
+        {
+            base.Enqueue(callback);
+            _arrivals.Release();
+        }
+
+        public async Task WaitForCountAsync(int expectedCount)
+        {
+            while (Count < expectedCount)
+            {
+                await WaitForArrivalAsync();
+            }
+        }
+
+        public async Task<Action> DequeueAsync()
+        {
+            Action? callback;
+            while (!TryDequeue(out callback))
+            {
+                await WaitForArrivalAsync();
+            }
+
+            return callback;
+        }
+
+        public void Dispose() => _arrivals.Dispose();
+
+        private async Task WaitForArrivalAsync() =>
+            (await _arrivals.WaitAsync(_deadlockGuard)).Should().BeTrue("a UI callback must arrive");
+    }
+
     private static FocusedTableTransformer GetFocusedTableTransformer(FocusedTableView view) =>
         view.Table.Should().BeOfType<PagedTableSource>().Which
             .Inner.Should().BeOfType<ColumnWidthStabilizingTableSource>().Which
@@ -976,8 +998,7 @@ public sealed partial class ViewManagerTests : IDisposable
     /// <summary>
     /// DrillDown whose first <paramref name="matchedRows"/> rows match a "Match" filter and
     /// whose read of the very next row faults, so the background scan fails deterministically
-    /// mid-batch — before the reveal threshold when <paramref name="matchedRows"/> is below
-    /// it, after the threshold otherwise.
+    /// mid-batch.
     /// </summary>
     private static DrillDownState CreateFaultingDrillDown(int matchedRows)
     {
@@ -992,104 +1013,60 @@ public sealed partial class ViewManagerTests : IDisposable
         return new DrillDownState(new FaultingDrillDownRows(rows, faultRowIndex: matchedRows), schema, ViewMode.JsonArrayTree, KeyPath: [], ActionStack: []);
     }
 
-    /// <summary>
-    /// Executes queued callbacks until the current view is a FocusedTable view whose scan
-    /// overlay is gone — the terminal look of a completed staged scan, regardless of how many
-    /// notifications the scan produced.
-    /// </summary>
     private static List<Label> OverlayLabels(Terminal.Gui.ViewBase.View root) =>
         [.. SelfAndDescendants(root).Where(IsProgressOverlayLabel).OfType<Label>()];
 
-    private static async Task<FocusedTableView> WaitForCompletedFocusedTableViewAsync(
-        ViewManager viewManager,
-        System.Collections.Concurrent.ConcurrentQueue<Action> captured,
-        Terminal.Gui.ViewBase.View root)
+    [Fact]
+    public async Task SwitchToFocusedTable_WithFilter_ShowsColumnNamesAtOnceThenMatchesAsTheScanFindsThem()
     {
-        DateTime deadline = DateTime.UtcNow.AddSeconds(10);
-        while (DateTime.UtcNow < deadline)
-        {
-            ExecuteRemainingCallbacks(captured);
-            if (viewManager.GetCurrentView() is FocusedTableView { } view && OverlayLabels(root).Count == 0)
-            {
-                return view;
-            }
+        // Arrange — the worker blocks on the very first row, so nothing has matched yet
+        using IApplication app = TestAppFactory.Create();
+        (DrillDownState DrillDown, GatedDrillDownRows Rows) gated = CreateGatedDrillDown(matchedInFirstBatch: 3, matchedInSecondBatch: 2, totalBatches: 2, gateRowIndex: 0);
+        using GatedDrillDownRows rows = gated.Rows;
+        FilterAction filter = FilterAction.Create("name", FilterOperator.Contains, ComparisonType.Text, "Match").Value;
+        DrillDownState drillDown = gated.DrillDown with { ActionStack = [filter] };
+        using FilterScanHarness harness = new();
+        await using GatedScanScope scope = new(rows, harness);
+        harness.State.EnterFocusedTable(drillDown);
 
-            await Task.Delay(10);
-        }
+        // Act
+        harness.ViewManager.SwitchToFocusedTable(drillDown);
+        await rows.GateReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
 
-        // failing beats returning the current view: a scan that never reached its terminal
-        // look must not pass the test through a fallback value
-        throw new TimeoutException("The filter scan did not reach its completed table view.");
+        // Assert — the table is up with its column names only, and the progress overlay is shown
+        FocusedTableView view = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
+        view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(0);
+        view.Table.ColumnNames.Should().Contain("name (text)");
+        OverlayLabels(harness.Window).Should().ContainSingle();
+
+        rows.ReleaseGate();
+        await RunUntilFilterCompletedAsync(harness.ViewManager, harness.Captured, harness.Window);
+        harness.ViewManager.GetCurrentView().Should().BeSameAs(view);
+        view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(5);
+        AssertAtFirstPageAndRow(view);
     }
 
     [Fact]
-    public async Task SwitchToFocusedTable_WithFilterAndFewMatches_ShowsLoadingViewThenTableOnCompletion()
+    public async Task SwitchToFocusedTable_WithFilterMatchingNothing_KeepsColumnNamesOnlyAfterCompletion()
     {
         // Arrange
         using IApplication app = TestAppFactory.Create();
-        FilterAction filter = FilterAction.Create("name", FilterOperator.Equals, ComparisonType.Text, "Alice3").Value;
+        FilterAction filter = FilterAction.Create("name", FilterOperator.Contains, ComparisonType.Text, "Bob").Value;
         DrillDownState drillDown = CreateNumberedDrillDown(rowCount: 12) with { ActionStack = [filter] };
-        using AppState state = new();
-        state.EnterFocusedTable(drillDown);
-        using Window window = new();
-        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
-        ConcurrentQueue<Action> captured = new();
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), captured.Enqueue, TestUiDispatch.Through(captured.Enqueue));
+        using FilterScanHarness harness = new();
+        harness.State.EnterFocusedTable(drillDown);
 
         // Act
-        viewManager.SwitchToFocusedTable(drillDown);
+        harness.ViewManager.SwitchToFocusedTable(drillDown);
+        await RunUntilFilterCompletedAsync(harness.ViewManager, harness.Captured, harness.Window);
 
-        // Assert — one match is below the display threshold, so the loading view stays
-        viewManager.GetCurrentView().Should().BeOfType<LoadingView>();
-        Action onProgress = await WaitForCallbackAsync(captured);
-        onProgress();
-        viewManager.GetCurrentView().Should().BeOfType<LoadingView>();
-
-        Action onCompleted = await WaitForCallbackAsync(captured);
-        onCompleted();
-
-        FocusedTableView view = viewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(1);
-        OverlayLabels(window).Should().BeEmpty();
+        // Assert
+        FocusedTableView view = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
+        view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(0);
     }
 
     [Fact]
-    public async Task SwitchToFocusedTable_WithFilterMatchingManyRows_RevealsTableFromThresholdNotification()
-    {
-        // Arrange
-        using IApplication app = TestAppFactory.Create();
-        FilterAction filter = FilterAction.Create("name", FilterOperator.Contains, ComparisonType.Text, "Alice").Value;
-        DrillDownState drillDown = CreateNumberedDrillDown(rowCount: 500) with { ActionStack = [filter] };
-        using AppState state = new();
-        state.EnterFocusedTable(drillDown);
-        using Window window = new();
-        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
-        ConcurrentQueue<Action> captured = new();
-        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), captured.Enqueue, TestUiDispatch.Through(captured.Enqueue));
-
-        // Act
-        viewManager.SwitchToFocusedTable(drillDown);
-        viewManager.GetCurrentView().Should().BeOfType<LoadingView>();
-
-        // Assert — 500 matched rows exceed the threshold, so the reveal and the first tick
-        // (queued in either order) both stage the table; only the completion stays pending
-        await WaitForCallbacksAsync(captured, expectedCount: 3);
-        Action onReveal = await WaitForCallbackAsync(captured);
-        onReveal();
-        Action onFirstTick = await WaitForCallbackAsync(captured);
-        onFirstTick();
-
-        FocusedTableView view = viewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(500);
-        OverlayLabels(window).Should().ContainSingle();
-
-        Action onCompleted = await WaitForCallbackAsync(captured);
-        onCompleted();
-        OverlayLabels(window).Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task SwitchToFocusedTable_WithFilterAndCancelledToken_StaysOnLoadingViewWithoutCallbacks()
+    public async Task SwitchToFocusedTable_WithFilterAndCancelledToken_ShowsEmptyTableWithoutCallbacks()
     {
         // Arrange
         using IApplication app = TestAppFactory.Create();
@@ -1104,21 +1081,22 @@ public sealed partial class ViewManagerTests : IDisposable
 
         // Assert — Task.Run with an already-canceled token never runs the scan delegate and
         // the await completes without a completion callback, so no delay is needed.
-        harness.ViewManager.GetCurrentView().Should().BeOfType<LoadingView>();
+        FocusedTableView view = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
+        view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(0);
         harness.Captured.Should().BeEmpty();
     }
 
     [Fact]
     public async Task SwitchToFocusedTable_WithFilterThenViewSwitch_StaleCallbacksDoNotRestoreFocusedTable()
     {
-        // Arrange — one match: its tick and completion queue up while the loading view stays
+        // Arrange — the tick and completion queue up without being run
         using IApplication app = TestAppFactory.Create();
         FilterAction filter = FilterAction.Create("name", FilterOperator.Contains, ComparisonType.Text, "Alice").Value;
         DrillDownState drillDown = CreateNumberedDrillDown(rowCount: 12) with { ActionStack = [filter] };
         using FilterScanHarness harness = new();
         harness.State.EnterFocusedTable(drillDown);
         harness.ViewManager.SwitchToFocusedTable(drillDown);
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2);
+        await harness.Captured.WaitForCountAsync(2);
 
         // Act — switching views cancels the scan before any callback ran
         harness.ViewManager.SwitchToFileSelection();
@@ -1139,7 +1117,7 @@ public sealed partial class ViewManagerTests : IDisposable
         state.EnterFocusedTable(drillDown);
         using Window window = new();
         ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
-        ConcurrentQueue<Action> captured = new();
+        using SignalingCallbackQueue captured = new();
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), captured.Enqueue, TestUiDispatch.Through(captured.Enqueue));
         viewManager.SwitchToFocusedTable(drillDown);
         captured.Clear();
@@ -1149,8 +1127,7 @@ public sealed partial class ViewManagerTests : IDisposable
 
         // Act
         viewBeforeFilter.OnMorphAction?.Invoke(filter);
-        FocusedTableView viewAfterFilter = await WaitForFocusedTableViewAsync(viewManager, captured);
-        ExecuteRemainingCallbacks(captured);
+        FocusedTableView viewAfterFilter = await RunUntilFilterCompletedAsync(viewManager, captured, window);
 
         // Assert
         viewAfterFilter.Should().NotBeSameAs(viewBeforeFilter);
@@ -1169,11 +1146,10 @@ public sealed partial class ViewManagerTests : IDisposable
         state.EnterFocusedTable(drillDown);
         using Window window = new();
         ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
-        ConcurrentQueue<Action> captured = new();
+        using SignalingCallbackQueue captured = new();
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), captured.Enqueue, TestUiDispatch.Through(captured.Enqueue));
         viewManager.SwitchToFocusedTable(drillDown);
-        FocusedTableView viewBeforeClear = await WaitForFocusedTableViewAsync(viewManager, captured);
-        ExecuteRemainingCallbacks(captured);
+        FocusedTableView viewBeforeClear = await RunUntilFilterCompletedAsync(viewManager, captured, window);
         viewBeforeClear.SetSelection(0, 5, false);
         state.ClearDrillDownActions();
 
@@ -1187,123 +1163,9 @@ public sealed partial class ViewManagerTests : IDisposable
     }
 
     [Fact]
-    public async Task SwitchToFocusedTable_WithFewerMatchesThanThresholdAndQueuedCallbacks_StaysOnLoadingViewUntilCompletionCallback()
-    {
-        // Arrange — 199 matches; the worker finishes before any queued callback runs (not a mid-scan test)
-        using IApplication app = TestAppFactory.Create();
-        FilterAction filter = FilterAction.Create("name", FilterOperator.Contains, ComparisonType.Text, "Match").Value;
-        DrillDownState drillDown = CreateMixedDrillDown(matchedInFirstBatch: 199, matchedInSecondBatch: 0)
-            with
-        { ActionStack = [filter] };
-        using FilterScanHarness harness = new();
-        harness.State.EnterFocusedTable(drillDown);
-
-        // Act — two batches queue two ticks (first + final) plus the completion
-        harness.ViewManager.SwitchToFocusedTable(drillDown);
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 3);
-
-        // Assert — neither tick reaches the display threshold, so the loading view stays
-        Action onFirstTick = await WaitForCallbackAsync(harness.Captured);
-        onFirstTick();
-        harness.ViewManager.GetCurrentView().Should().BeOfType<LoadingView>();
-        Action onFinalTick = await WaitForCallbackAsync(harness.Captured);
-        onFinalTick();
-        harness.ViewManager.GetCurrentView().Should().BeOfType<LoadingView>();
-
-        Action onCompleted = await WaitForCallbackAsync(harness.Captured);
-        onCompleted();
-
-        FocusedTableView view = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(199);
-        OverlayLabels(harness.Window).Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task SwitchToFocusedTable_WithThresholdMatchesAndQueuedCallbacks_RevealsTableFromThresholdAndGrowsRows()
-    {
-        // Arrange — 200 + 50 matches; callbacks are applied after the worker finished (not a mid-scan test)
-        using IApplication app = TestAppFactory.Create();
-        FilterAction filter = FilterAction.Create("name", FilterOperator.Contains, ComparisonType.Text, "Match").Value;
-        DrillDownState drillDown = CreateMixedDrillDown(matchedInFirstBatch: 200, matchedInSecondBatch: 50)
-            with
-        { ActionStack = [filter] };
-        using FilterScanHarness harness = new();
-        harness.State.EnterFocusedTable(drillDown);
-
-        // Act — the threshold reveal and both ticks queue (in any mutual order) before the completion
-        harness.ViewManager.SwitchToFocusedTable(drillDown);
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 4);
-        Action onReveal = await WaitForCallbackAsync(harness.Captured);
-        onReveal();
-        Action onFirstTick = await WaitForCallbackAsync(harness.Captured);
-        onFirstTick();
-        Action onFinalTick = await WaitForCallbackAsync(harness.Captured);
-        onFinalTick();
-
-        // Assert — executing every pre-completion callback leaves the table staged with the
-        // overlay attached; the live matched count by deferred-execution time is the final 250
-        FocusedTableView view = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(250);
-        Label overlayLabel = OverlayLabels(harness.Window).Should().ContainSingle().Subject;
-        overlayLabel.SuperView.Should().BeSameAs(view.SuperView, "the overlay rides the content container, not the scrolling table");
-        SelfAndDescendants(view).Where(IsProgressOverlayLabel).Should().BeEmpty();
-        List<Terminal.Gui.ViewBase.View> drawOrder = [.. (view.SuperView?.SubViews ?? [])];
-        drawOrder.IndexOf(overlayLabel).Should().BeGreaterThan(drawOrder.IndexOf(view), "the table must not draw over the overlay");
-        AssertAtFirstPageAndRow(view);
-        FocusedTableTransformer transformer = GetFocusedTableTransformer(view);
-
-        Action onCompleted = await WaitForCallbackAsync(harness.Captured);
-        onCompleted();
-        view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(250);
-        OverlayLabels(harness.Window).Should().BeEmpty();
-
-        // the completed path hands the transformer to the table view: it stays readable
-        transformer[0, 1].Should().Be("Match0");
-    }
-
-    [Fact]
-    public async Task SwitchToFocusedTable_WithMoreMatchesThanThresholdAndQueuedCallbacks_RevealsTableFromQueuedCallbacks()
-    {
-        // Arrange — 201 matches; callbacks are applied after the worker finished (not a mid-scan test)
-        using IApplication app = TestAppFactory.Create();
-        FilterAction filter = FilterAction.Create("name", FilterOperator.Contains, ComparisonType.Text, "Match").Value;
-        DrillDownState drillDown = CreateMixedDrillDown(matchedInFirstBatch: 201, matchedInSecondBatch: 0)
-            with
-        { ActionStack = [filter] };
-        using FilterScanHarness harness = new();
-        harness.State.EnterFocusedTable(drillDown);
-
-        // Act — the threshold reveal and both ticks queue (in any mutual order) before the completion
-        harness.ViewManager.SwitchToFocusedTable(drillDown);
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 4);
-        Action onReveal = await WaitForCallbackAsync(harness.Captured);
-        onReveal();
-        Action onFirstTick = await WaitForCallbackAsync(harness.Captured);
-        onFirstTick();
-        Action onFinalTick = await WaitForCallbackAsync(harness.Captured);
-        onFinalTick();
-
-        // Assert — executing every pre-completion callback reveals the table
-        FocusedTableView view = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(201);
-        Label overlayLabel = OverlayLabels(harness.Window).Should().ContainSingle().Subject;
-        overlayLabel.SuperView.Should().BeSameAs(view.SuperView, "the overlay rides the content container, not the scrolling table");
-        SelfAndDescendants(view).Where(IsProgressOverlayLabel).Should().BeEmpty();
-        List<Terminal.Gui.ViewBase.View> drawOrder = [.. (view.SuperView?.SubViews ?? [])];
-        drawOrder.IndexOf(overlayLabel).Should().BeGreaterThan(drawOrder.IndexOf(view), "the table must not draw over the overlay");
-        AssertAtFirstPageAndRow(view);
-
-        Action onCompleted = await WaitForCallbackAsync(harness.Captured);
-        onCompleted();
-        view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(201);
-        OverlayLabels(harness.Window).Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task SwitchToFocusedTable_WithFilter_AppliesWorkerNotificationsOnlyThroughUiThreadInvoke()
     {
-        // Arrange — two batches: one threshold reveal plus two ticks plus one completion,
-        // all queued by the worker
+        // Arrange — two batches queue two ticks plus one completion
         using IApplication app = TestAppFactory.Create();
         FilterAction filter = FilterAction.Create("name", FilterOperator.Contains, ComparisonType.Text, "Match").Value;
         DrillDownState drillDown = CreateMixedDrillDown(matchedInFirstBatch: 200, matchedInSecondBatch: 50)
@@ -1314,51 +1176,21 @@ public sealed partial class ViewManagerTests : IDisposable
 
         // Act
         harness.ViewManager.SwitchToFocusedTable(drillDown);
-        LoadingView loadingView = harness.ViewManager.GetCurrentView().Should().BeOfType<LoadingView>().Which;
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 4);
+        await harness.Captured.WaitForCountAsync(3);
 
-        // Assert — nothing the worker fired touches the view state before the UI thread invokes it
-        harness.ViewManager.GetCurrentView().Should().BeSameAs(loadingView);
-        OverlayLabels(harness.Window).Should().ContainSingle();
+        // Assert — nothing the worker fired touches the overlay before the UI thread invokes it
+        Label overlayLabel = OverlayLabels(harness.Window).Should().ContainSingle().Subject;
+        overlayLabel.Text.Should().Be(" Filtering… 0%");
 
         ExecuteRemainingCallbacks(harness.Captured);
         harness.Captured.Should().BeEmpty();
-
+        OverlayLabels(harness.Window).Should().BeEmpty();
         FocusedTableView view = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
         view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(250);
     }
 
     [Fact]
-    public async Task SwitchToFocusedTable_WithFewerMatchesThanThresholdWhileScanRunning_StaysOnLoadingView()
-    {
-        // Arrange — 199 matches in the first batch; the worker blocks on the second batch's first row
-        using IApplication app = TestAppFactory.Create();
-        (DrillDownState DrillDown, GatedDrillDownRows Rows) gated = CreateGatedDrillDown(matchedInFirstBatch: 199, matchedInSecondBatch: 0, totalBatches: 2);
-        using GatedDrillDownRows rows = gated.Rows;
-        FilterAction filter = FilterAction.Create("name", FilterOperator.Contains, ComparisonType.Text, "Match").Value;
-        DrillDownState drillDown = gated.DrillDown with { ActionStack = [filter] };
-        using FilterScanHarness harness = new();
-        await using GatedScanScope scope = new(rows, harness);
-        harness.State.EnterFocusedTable(drillDown);
-
-        // Act — the first tick is queued while the worker is provably mid-scan
-        harness.ViewManager.SwitchToFocusedTable(drillDown);
-        await rows.GateReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        Action onFirstTick = await WaitForCallbackAsync(harness.Captured);
-        onFirstTick();
-
-        // Assert — 199 matches stay below the display threshold while the scan runs
-        harness.ViewManager.GetCurrentView().Should().BeOfType<LoadingView>();
-
-        rows.ReleaseGate();
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2);
-        ExecuteRemainingCallbacks(harness.Captured);
-        FocusedTableView view = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(199);
-    }
-
-    [Fact]
-    public async Task SwitchToFocusedTable_WithThresholdMatchesWhileScanRunning_RevealsTableAndGrowsRowsKeepingUserSelection()
+    public async Task SwitchToFocusedTable_WhileScanRunning_GrowsRowsKeepingUserSelection()
     {
         // Arrange — 200 matches in the first batch, 50 more in the second; the worker blocks
         // on the second batch's first row
@@ -1371,17 +1203,17 @@ public sealed partial class ViewManagerTests : IDisposable
         await using GatedScanScope scope = new(rows, harness);
         harness.State.EnterFocusedTable(drillDown);
 
-        // Act — once the worker is blocked, exactly two batch-1 notifications are queued:
-        // the threshold reveal and the first tick, in whichever order the threads landed
+        // Act — once the worker is blocked, exactly the batch-1 tick is queued
         harness.ViewManager.SwitchToFocusedTable(drillDown);
         await rows.GateReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2);
+        await harness.Captured.WaitForCountAsync(1);
         ExecuteRemainingCallbacks(harness.Captured);
 
-        // Assert — the mid-scan reveal shows exactly the threshold rows with the overlay attached
+        // Assert — the table shows the rows found so far, with the overlay attached
         FocusedTableView view = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
         view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(200);
         Label overlayLabel = OverlayLabels(harness.Window).Should().ContainSingle().Subject;
+        overlayLabel.Text.Should().Be(" Filtering… 50%");
         overlayLabel.SuperView.Should().BeSameAs(view.SuperView, "the overlay rides the content container, not the scrolling table");
         SelfAndDescendants(view).Where(IsProgressOverlayLabel).Should().BeEmpty();
         List<Terminal.Gui.ViewBase.View> drawOrder = [.. (view.SuperView?.SubViews ?? [])];
@@ -1392,7 +1224,7 @@ public sealed partial class ViewManagerTests : IDisposable
         // every remaining notification is applied while the completed look is awaited
         view.SetSelection(0, 5, false);
         rows.ReleaseGate();
-        await WaitForCompletedFocusedTableViewAsync(harness.ViewManager, harness.Captured, harness.Window);
+        await RunUntilFilterCompletedAsync(harness.ViewManager, harness.Captured, harness.Window);
 
         // rows grew to 250 without moving the user's selection, and the scan retired the overlay
         view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(250);
@@ -1402,45 +1234,7 @@ public sealed partial class ViewManagerTests : IDisposable
     }
 
     [Fact]
-    public async Task SwitchToFocusedTable_WithMoreMatchesThanThresholdWhileScanRunning_RevealsTableMidScan()
-    {
-        // Arrange — 201 matches in the first batch, none in the second; the worker blocks on
-        // the second batch's first row
-        using IApplication app = TestAppFactory.Create();
-        (DrillDownState DrillDown, GatedDrillDownRows Rows) gated = CreateGatedDrillDown(matchedInFirstBatch: 201, matchedInSecondBatch: 0, totalBatches: 2);
-        using GatedDrillDownRows rows = gated.Rows;
-        FilterAction filter = FilterAction.Create("name", FilterOperator.Contains, ComparisonType.Text, "Match").Value;
-        DrillDownState drillDown = gated.DrillDown with { ActionStack = [filter] };
-        using FilterScanHarness harness = new();
-        await using GatedScanScope scope = new(rows, harness);
-        harness.State.EnterFocusedTable(drillDown);
-
-        // Act — once the worker is blocked, exactly two batch-1 notifications are queued:
-        // the threshold reveal and the first tick, in whichever order the threads landed
-        harness.ViewManager.SwitchToFocusedTable(drillDown);
-        await rows.GateReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2);
-        ExecuteRemainingCallbacks(harness.Captured);
-
-        // Assert — the mid-scan reveal shows the 201 matched rows with the overlay attached
-        FocusedTableView view = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(201);
-        Label overlayLabel = OverlayLabels(harness.Window).Should().ContainSingle().Subject;
-        overlayLabel.SuperView.Should().BeSameAs(view.SuperView, "the overlay rides the content container, not the scrolling table");
-        SelfAndDescendants(view).Where(IsProgressOverlayLabel).Should().BeEmpty();
-        List<Terminal.Gui.ViewBase.View> drawOrder = [.. (view.SuperView?.SubViews ?? [])];
-        drawOrder.IndexOf(overlayLabel).Should().BeGreaterThan(drawOrder.IndexOf(view), "the table must not draw over the overlay");
-        AssertAtFirstPageAndRow(view);
-
-        rows.ReleaseGate();
-        await WaitForCompletedFocusedTableViewAsync(harness.ViewManager, harness.Captured, harness.Window);
-        view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(201);
-        OverlayLabels(harness.Window).Should().BeEmpty();
-        harness.Captured.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task SwitchToFocusedTable_WhileLoading_HostsOverlayOnContentContainerNotLoadingView()
+    public async Task SwitchToFocusedTable_WhileScanRunning_HostsOverlayOnContentContainerAboveTheTable()
     {
         // Arrange
         using IApplication app = TestAppFactory.Create();
@@ -1452,21 +1246,23 @@ public sealed partial class ViewManagerTests : IDisposable
         await using GatedScanScope scope = new(rows, harness);
         harness.State.EnterFocusedTable(drillDown);
 
-        // Act — the scan is blocked below the reveal threshold, so the loading view stays current
+        // Act
         harness.ViewManager.SwitchToFocusedTable(drillDown);
         await rows.GateReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
 
         // Assert
-        LoadingView loadingView = harness.ViewManager.GetCurrentView().Should().BeOfType<LoadingView>().Which;
+        FocusedTableView view = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
         Label overlayLabel = OverlayLabels(harness.Window).Should().ContainSingle().Subject;
-        overlayLabel.SuperView.Should().BeSameAs(loadingView.SuperView);
-        SelfAndDescendants(loadingView).Where(IsProgressOverlayLabel).Should().BeEmpty();
+        overlayLabel.SuperView.Should().BeSameAs(view.SuperView, "the overlay rides the content container, not the scrolling table");
+        SelfAndDescendants(view).Where(IsProgressOverlayLabel).Should().BeEmpty();
+        List<Terminal.Gui.ViewBase.View> drawOrder = [.. (view.SuperView?.SubViews ?? [])];
+        drawOrder.IndexOf(overlayLabel).Should().BeGreaterThan(drawOrder.IndexOf(view), "the table must not draw over the overlay");
     }
 
     [Fact]
-    public async Task SwitchToFocusedTable_WhenContentReplacedAfterMidScanReveal_RemovesOverlayBeforeStaleCallbacksRun()
+    public async Task SwitchToFocusedTable_WhenContentReplacedMidScan_RemovesOverlayBeforeStaleCallbacksRun()
     {
-        // Arrange — the table is revealed mid-scan while the worker is blocked
+        // Arrange — the worker is blocked mid-scan with the table up
         using IApplication app = TestAppFactory.Create();
         (DrillDownState DrillDown, GatedDrillDownRows Rows) gated = CreateGatedDrillDown(matchedInFirstBatch: 201, matchedInSecondBatch: 0, totalBatches: 2);
         using GatedDrillDownRows rows = gated.Rows;
@@ -1477,7 +1273,7 @@ public sealed partial class ViewManagerTests : IDisposable
         harness.State.EnterFocusedTable(drillDown);
         harness.ViewManager.SwitchToFocusedTable(drillDown);
         await rows.GateReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2);
+        await harness.Captured.WaitForCountAsync(1);
         ExecuteRemainingCallbacks(harness.Captured);
         harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>();
         OverlayLabels(harness.Window).Should().ContainSingle();
@@ -1493,7 +1289,7 @@ public sealed partial class ViewManagerTests : IDisposable
     [Fact]
     public async Task SwitchToFocusedTable_WhenParentTokenCancelledAfterWorkerFinished_DiscardsQueuedCallbacksAndDisposeIsSafe()
     {
-        // Arrange — 500 matches: the reveal, tick and completion queue up, none executed, so
+        // Arrange — 500 matches: the tick and completion queue up, none executed, so
         // the session is still current when the parent token is canceled
         using IApplication app = TestAppFactory.Create();
         FilterAction filter = FilterAction.Create("name", FilterOperator.Contains, ComparisonType.Text, "Alice").Value;
@@ -1501,15 +1297,15 @@ public sealed partial class ViewManagerTests : IDisposable
         using FilterScanHarness harness = new();
         harness.State.EnterFocusedTable(drillDown);
         harness.ViewManager.SwitchToFocusedTable(drillDown);
-        LoadingView loadingView = harness.ViewManager.GetCurrentView().Should().BeOfType<LoadingView>().Which;
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 3);
+        FocusedTableView view = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
+        await harness.Captured.WaitForCountAsync(2);
 
         // Act — canceling the parent token cancels the linked session token
         harness.State.Cts.Cancel();
         ExecuteRemainingCallbacks(harness.Captured);
 
-        // Assert — no table reveal, no redraw, no selection reset, no overlay dismissal
-        harness.ViewManager.GetCurrentView().Should().BeSameAs(loadingView);
+        // Assert — no redraw, no overlay update or dismissal
+        harness.ViewManager.GetCurrentView().Should().BeSameAs(view);
         OverlayLabels(harness.Window).Should().ContainSingle();
         harness.Captured.Should().BeEmpty();
 
@@ -1518,11 +1314,10 @@ public sealed partial class ViewManagerTests : IDisposable
     }
 
     [Theory]
-    [InlineData(50, 1)]   // faults before the reveal threshold fired: the failure alone is queued
-    [InlineData(250, 2)]  // faults after the threshold revealed the table: reveal + failure
+    [InlineData(0)]    // faults with nothing matched yet
+    [InlineData(250)]  // faults after 250 rows have matched, before the first progress notification
     public async Task SwitchToFocusedTable_WhenScanFaults_ShowsErrorAndReleasesSession(
-        int matchedRows,
-        int expectedCallbacks)
+        int matchedRows)
     {
         // Arrange
         using IApplication app = TestAppFactory.Create();
@@ -1531,12 +1326,11 @@ public sealed partial class ViewManagerTests : IDisposable
         using FilterScanHarness harness = new();
         harness.State.EnterFocusedTable(drillDown);
 
-        // Act — the row read faults mid-batch; once the recorded task ends, the queued
-        // callbacks are the reveal (when the threshold fired) and the failure, in that order
+        // Act — the row read faults mid-batch; once the recorded task ends, only the failure is queued
         harness.ViewManager.SwitchToFocusedTable(drillDown);
         Func<Task> assertScan = () => harness.Runner.TaskAt(0);
         await assertScan.Should().ThrowAsync<InvalidOperationException>();
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: expectedCallbacks);
+        await harness.Captured.WaitForCountAsync(1);
         ExecuteRemainingCallbacks(harness.Captured);
 
         // Assert — the failure retires the session and replaces the scan's views with the
@@ -1551,28 +1345,25 @@ public sealed partial class ViewManagerTests : IDisposable
     }
 
     [Fact]
-    public async Task SwitchToFocusedTable_WhenScanFaultsAfterThreshold_DisposesRevealedTransformer()
+    public async Task SwitchToFocusedTable_WhenScanFaults_DisposesTransformerOfTheReplacedTable()
     {
-        // Arrange — 250 matches reveal the table before the row read faults
+        // Arrange
         using IApplication app = TestAppFactory.Create();
         FilterAction filter = FilterAction.Create("name", FilterOperator.Contains, ComparisonType.Text, "Match").Value;
         DrillDownState drillDown = CreateFaultingDrillDown(250) with { ActionStack = [filter] };
         using FilterScanHarness harness = new();
         harness.State.EnterFocusedTable(drillDown);
 
-        // Act — the reveal is enqueued before the fault's callback, so executing it first
-        // stages the table; the failure callback then retires the session
+        // Act
         harness.ViewManager.SwitchToFocusedTable(drillDown);
-        Func<Task> assertScan = () => harness.Runner.TaskAt(0);
-        await assertScan.Should().ThrowAsync<InvalidOperationException>();
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2);
-        Action onReveal = await WaitForCallbackAsync(harness.Captured);
-        onReveal();
         FocusedTableTransformer transformer = GetFocusedTableTransformer(
             harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which);
+        Func<Task> assertScan = () => harness.Runner.TaskAt(0);
+        await assertScan.Should().ThrowAsync<InvalidOperationException>();
+        await harness.Captured.WaitForCountAsync(1);
         ExecuteRemainingCallbacks(harness.Captured);
 
-        // Assert — the error placeholder is up and the session released the transformer
+        // Assert — the error placeholder is up and replacing the table released the transformer
         harness.ViewManager.GetCurrentView().Should().BeOfType<PlaceholderView>();
         Func<object> readDisposedTransformer = () => transformer[0, 1];
         readDisposedTransformer.Should().Throw<ObjectDisposedException>();
@@ -1607,54 +1398,16 @@ public sealed partial class ViewManagerTests : IDisposable
     }
 
     [Fact]
-    public async Task SwitchToFocusedTable_WithGateRightAfterThresholdMatch_RevealsTableBeforeFirstTick()
-    {
-        // Arrange — the gate sits on the row right after the 200th match, so the threshold
-        // notification queues while no 1,000-row batch tick has fired yet
-        using IApplication app = TestAppFactory.Create();
-        (DrillDownState DrillDown, GatedDrillDownRows Rows) gated = CreateGatedDrillDown(
-            matchedInFirstBatch: 200, matchedInSecondBatch: 0, totalBatches: 2, gateRowIndex: 200);
-        using GatedDrillDownRows rows = gated.Rows;
-        FilterAction filter = FilterAction.Create("name", FilterOperator.Contains, ComparisonType.Text, "Match").Value;
-        DrillDownState drillDown = gated.DrillDown with { ActionStack = [filter] };
-        using FilterScanHarness harness = new();
-        await using GatedScanScope scope = new(rows, harness);
-        harness.State.EnterFocusedTable(drillDown);
-
-        // Act — while the worker is provably blocked, the threshold reveal is the only callback
-        harness.ViewManager.SwitchToFocusedTable(drillDown);
-        await rows.GateReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 1);
-        ExecuteRemainingCallbacks(harness.Captured);
-
-        // Assert — the table is revealed mid-scan, before any progress tick exists
-        FocusedTableView view = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(200);
-        Label overlayLabel = OverlayLabels(harness.Window).Should().ContainSingle().Subject;
-        overlayLabel.SuperView.Should().BeSameAs(view.SuperView, "the overlay rides the content container, not the scrolling table");
-        SelfAndDescendants(view).Where(IsProgressOverlayLabel).Should().BeEmpty();
-        List<Terminal.Gui.ViewBase.View> drawOrder = [.. (view.SuperView?.SubViews ?? [])];
-        drawOrder.IndexOf(overlayLabel).Should().BeGreaterThan(drawOrder.IndexOf(view), "the table must not draw over the overlay");
-        AssertAtFirstPageAndRow(view);
-
-        // teardown — release the scan and let its remaining notifications drain
-        rows.ReleaseGate();
-        await WaitForCompletedFocusedTableViewAsync(harness.ViewManager, harness.Captured, harness.Window);
-        view.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(200);
-        OverlayLabels(harness.Window).Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task RefreshCurrentTableView_WithClearedFilterAndQueuedScanCallbacks_IgnoresStaleCallbacks()
     {
-        // Arrange — one match: its tick and completion queue up while the loading view stays
+        // Arrange — one match: its tick and completion queue up without being run
         using IApplication app = TestAppFactory.Create();
         FilterAction filter = FilterAction.Create("name", FilterOperator.Equals, ComparisonType.Text, "Alice3").Value;
         DrillDownState drillDown = CreateNumberedDrillDown(rowCount: 12) with { ActionStack = [filter] };
         using FilterScanHarness harness = new();
         harness.State.EnterFocusedTable(drillDown);
         harness.ViewManager.SwitchToFocusedTable(drillDown);
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2);
+        await harness.Captured.WaitForCountAsync(2);
 
         // Act — clearing the filter rebuilds the view directly, without a new scan
         harness.State.ClearDrillDownActions();
@@ -1742,26 +1495,24 @@ public sealed partial class ViewManagerTests : IDisposable
     [Fact]
     public async Task HandleMorphAction_WithFilterReplacementAfterScanFinished_IgnoresQueuedCompletionAndDisposesOldTransformer()
     {
-        // Arrange — 500 matches: the first tick reveals the table, the completion stays queued
+        // Arrange — 500 matches: the tick is applied, the completion stays queued
         using IApplication app = TestAppFactory.Create();
         FilterAction filter = FilterAction.Create("name", FilterOperator.Contains, ComparisonType.Text, "Alice").Value;
         DrillDownState drillDown = CreateNumberedDrillDown(rowCount: 500) with { ActionStack = [filter] };
         using FilterScanHarness harness = new();
         harness.State.EnterFocusedTable(drillDown);
         harness.ViewManager.SwitchToFocusedTable(drillDown);
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2); // threshold reveal + first tick
-        Action onReveal = await WaitForCallbackAsync(harness.Captured);
-        onReveal();
-        Action onFirstTick = await WaitForCallbackAsync(harness.Captured);
-        onFirstTick();
-        FocusedTableView stagedView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        FocusedTableTransformer oldTransformer = GetFocusedTableTransformer(stagedView);
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 1); // stale completion queued
+        await harness.Captured.WaitForCountAsync(2); // tick + completion
+        Action onTick = await harness.Captured.DequeueAsync();
+        onTick();
+        FocusedTableView shownView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
+        FocusedTableTransformer oldTransformer = GetFocusedTableTransformer(shownView);
+        await harness.Captured.WaitForCountAsync(1); // stale completion queued
         FilterAction replacement = FilterAction.Create("name", FilterOperator.Equals, ComparisonType.Text, "Alice3").Value;
 
         // Act — replacing the filter cancels the old scan and starts a new one
-        stagedView.OnMorphAction?.Invoke(replacement);
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 3); // stale completion + 2 from the new scan
+        shownView.OnMorphAction?.Invoke(replacement);
+        await harness.Captured.WaitForCountAsync(3); // stale completion + 2 from the new scan
 
         // Assert — the old session is torn down and its stale completion is inert
         ExecuteRemainingCallbacks(harness.Captured);
@@ -1770,7 +1521,7 @@ public sealed partial class ViewManagerTests : IDisposable
         readDisposedTransformer.Should().Throw<ObjectDisposedException>();
 
         FocusedTableView newView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        newView.Should().NotBeSameAs(stagedView);
+        newView.Should().NotBeSameAs(shownView);
         newView.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(1);
     }
 
@@ -1784,19 +1535,17 @@ public sealed partial class ViewManagerTests : IDisposable
         using FilterScanHarness harness = new();
         harness.State.EnterFocusedTable(drillDown);
         harness.ViewManager.SwitchToFocusedTable(drillDown);
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2); // threshold reveal + first tick
-        Action onReveal = await WaitForCallbackAsync(harness.Captured);
-        onReveal();
-        Action onFirstTick = await WaitForCallbackAsync(harness.Captured);
-        onFirstTick();
-        FocusedTableView stagedView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        FocusedTableTransformer oldTransformer = GetFocusedTableTransformer(stagedView);
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 1);
+        await harness.Captured.WaitForCountAsync(2); // tick + completion
+        Action onTick = await harness.Captured.DequeueAsync();
+        onTick();
+        FocusedTableView shownView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
+        FocusedTableTransformer oldTransformer = GetFocusedTableTransformer(shownView);
+        await harness.Captured.WaitForCountAsync(1);
 
         // Act — a transform action rebuilds the transformer and restarts the scan; the new
-        // scan matches 500 rows again, so it queues its own reveal and tick before completing
-        stagedView.OnMorphAction?.Invoke(new RenameColumnAction { OldName = "name", NewName = "label" });
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 4); // stale completion + 3 from the new scan
+        // scan matches 500 rows again, so it queues its own tick before completing
+        shownView.OnMorphAction?.Invoke(new RenameColumnAction { OldName = "name", NewName = "label" });
+        await harness.Captured.WaitForCountAsync(3); // stale completion + 2 from the new scan
 
         // Assert
         ExecuteRemainingCallbacks(harness.Captured);
@@ -1805,13 +1554,13 @@ public sealed partial class ViewManagerTests : IDisposable
         readDisposedTransformer.Should().Throw<ObjectDisposedException>();
 
         FocusedTableView newView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        newView.Should().NotBeSameAs(stagedView);
+        newView.Should().NotBeSameAs(shownView);
         newView.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(500);
         newView.Table.ColumnNames.Should().Contain("label (text)");
     }
 
     [Fact]
-    public async Task ReturnFromDrillDown_AfterScanFinishedWithStagedTable_IgnoresQueuedCompletionAndDisposesOldTransformer()
+    public async Task ReturnFromDrillDown_AfterScanFinishedWithTable_IgnoresQueuedCompletionAndDisposesOldTransformer()
     {
         // Arrange
         string filePath = _tempFiles.Create(".json", "[1,2,3]");
@@ -1825,14 +1574,12 @@ public sealed partial class ViewManagerTests : IDisposable
         harness.State.BeginIndexedTreeLoad(indexer);
         harness.State.EnterFocusedTable(drillDown);
         harness.ViewManager.SwitchToFocusedTable(drillDown);
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2); // threshold reveal + first tick
-        Action onReveal = await WaitForCallbackAsync(harness.Captured);
-        onReveal();
-        Action onFirstTick = await WaitForCallbackAsync(harness.Captured);
-        onFirstTick();
-        FocusedTableView stagedView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        FocusedTableTransformer oldTransformer = GetFocusedTableTransformer(stagedView);
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 1);
+        await harness.Captured.WaitForCountAsync(2); // tick + completion
+        Action onTick = await harness.Captured.DequeueAsync();
+        onTick();
+        FocusedTableView shownView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
+        FocusedTableTransformer oldTransformer = GetFocusedTableTransformer(shownView);
+        await harness.Captured.WaitForCountAsync(1);
 
         // Act
         harness.ViewManager.ReturnFromDrillDown();
@@ -1846,7 +1593,7 @@ public sealed partial class ViewManagerTests : IDisposable
     }
 
     [Fact]
-    public async Task Dispose_AfterScanFinishedWithStagedTable_IgnoresQueuedCompletionAndIsIdempotent()
+    public async Task Dispose_AfterScanFinishedWithTable_IgnoresQueuedCompletionAndIsIdempotent()
     {
         // Arrange
         using IApplication app = TestAppFactory.Create();
@@ -1855,20 +1602,18 @@ public sealed partial class ViewManagerTests : IDisposable
         using FilterScanHarness harness = new();
         harness.State.EnterFocusedTable(drillDown);
         harness.ViewManager.SwitchToFocusedTable(drillDown);
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2); // threshold reveal + first tick
-        Action onReveal = await WaitForCallbackAsync(harness.Captured);
-        onReveal();
-        Action onFirstTick = await WaitForCallbackAsync(harness.Captured);
-        onFirstTick();
-        FocusedTableView stagedView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        FocusedTableTransformer transformer = GetFocusedTableTransformer(stagedView);
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 1);
+        await harness.Captured.WaitForCountAsync(2); // tick + completion
+        Action onTick = await harness.Captured.DequeueAsync();
+        onTick();
+        FocusedTableView shownView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
+        FocusedTableTransformer transformer = GetFocusedTableTransformer(shownView);
+        await harness.Captured.WaitForCountAsync(1);
 
         // Act
         harness.ViewManager.Dispose();
         harness.ViewManager.Dispose();
 
-        // Assert — the session-owned transformer is disposed and stale callbacks stay inert
+        // Assert — the view-owned transformer is disposed and stale callbacks stay inert
         ExecuteRemainingCallbacks(harness.Captured);
         harness.Captured.Should().BeEmpty();
         Func<object> readDisposedTransformer = () => transformer[0, 1];
@@ -1878,7 +1623,7 @@ public sealed partial class ViewManagerTests : IDisposable
     [Fact]
     public async Task RefreshCurrentTableView_WithClearedFilterWhileWorkerBlocked_StopsWorkerAfterInFlightBatch()
     {
-        // Arrange — three batches; the batch 1 notifications stay queued (loading view) and
+        // Arrange — three batches; the batch 1 tick stays queued and
         // the worker is blocked on the first row of batch 2
         using IApplication app = TestAppFactory.Create();
         (DrillDownState DrillDown, GatedDrillDownRows Rows) gated = CreateGatedDrillDown(matchedInFirstBatch: 200, matchedInSecondBatch: 0, totalBatches: 3);
@@ -1890,9 +1635,8 @@ public sealed partial class ViewManagerTests : IDisposable
         harness.State.EnterFocusedTable(drillDown);
         harness.ViewManager.SwitchToFocusedTable(drillDown);
         await rows.GateReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        // both batch-1 notifications (threshold reveal and first tick) are queued once the
-        // worker is blocked; waiting for both keeps the later drain deterministic
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2);
+        // the batch-1 tick is queued once the worker is blocked
+        await harness.Captured.WaitForCountAsync(1);
 
         // Act — clearing the filter cancels the blocked scan; no new scan starts
         harness.State.ClearDrillDownActions();
@@ -1931,9 +1675,8 @@ public sealed partial class ViewManagerTests : IDisposable
         harness.State.EnterFocusedTable(drillDown);
         harness.ViewManager.SwitchToFocusedTable(drillDown);
         await rows.GateReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        // both batch-1 notifications (threshold reveal and first tick) are queued once the
-        // worker is blocked; waiting for both keeps the later drain deterministic
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2);
+        // the batch-1 tick is queued once the worker is blocked
+        await harness.Captured.WaitForCountAsync(1);
 
         // Act — returning to the tree cancels the blocked scan
         harness.ViewManager.ReturnFromDrillDown();
@@ -1964,9 +1707,8 @@ public sealed partial class ViewManagerTests : IDisposable
         harness.State.EnterFocusedTable(drillDown);
         harness.ViewManager.SwitchToFocusedTable(drillDown);
         await rows.GateReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        // both batch-1 notifications (threshold reveal and first tick) are queued once the
-        // worker is blocked; waiting for both keeps the later drain deterministic
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2);
+        // the batch-1 tick is queued once the worker is blocked
+        await harness.Captured.WaitForCountAsync(1);
 
         // Act — disposing mid-scan cancels the blocked worker; the second call must be safe
         harness.ViewManager.Dispose();
@@ -1985,8 +1727,8 @@ public sealed partial class ViewManagerTests : IDisposable
     [Fact]
     public async Task HandleMorphAction_WithFilterReplacementWhileWorkerBlocked_StopsOldWorkerAndDisposesOldTransformer()
     {
-        // Arrange — three batches; the executed batch 1 notification staged the table with
-        // exactly the threshold rows, and the worker is blocked on the first row of batch 2
+        // Arrange — three batches; after the batch 1 tick the table shows
+        // its 200 matches, and the worker is blocked on the first row of batch 2
         using IApplication app = TestAppFactory.Create();
         (DrillDownState DrillDown, GatedDrillDownRows Rows) gated = CreateGatedDrillDown(matchedInFirstBatch: 200, matchedInSecondBatch: 0, totalBatches: 3);
         using GatedDrillDownRows rows = gated.Rows;
@@ -1997,28 +1739,27 @@ public sealed partial class ViewManagerTests : IDisposable
         harness.State.EnterFocusedTable(drillDown);
         harness.ViewManager.SwitchToFocusedTable(drillDown);
         await rows.GateReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        // both batch-1 notifications (threshold reveal and first tick) are queued once the
-        // worker is blocked; execute them in whichever order the threads landed
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2);
+        // the batch-1 tick is queued once the worker is blocked
+        await harness.Captured.WaitForCountAsync(1);
         ExecuteRemainingCallbacks(harness.Captured);
-        FocusedTableView stagedView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        stagedView.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(200);
-        FocusedTableTransformer oldTransformer = GetFocusedTableTransformer(stagedView);
+        FocusedTableView shownView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
+        shownView.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(200);
+        FocusedTableTransformer oldTransformer = GetFocusedTableTransformer(shownView);
         FilterAction replacement = FilterAction.Create("name", FilterOperator.Equals, ComparisonType.Text, "Match0").Value;
 
         // Act — replacing the filter cancels the blocked old worker and starts a new scan;
         // the first recorded task is the old worker's, and it must end by cancellation
-        stagedView.OnMorphAction?.Invoke(replacement);
+        shownView.OnMorphAction?.Invoke(replacement);
         rows.ReleaseGate();
         Func<Task> assertOldScan = () => harness.Runner.TaskAt(0);
         await assertOldScan.Should().ThrowAsync<OperationCanceledException>();
-        FocusedTableView newView = await WaitForCompletedFocusedTableViewAsync(harness.ViewManager, harness.Captured, harness.Window);
+        FocusedTableView newView = await RunUntilFilterCompletedAsync(harness.ViewManager, harness.Captured, harness.Window);
 
         // Assert — the old session is torn down and the replacement scan produced the new view
         harness.Captured.Should().BeEmpty();
         Func<object> readDisposedTransformer = () => oldTransformer[0, 1];
         readDisposedTransformer.Should().Throw<ObjectDisposedException>();
-        newView.Should().NotBeSameAs(stagedView);
+        newView.Should().NotBeSameAs(shownView);
         newView.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(1);
     }
 
@@ -2036,32 +1777,30 @@ public sealed partial class ViewManagerTests : IDisposable
         harness.State.EnterFocusedTable(drillDown);
         harness.ViewManager.SwitchToFocusedTable(drillDown);
         await rows.GateReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        // both batch-1 notifications (threshold reveal and first tick) are queued once the
-        // worker is blocked; execute them in whichever order the threads landed
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2);
+        // the batch-1 tick is queued once the worker is blocked
+        await harness.Captured.WaitForCountAsync(1);
         ExecuteRemainingCallbacks(harness.Captured);
-        FocusedTableView stagedView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        FocusedTableTransformer oldTransformer = GetFocusedTableTransformer(stagedView);
+        FocusedTableView shownView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
+        FocusedTableTransformer oldTransformer = GetFocusedTableTransformer(shownView);
 
         // Act — a transform action cancels the blocked old worker and restarts the scan; the
         // first recorded task is the old worker's, and it must end by cancellation
-        stagedView.OnMorphAction?.Invoke(new RenameColumnAction { OldName = "name", NewName = "label" });
+        shownView.OnMorphAction?.Invoke(new RenameColumnAction { OldName = "name", NewName = "label" });
         rows.ReleaseGate();
         Func<Task> assertOldScan = () => harness.Runner.TaskAt(0);
         await assertOldScan.Should().ThrowAsync<OperationCanceledException>();
-        FocusedTableView newView = await WaitForCompletedFocusedTableViewAsync(harness.ViewManager, harness.Captured, harness.Window);
+        FocusedTableView newView = await RunUntilFilterCompletedAsync(harness.ViewManager, harness.Captured, harness.Window);
 
-        // Assert — no queue-drain assertion here: the new scan also crosses the threshold, so
-        // its reveal can legally be queued after the completion the helper waited for
+        // Assert
         Func<object> readDisposedTransformer = () => oldTransformer[0, 1];
         readDisposedTransformer.Should().Throw<ObjectDisposedException>();
-        newView.Should().NotBeSameAs(stagedView);
+        newView.Should().NotBeSameAs(shownView);
         newView.Table.Should().BeOfType<PagedTableSource>().Which.Rows.Should().Be(200);
         newView.Table.ColumnNames.Should().Contain("label (text)");
     }
 
     [Fact]
-    public async Task ReturnFromDrillDown_WhileWorkerBlockedOnStagedTable_StopsWorkerAndDisposesOldTransformer()
+    public async Task ReturnFromDrillDown_WhileWorkerBlockedOnShownTable_StopsWorkerAndDisposesOldTransformer()
     {
         // Arrange
         string filePath = _tempFiles.Create(".json", "[1,2,3]");
@@ -2079,12 +1818,11 @@ public sealed partial class ViewManagerTests : IDisposable
         harness.State.EnterFocusedTable(drillDown);
         harness.ViewManager.SwitchToFocusedTable(drillDown);
         await rows.GateReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        // both batch-1 notifications (threshold reveal and first tick) are queued once the
-        // worker is blocked; execute them in whichever order the threads landed
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2);
+        // the batch-1 tick is queued once the worker is blocked
+        await harness.Captured.WaitForCountAsync(1);
         ExecuteRemainingCallbacks(harness.Captured);
-        FocusedTableView stagedView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        FocusedTableTransformer oldTransformer = GetFocusedTableTransformer(stagedView);
+        FocusedTableView shownView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
+        FocusedTableTransformer oldTransformer = GetFocusedTableTransformer(shownView);
 
         // Act — returning to the tree cancels the blocked scan; the recorded task must end
         // by cancellation after batches 1–2 only
@@ -2103,7 +1841,7 @@ public sealed partial class ViewManagerTests : IDisposable
     }
 
     [Fact]
-    public async Task Dispose_WhileWorkerBlockedOnStagedTable_StopsWorkerDisposesSessionAndIsIdempotent()
+    public async Task Dispose_WhileWorkerBlockedOnShownTable_StopsWorkerDisposesSessionAndIsIdempotent()
     {
         // Arrange
         using IApplication app = TestAppFactory.Create();
@@ -2116,12 +1854,11 @@ public sealed partial class ViewManagerTests : IDisposable
         harness.State.EnterFocusedTable(drillDown);
         harness.ViewManager.SwitchToFocusedTable(drillDown);
         await rows.GateReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        // both batch-1 notifications (threshold reveal and first tick) are queued once the
-        // worker is blocked; execute them in whichever order the threads landed
-        await WaitForCallbacksAsync(harness.Captured, expectedCount: 2);
+        // the batch-1 tick is queued once the worker is blocked
+        await harness.Captured.WaitForCountAsync(1);
         ExecuteRemainingCallbacks(harness.Captured);
-        FocusedTableView stagedView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
-        FocusedTableTransformer transformer = GetFocusedTableTransformer(stagedView);
+        FocusedTableView shownView = harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>().Which;
+        FocusedTableTransformer transformer = GetFocusedTableTransformer(shownView);
 
         // Act — disposing mid-scan cancels the blocked worker; the second call must be safe;
         // the recorded task must end by cancellation after batches 1–2 only
@@ -2132,7 +1869,7 @@ public sealed partial class ViewManagerTests : IDisposable
         await assertOldScan.Should().ThrowAsync<OperationCanceledException>();
         rows.ReadCount.Should().Be(2000);
 
-        // Assert — the worker never read batch 3 and the session-owned transformer is disposed
+        // Assert — the worker never read batch 3 and the view-owned transformer is disposed
         ExecuteRemainingCallbacks(harness.Captured);
         harness.Captured.Should().BeEmpty();
         Func<object> readDisposedTransformer = () => transformer[0, 1];
@@ -2680,7 +2417,7 @@ public sealed partial class ViewManagerTests : IDisposable
     {
         public AppState State { get; } = new();
         public Window Window { get; } = new();
-        public System.Collections.Concurrent.ConcurrentQueue<Action> Captured { get; } = [];
+        public SignalingCallbackQueue Captured { get; } = new();
         public TaskRecordingFilterScanRunner Runner { get; } = new();
         public ViewManager ViewManager { get; }
 
@@ -2695,6 +2432,7 @@ public sealed partial class ViewManagerTests : IDisposable
             ViewManager.Dispose();
             Window.Dispose();
             State.Dispose();
+            Captured.Dispose();
         }
     }
 
@@ -2775,7 +2513,7 @@ public sealed partial class ViewManagerTests : IDisposable
     /// <summary>
     /// DrillDown with 1250 rows (two indexer batches of 1000 + 250) whose "name" values
     /// contain "Match" exactly <paramref name="matchedInFirstBatch"/> /
-    /// <paramref name="matchedInSecondBatch"/> times per batch, for threshold-boundary tests.
+    /// <paramref name="matchedInSecondBatch"/> times per batch.
     /// </summary>
     private static DrillDownState CreateMixedDrillDown(int matchedInFirstBatch, int matchedInSecondBatch)
     {

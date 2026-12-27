@@ -335,7 +335,7 @@ public sealed partial class ViewManagerTests
     }
 
     [Fact]
-    public async Task SwitchToFocusedTable_WithFilterRevealedMidScan_ShowsItemCountOnlyAfterCompletion()
+    public async Task SwitchToFocusedTable_WithFilterScanning_ShowsItemCountOnlyAfterCompletion()
     {
         // Arrange
         using IApplication app = TestAppFactory.Create();
@@ -348,20 +348,18 @@ public sealed partial class ViewManagerTests
         harness.State.EnterFocusedTable(drillDown);
         harness.ViewManager.SwitchToFocusedTable(drillDown);
 
-        // Act — the scan queues a reveal, two progress ticks and the completion, in that order
-        Action reveal = await harness.Queue.NextAsync();
+        // Act — the scan queues two progress ticks and the completion, in that order
         Action firstTick = await harness.Queue.NextAsync();
         Action finalTick = await harness.Queue.NextAsync();
         Action completion = await harness.Queue.NextAsync();
-        reveal();
         firstTick();
         finalTick();
-        string? textWhileTableIsRevealed = GetItemCountText(harness.Window);
+        string? textWhileScanning = GetItemCountText(harness.Window);
         completion();
 
         // Assert
         harness.ViewManager.GetCurrentView().Should().BeOfType<FocusedTableView>();
-        textWhileTableIsRevealed.Should().BeNull();
+        textWhileScanning.Should().BeNull();
         GetItemCountText(harness.Window).Should().Be("250 items");
     }
 

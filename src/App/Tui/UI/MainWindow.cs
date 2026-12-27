@@ -43,12 +43,13 @@ internal sealed class MainWindow : Window
         Height = Dim.Fill();
 
         _viewManager = new ViewManager(this, state, modeController, new FilterIndexingRunner(), app.Invoke, InvokeOnUiThreadAsync);
+        _viewManager.IndexingProgressVisibilityChanged += _indexingOverlay.SetVisible;
 
         RecipeCommandHandler recipeCommandHandler = new(app, state, _viewManager);
         FileDialogHandler fileDialogHandler = new(
             app, state, _viewManager, StartIndexing, StopCurrentIndexing,
             static path => new Workers.Schema.Csv.IncrementalSchemaScanner(path), _filePathBar.SetFilePath,
-            recipeCommandHandler);
+            recipeCommandHandler, JsonObjectScanRunner.RunAsync);
         _startupLoader = new StartupLoader(fileDialogHandler, recipeCommandHandler);
 
         InitializeFilePathBar();

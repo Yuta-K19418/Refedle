@@ -27,6 +27,7 @@ internal sealed class FileDialogHandler
     private readonly Func<string, ISchemaScanner> _scannerFactory;
     private readonly Action<string> _onFilePathChanged;
     private readonly RecipeCommandHandler _recipeCommandHandler;
+    private readonly Func<string, CancellationToken, Task<IReadOnlyList<JsonObjectEntry>>> _scanJsonObject;
 
     internal FileDialogHandler(
         IApplication app,
@@ -36,10 +37,12 @@ internal sealed class FileDialogHandler
         Action stopIndexing,
         Func<string, ISchemaScanner> scannerFactory,
         Action<string> onFilePathChanged,
-        RecipeCommandHandler recipeCommandHandler)
+        RecipeCommandHandler recipeCommandHandler,
+        Func<string, CancellationToken, Task<IReadOnlyList<JsonObjectEntry>>> scanJsonObject)
     {
         ArgumentNullException.ThrowIfNull(scannerFactory);
         ArgumentNullException.ThrowIfNull(onFilePathChanged);
+        ArgumentNullException.ThrowIfNull(scanJsonObject);
 
         _app = app;
         _state = state;
@@ -49,6 +52,7 @@ internal sealed class FileDialogHandler
         _scannerFactory = scannerFactory;
         _onFilePathChanged = onFilePathChanged;
         _recipeCommandHandler = recipeCommandHandler;
+        _scanJsonObject = scanJsonObject;
     }
 
     internal async Task ShowAsync()
@@ -192,12 +196,14 @@ internal sealed class FileDialogHandler
     {
         _stopIndexing();
         _state.BeginJsonObjectLoad();
+        // The tree needs every top-level entry, so there is nothing to show until the scan ends.
+        _viewManager.SwitchToLoading();
 
         // Capture by value before the scan: see InvokeIfSessionCurrent.
         CancellationToken sessionToken = _state.Cts.Token;
         try
         {
-            IReadOnlyList<JsonObjectEntry> entries = await JsonObjectScanRunner.RunAsync(path, sessionToken).ConfigureAwait(false);
+            IReadOnlyList<JsonObjectEntry> entries = await _scanJsonObject(path, sessionToken).ConfigureAwait(false);
             InvokeIfSessionCurrent(
                 () =>
                 {

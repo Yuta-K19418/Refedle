@@ -7,6 +7,7 @@ using AwesomeAssertions;
 using Refedle.App.Tui;
 using Refedle.App.Tui.UI;
 using Refedle.App.Tui.UI.Views;
+using Refedle.App.Tui.UI.Views.Dialogs;
 using Refedle.App.Tui.Workers;
 using Refedle.Engine;
 using Refedle.Engine.IO;
@@ -22,6 +23,7 @@ using Refedle.TestHelpers.App.Tui.Workers.Schema;
 using Refedle.TestHelpers.IO;
 using Terminal.Gui.App;
 using Terminal.Gui.Drawing;
+using Terminal.Gui.Drivers;
 using Terminal.Gui.Input;
 using Terminal.Gui.ViewBase;
 using Terminal.Gui.Views;
@@ -129,7 +131,7 @@ public sealed class FileDialogHandlerTests : IDisposable
                 capturedIndexer = indexer;
                 // Simulate indexing start
                 Task.Run(() => indexer.BuildIndex());
-            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -146,6 +148,250 @@ public sealed class FileDialogHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task HandleFileSelectedAsync_JsonObjectFile_ShowsLoadingViewUntilTreeIsReady()
+    {
+        // Arrange
+        TaskCompletionSource scanGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await StartWithKeyHandlerAsync(scanGate.Task);
+
+        // Act — the scan is held until the loading view has been read
+        (Task<CancellationToken?> load, string? loadingText) = await session.InvokeAsync((_, ctx) =>
+        {
+            Task<CancellationToken?> started = ctx.Handler.HandleFileSelectedAsync(_jsonObjectFile);
+            return Task.FromResult((started, GetLoadingText(ctx.ViewManager)));
+        });
+        scanGate.SetResult();
+        await load;
+        Type? viewType = await session.InvokeAsync((_, ctx) =>
+            Task.FromResult(ctx.ViewManager.GetCurrentView()?.GetType()));
+
+        // Assert
+        loadingText.Should().Be("Loading…");
+        viewType.Should().Be<JsonObjectTreeView>();
+    }
+
+    [Theory]
+    [InlineData("csv", KeyCode.T)]
+    [InlineData("csv", KeyCode.X)]
+    [InlineData("csv", KeyCode.C)]
+    [InlineData("csv", KeyCode.Backspace)]
+    [InlineData("jsonl", KeyCode.T)]
+    [InlineData("jsonl", KeyCode.X)]
+    [InlineData("jsonl", KeyCode.C)]
+    [InlineData("jsonl", KeyCode.Backspace)]
+    [InlineData("drilldown", KeyCode.T)]
+    [InlineData("drilldown", KeyCode.X)]
+    [InlineData("drilldown", KeyCode.C)]
+    [InlineData("drilldown", KeyCode.Backspace)]
+    public async Task KeyDown_WhileJsonObjectIsLoading_KeepsLoadingViewThenShowsTree(string previousView, KeyCode key)
+    {
+        // Arrange
+        TaskCompletionSource scanGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await StartWithKeyHandlerAsync(scanGate.Task);
+        await ShowPreviousViewAsync(session, previousView);
+
+        // Act — the scan is held until the key has been handled
+        (Task<CancellationToken?> load, string? textAfterKey) = await session.InvokeAsync((app, ctx) =>
+        {
+            Task<CancellationToken?> started = ctx.Handler.HandleFileSelectedAsync(_jsonObjectFile);
+            app.Keyboard.RaiseKeyDownEvent(new Key(key));
+            return Task.FromResult((started, GetLoadingText(ctx.ViewManager)));
+        });
+        scanGate.SetResult();
+        await load;
+        (Type? viewType, string[] keys) = await ReadTreeAsync(session);
+
+        // Assert
+        textAfterKey.Should().Be("Loading…");
+        viewType.Should().Be<JsonObjectTreeView>();
+        keys.Should().Equal("name", "count");
+    }
+
+    [Theory]
+    [InlineData("csv", KeyCode.O, typeof(OpenDialog))]
+    [InlineData("csv", KeyCode.S, typeof(OpenDialog))]
+    [InlineData("csv", (KeyCode)'?', typeof(HelpDialog))]
+    [InlineData("jsonl", KeyCode.O, typeof(OpenDialog))]
+    [InlineData("jsonl", KeyCode.S, typeof(OpenDialog))]
+    [InlineData("jsonl", (KeyCode)'?', typeof(HelpDialog))]
+    [InlineData("drilldown", KeyCode.O, typeof(OpenDialog))]
+    [InlineData("drilldown", KeyCode.S, typeof(OpenDialog))]
+    [InlineData("drilldown", (KeyCode)'?', typeof(HelpDialog))]
+    public async Task KeyDown_WhenDialogIsCanceledDuringJsonObjectLoad_ShowsTree(
+        string previousView, KeyCode key, Type dialogType)
+    {
+        // Arrange
+        TaskCompletionSource scanGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await StartWithKeyHandlerAsync(scanGate.Task);
+        await ShowPreviousViewAsync(session, previousView);
+        TaskCompletionSource<Type> dialogShown = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // Act — the scan is held until the dialog has been canceled
+        Task<CancellationToken?> load = await session.InvokeAsync((app, ctx) =>
+        {
+            Task<CancellationToken?> started = ctx.Handler.HandleFileSelectedAsync(_jsonObjectFile);
+            CancelNextDialog(app, app.TopRunnableView, dialogShown);
+            app.Keyboard.RaiseKeyDownEvent(new Key(key));
+            return Task.FromResult(started);
+        });
+        Type shownDialog = await dialogShown.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        (Type? topType, string? textAfterDialog) = await session.InvokeAsync((app, ctx) =>
+            Task.FromResult((app.TopRunnableView?.GetType(), GetLoadingText(ctx.ViewManager))));
+        scanGate.SetResult();
+        await load;
+        (Type? viewType, string[] keys) = await ReadTreeAsync(session);
+
+        // Assert
+        shownDialog.Should().Be(dialogType);
+        topType.Should().Be<Window>();
+        textAfterDialog.Should().Be("Loading…");
+        viewType.Should().Be<JsonObjectTreeView>();
+        keys.Should().Equal("name", "count");
+    }
+
+    [Theory]
+    [InlineData("csv")]
+    [InlineData("jsonl")]
+    [InlineData("drilldown")]
+    public async Task KeyDown_WithQKeyWhileJsonObjectIsLoading_RequestsStop(string previousView)
+    {
+        // Arrange
+        TaskCompletionSource scanGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await StartWithKeyHandlerAsync(scanGate.Task);
+        await ShowPreviousViewAsync(session, previousView);
+
+        // Act — a new file has no unsaved changes, so no confirmation is shown
+        (Task<CancellationToken?> load, bool stopRequested, string? text) = await session.InvokeAsync((app, ctx) =>
+        {
+            Task<CancellationToken?> started = ctx.Handler.HandleFileSelectedAsync(_jsonObjectFile);
+            app.Keyboard.RaiseKeyDownEvent(Key.Q);
+            bool? requested = app.TopRunnable?.StopRequested;
+            return Task.FromResult((started, requested == true, GetLoadingText(ctx.ViewManager)));
+        });
+        scanGate.SetResult();
+        await load;
+
+        // Assert
+        stopRequested.Should().BeTrue();
+        text.Should().Be("Loading…");
+    }
+
+    [Theory]
+    [InlineData("jsonl")]
+    [InlineData("csv")]
+    public async Task HandleFileSelectedAsync_FromDrillDownTable_ShowsIndexingOverlayOfNewFile(string format)
+    {
+        // Arrange — the overlay is wired as MainWindow wires it; no completion dismisses it
+        using IndexingProgressOverlay overlay = new();
+        await using LivePumpTestSession<LiveTestContext<FileDialogHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            viewManager.IndexingProgressVisibilityChanged += overlay.SetVisible;
+            FileDialogHandler handler = new(app, state, viewManager, indexer =>
+            {
+                overlay.Show(window);
+                indexer.BuildIndex();
+            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+        await ShowPreviousViewAsync(session, "drilldown");
+        bool[] visibleOnTable = await ReadOverlayVisibilityAsync(session);
+        string newFile = FileOfFormat(format);
+
+        // Act
+        await session.InvokeAsync((_, ctx) => ctx.Handler.HandleFileSelectedAsync(newFile));
+        bool[] visibleOnNewFile = await ReadOverlayVisibilityAsync(session);
+
+        // Assert
+        visibleOnTable.Should().Equal(false);
+        visibleOnNewFile.Should().Equal(true);
+    }
+
+    // "csv" opens the CSV file; every other name starts from the JSON Lines file.
+    private string FileOfFormat(string format) => format == "csv" ? _csvFile : _jsonLinesFile;
+
+    private static Task<bool[]> ReadOverlayVisibilityAsync(LivePumpTestSession<LiveTestContext<FileDialogHandler>> session) =>
+        session.InvokeAsync((app, _) => Task.FromResult<bool[]>(
+            [.. (app.TopRunnableView?.SubViews ?? [])
+                .OfType<Label>()
+                .Where(static l => l.Text.StartsWith(" Indexing…", StringComparison.Ordinal))
+                .Select(static l => l.Visible)]));
+
+    // A JSON Object scan started in this session does not begin until scanGate completes.
+    private static Task<LivePumpTestSession<LiveTestContext<FileDialogHandler>>> StartWithKeyHandlerAsync(Task scanGate) =>
+        LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            RecipeCommandHandler recipes = new(app, state, viewManager);
+            FileDialogHandler handler = new(app, state, viewManager, static indexer => indexer.BuildIndex(), () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipes, async (path, token) =>
+            {
+                await scanGate.WaitAsync(token);
+                return await JsonObjectScanRunner.RunAsync(path, token);
+            });
+            new AppKeyHandler(app, state, viewManager, handler, recipes).Subscribe();
+            return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
+        });
+
+    // Puts the screen the next file is opened from: a CSV table, a JSON Lines tree or a DrillDown table.
+    private async Task ShowPreviousViewAsync(
+        LivePumpTestSession<LiveTestContext<FileDialogHandler>> session, string previousView)
+    {
+        string path = FileOfFormat(previousView);
+        await session.InvokeAsync((_, ctx) => ctx.Handler.HandleFileSelectedAsync(path));
+        if (previousView != "drilldown")
+        {
+            return;
+        }
+
+        await session.InvokeAsync((_, ctx) =>
+        {
+            TableSchema schema = new() { SourceFormat = DataFormat.JsonLines, Columns = [new ColumnSchema { Name = "id", Type = ColumnType.WholeNumber }] };
+            DrillDownState drillDown = new(
+                [new FocusedTableRow(Encoding.UTF8.GetBytes("{\"id\":1}"), "[0]")],
+                schema,
+                ViewMode.JsonLinesTree,
+                KeyPath: [],
+                ActionStack: []);
+            ctx.State.EnterFocusedTable(drillDown);
+            ctx.ViewManager.SwitchToFocusedTable(drillDown);
+            return Task.CompletedTask;
+        });
+    }
+
+    private static Task<(Type? viewType, string[] keys)> ReadTreeAsync(
+        LivePumpTestSession<LiveTestContext<FileDialogHandler>> session) =>
+        session.InvokeAsync((_, ctx) => Task.FromResult((
+            ctx.ViewManager.GetCurrentView()?.GetType(),
+            (ctx.State.JsonObjectEntries ?? []).Select(static e => e.Key).ToArray())));
+
+    // Cancels, with Esc, the first dialog shown over runWindow and reports its type.
+    private static void CancelNextDialog(IApplication app, View? runWindow, TaskCompletionSource<Type> shown)
+    {
+        void OnIteration(object? sender, EventArgs<IApplication?> args)
+        {
+            if (app.TopRunnableView is not { } topView || ReferenceEquals(topView, runWindow))
+            {
+                return;
+            }
+
+            app.Iteration -= OnIteration;
+            shown.TrySetResult(topView.GetType());
+            app.Keyboard.RaiseKeyDownEvent(Key.Esc);
+        }
+
+        app.Iteration += OnIteration;
+    }
+
+    private static string? GetLoadingText(ViewManager viewManager) =>
+        viewManager.GetCurrentView() is LoadingView loadingView
+            ? loadingView.SubViews.OfType<Label>().Single().Text
+            : null;
+
+    [Fact]
     public async Task HandleFileSelectedAsync_JsonObjectFile_SwitchesToJsonObjectTree()
     {
         // Arrange
@@ -154,7 +400,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -177,7 +423,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -202,7 +448,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -228,7 +474,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             // _stopIndexing is called after RenewCtsWithCancel(), so cancelling state.Cts
             // here pre-cancels the token before TopLevelScanner.Scan runs.
             FileDialogHandler handler = new(app, state, viewManager, _ => { },
-                () => state.Cts.Cancel(), TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+                () => state.Cts.Cancel(), TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -258,7 +504,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             {
                 // Do NOT start indexing yet, so FirstCheckpointReached won't fire
                 tcs.TrySetResult();
-            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -304,7 +550,7 @@ public sealed class FileDialogHandlerTests : IDisposable
                 indexer => Task.Run(() => indexer.BuildIndex()),
                 () => { },
                 TestSchemaScannerFactories.JsonLines,
-                notifiedPaths.Add, new RecipeCommandHandler(app, state, viewManager));
+                notifiedPaths.Add, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -327,7 +573,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(
-                app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.JsonLines, notifiedPaths.Add, new RecipeCommandHandler(app, state, viewManager));
+                app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.JsonLines, notifiedPaths.Add, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -362,7 +608,7 @@ public sealed class FileDialogHandlerTests : IDisposable
                 ActionStack: []);
             state.EnterFocusedTable(drillDown);
 
-            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -385,7 +631,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             state.AddMorphAction(new RenameColumnAction { OldName = "col1", NewName = "new_col1" });
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -408,7 +654,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -436,7 +682,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             {
                 capturedIndexer = indexer;
                 Task.Run(() => indexer.BuildIndex());
-            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -458,7 +704,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -486,7 +732,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(
-                app, state, viewManager, indexer => indexerStarted.TrySetResult(indexer), () => { }, _ => scanner, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+                app, state, viewManager, indexer => indexerStarted.TrySetResult(indexer), () => { }, _ => scanner, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -518,7 +764,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(
-                app, state, viewManager, _ => Interlocked.Increment(ref indexerStartCount), () => { }, _ => scanner, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+                app, state, viewManager, _ => Interlocked.Increment(ref indexerStartCount), () => { }, _ => scanner, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
         TableSchema replacementSchema = new()
@@ -568,7 +814,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(
-                app, state, viewManager, _ => { }, () => { }, _ => scanner, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+                app, state, viewManager, _ => { }, () => { }, _ => scanner, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -618,7 +864,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
             FileDialogHandler handler = new(
-                app, state, viewManager, _ => Interlocked.Increment(ref indexerStartCount), () => { }, _ => scanner, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+                app, state, viewManager, _ => Interlocked.Increment(ref indexerStartCount), () => { }, _ => scanner, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
         TableSchema replacementSchema = new()
@@ -664,7 +910,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -679,7 +925,8 @@ public sealed class FileDialogHandlerTests : IDisposable
 
         // Assert
         mode.Should().Be(ViewMode.FileSelection);
-        viewType.Should().BeNull();
+        // Nothing replaced the loading view: a real new load would, the stale result must not
+        viewType.Should().Be<LoadingView>();
         entries.Should().BeNull();
     }
 
@@ -692,7 +939,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, indexer => indexer.BuildIndex(), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, indexer => indexer.BuildIndex(), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -719,7 +966,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, indexer => indexer.BuildIndex(), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, indexer => indexer.BuildIndex(), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -748,7 +995,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -763,7 +1010,8 @@ public sealed class FileDialogHandlerTests : IDisposable
 
         // Assert
         mode.Should().Be(ViewMode.FileSelection);
-        viewType.Should().BeNull();
+        // Nothing replaced the loading view: a real new load would, the stale result must not
+        viewType.Should().Be<LoadingView>();
     }
 
     [Fact]
@@ -775,7 +1023,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, _ => throw new InvalidOperationException("load failed"), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => throw new InvalidOperationException("load failed"), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -802,7 +1050,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, _ => throw new InvalidOperationException("load failed"), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => throw new InvalidOperationException("load failed"), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -830,7 +1078,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, indexer => capturedIndexer = indexer, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, indexer => capturedIndexer = indexer, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -862,7 +1110,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, indexer => capturedIndexer = indexer, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, indexer => capturedIndexer = indexer, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -899,7 +1147,7 @@ public sealed class FileDialogHandlerTests : IDisposable
                     state.RenewCtsWithCancel();
                     throw new InvalidOperationException("load failed");
                 },
-                () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+                () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -928,7 +1176,7 @@ public sealed class FileDialogHandlerTests : IDisposable
                     state.RenewCtsWithCancel();
                     throw new InvalidOperationException("load failed");
                 },
-                () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+                () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -953,7 +1201,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -981,7 +1229,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, _ => throw new InvalidOperationException("load failed"), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => throw new InvalidOperationException("load failed"), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -1009,7 +1257,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, _ => throw new InvalidOperationException("load failed"), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => throw new InvalidOperationException("load failed"), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -1049,7 +1297,7 @@ public sealed class FileDialogHandlerTests : IDisposable
                 capturedIndexer = indexer;
                 // Simulate indexing start
                 Task.Run(() => indexer.BuildIndex());
-            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -1080,7 +1328,7 @@ public sealed class FileDialogHandlerTests : IDisposable
                 capturedIndexer = indexer;
                 File.Delete(_jsonLinesFile);
                 Task.Run(() => indexer.BuildIndex());
-            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -1114,7 +1362,7 @@ public sealed class FileDialogHandlerTests : IDisposable
                 capturedIndexer = indexer;
                 File.Delete(_jsonArrayFile);
                 Task.Run(() => indexer.BuildIndex());
-            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -1150,7 +1398,7 @@ public sealed class FileDialogHandlerTests : IDisposable
                 File.Delete(_jsonLinesFile);
                 Exception? thrown = Record.Exception(() => indexer.BuildIndex());
                 viewManager.ShowError($"Error building row index: {((IndexingFailed)indexer.IndexingStatus).Reason.Message}");
-            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -1190,7 +1438,7 @@ public sealed class FileDialogHandlerTests : IDisposable
                 File.Delete(_jsonArrayFile);
                 Exception? thrown = Record.Exception(() => indexer.BuildIndex());
                 viewManager.ShowError($"Error building row index: {((IndexingFailed)indexer.IndexingStatus).Reason.Message}");
-            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -1232,7 +1480,7 @@ public sealed class FileDialogHandlerTests : IDisposable
                 indexer.FirstCheckpointReached += () => statusAtFirstCheckpoint = indexer.IndexingStatus;
                 Exception? thrown = Record.Exception(() => indexer.BuildIndex());
                 viewManager.ShowError($"Error building row index: {((IndexingFailed)indexer.IndexingStatus).Reason.Message}");
-            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -1267,7 +1515,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, indexer => capturedIndexer = indexer, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, indexer => capturedIndexer = indexer, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
         bool switchPosted = false;
@@ -1316,7 +1564,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, indexer => capturedIndexer = indexer, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, indexer => capturedIndexer = indexer, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
         bool switchPosted = false;
@@ -1363,7 +1611,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -1394,7 +1642,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             FileDialogHandler handler = new(app, state, viewManager, indexer =>
             {
                 Task.Run(() => indexer.BuildIndex());
-            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -1429,7 +1677,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             state.StartNewFile(_jsonLinesFile);
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -1457,7 +1705,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             AppState state = new();
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, indexer => Task.Run(() => indexer.BuildIndex()), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, indexer => Task.Run(() => indexer.BuildIndex()), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -1487,7 +1735,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             state.StartNewFile(_csvFile);
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, indexer => Task.Run(() => indexer.BuildIndex()), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, indexer => Task.Run(() => indexer.BuildIndex()), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -1514,7 +1762,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             state.StartNewFile(_csvFile);
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, indexer => Task.Run(() => indexer.BuildIndex()), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, indexer => Task.Run(() => indexer.BuildIndex()), () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 
@@ -1545,7 +1793,7 @@ public sealed class FileDialogHandlerTests : IDisposable
             state.StartNewFile(_csvFile);
             ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
             ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
-            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            FileDialogHandler handler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
             return new LiveTestContext<FileDialogHandler>(state, viewManager, handler);
         });
 

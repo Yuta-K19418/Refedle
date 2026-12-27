@@ -36,8 +36,7 @@ public sealed partial class ViewManagerTests
             static _ => { },
             static () => { },
             static _ => { },
-            overlayHost: null!,
-            static () => null);
+            overlayHost: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>().Which.ParamName.Should().Be("overlayHost");

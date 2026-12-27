@@ -4,7 +4,6 @@ using Refedle.App.Tui.UI;
 using Refedle.TestHelpers.App.Tui.UI;
 using Terminal.Gui.App;
 using Terminal.Gui.Drawing;
-using Terminal.Gui.ViewBase;
 using Terminal.Gui.Views;
 using static Refedle.Tests.App.Tui.UI.OverlayTestViews;
 using Attribute = Terminal.Gui.Drawing.Attribute;
@@ -169,40 +168,6 @@ public sealed class FilterScanProgressOverlayTests
     }
 
     [Fact]
-    public void BringToFront_WithViewAddedAfterShow_MovesOverlayViewsAboveIt()
-    {
-        // Arrange
-        using IApplication app = TestAppFactory.Create();
-        using Window parent = CreateParent();
-        using FilterScanProgressOverlay overlay = new();
-        overlay.Show(parent);
-        using View later = new();
-        parent.Add(later);
-
-        // Act
-        overlay.BringToFront();
-
-        // Assert
-        List<View> order = [.. parent.SubViews];
-        int laterIndex = order.IndexOf(later);
-        order.IndexOf(GetLabel(parent)).Should().BeGreaterThan(laterIndex);
-        order.IndexOf(parent.SubViews.OfType<SpinnerView>().Single()).Should().BeGreaterThan(laterIndex);
-    }
-
-    [Fact]
-    public void BringToFront_WhenNotShown_DoesNotThrow()
-    {
-        // Arrange
-        using FilterScanProgressOverlay overlay = new();
-
-        // Act
-        Action act = overlay.BringToFront;
-
-        // Assert
-        act.Should().NotThrow();
-    }
-
-    [Fact]
     public void Dismiss_WhenNotShown_DoesNotThrow()
     {
         // Arrange
@@ -215,23 +180,4 @@ public sealed class FilterScanProgressOverlayTests
         act.Should().NotThrow();
     }
 
-    [Fact]
-    public void BringToFront_AfterDismiss_LeavesParentSubViewsUnchanged()
-    {
-        // Arrange
-        using IApplication app = TestAppFactory.Create();
-        using Window parent = CreateParent();
-        using FilterScanProgressOverlay overlay = new();
-        using View sibling = new();
-        overlay.Show(parent);
-        parent.Add(sibling);
-        overlay.Dismiss();
-        List<View> before = [.. parent.SubViews];
-
-        // Act
-        overlay.BringToFront();
-
-        // Assert
-        parent.SubViews.Should().Equal(before);
-    }
 }

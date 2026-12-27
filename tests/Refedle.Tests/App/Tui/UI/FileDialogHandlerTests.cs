@@ -24,7 +24,7 @@ public sealed class FileDialogHandlerTests
         // Act
         Action act = () =>
         {
-            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
         };
 
         // Assert
@@ -44,7 +44,7 @@ public sealed class FileDialogHandlerTests
         // Act
         Action act = () =>
         {
-            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, scannerFactory: null!, _ => { }, new RecipeCommandHandler(app, state, viewManager));
+            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, scannerFactory: null!, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
         };
 
         // Assert
@@ -64,7 +64,27 @@ public sealed class FileDialogHandlerTests
         // Act
         Action act = () =>
         {
-            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, onFilePathChanged: null!, new RecipeCommandHandler(app, state, viewManager));
+            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, onFilePathChanged: null!, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
+        };
+
+        // Assert
+        act.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
+    public void Constructor_WithNullJsonObjectScan_ThrowsArgumentNullException()
+    {
+        // Arrange
+        using IApplication app = TestAppFactory.Create();
+        using AppState state = new();
+        using Window window = new();
+        ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+        using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
+
+        // Act
+        Action act = () =>
+        {
+            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), scanJsonObject: null!);
         };
 
         // Assert

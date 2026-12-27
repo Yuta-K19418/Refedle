@@ -4,7 +4,6 @@ using Refedle.App.Tui.UI.Views;
 using Refedle.Engine.Models;
 using Refedle.Engine.Models.Actions;
 using Refedle.Engine.Types;
-using Terminal.Gui.Views;
 
 namespace Refedle.Tests.App.Tui.UI;
 
@@ -26,25 +25,32 @@ public sealed class FilterScanSessionTests
             };
             IReadOnlyList<IMorphAction> actions =
                 [FilterAction.Create("name", FilterOperator.Equals, ComparisonType.Text, "B").Value];
-            Transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions, 200);
+            Transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions);
             Indexer = Transformer.FilterRowIndexer.Should().BeOfType<FocusedTableFilterRowIndexer>().Subject;
             Action<int, int> handler = (_, _) => Interlocked.Increment(ref _progressCalls);
             Indexer.ProgressChanged += handler;
             Cts = new CancellationTokenSource();
-            Session = new FilterScanSession(Cts, Indexer, Transformer, new TableStyle(), handler);
+            TableView = new FocusedTableView();
+            Session = new FilterScanSession(Cts, Indexer, TableView, handler);
         }
 
+        public FocusedTableView TableView { get; }
         public FilterScanSession Session { get; }
         public FocusedTableTransformer Transformer { get; }
         public FocusedTableFilterRowIndexer Indexer { get; }
         public CancellationTokenSource Cts { get; }
         public int ProgressCalls => Volatile.Read(ref _progressCalls);
 
-        public void Dispose() => Session.Dispose();
+        public void Dispose()
+        {
+            Session.Dispose();
+            TableView.Dispose();
+            Transformer.Dispose();
+        }
     }
 
     [Fact]
-    public async Task Dispose_Once_UnsubscribesProgressDisposesCtsAndTransformer()
+    public async Task Dispose_Once_UnsubscribesProgressAndDisposesCts()
     {
         // Arrange
         using Fixture fixture = new();
@@ -57,8 +63,6 @@ public sealed class FilterScanSessionTests
         fixture.ProgressCalls.Should().Be(0);
         Func<CancellationToken> readCtsToken = () => fixture.Cts.Token;
         readCtsToken.Should().Throw<ObjectDisposedException>();
-        Func<object> readDisposedTransformer = () => fixture.Transformer[0, 1];
-        readDisposedTransformer.Should().Throw<ObjectDisposedException>();
     }
 
     [Fact]
