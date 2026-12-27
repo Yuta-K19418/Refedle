@@ -49,7 +49,7 @@ internal sealed class MainWindow : Window
         FileDialogHandler fileDialogHandler = new(
             app, state, _viewManager, StartIndexing, StopCurrentIndexing,
             static path => new Workers.Schema.Csv.IncrementalSchemaScanner(path), _filePathBar.SetFilePath,
-            recipeCommandHandler, JsonObjectScanRunner.RunAsync);
+            recipeCommandHandler, new JsonObjectScanRunner());
         _startupLoader = new StartupLoader(fileDialogHandler, recipeCommandHandler);
 
         InitializeFilePathBar();

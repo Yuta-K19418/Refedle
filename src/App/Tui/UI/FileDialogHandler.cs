@@ -27,7 +27,7 @@ internal sealed class FileDialogHandler
     private readonly Func<string, ISchemaScanner> _scannerFactory;
     private readonly Action<string> _onFilePathChanged;
     private readonly RecipeCommandHandler _recipeCommandHandler;
-    private readonly Func<string, CancellationToken, Task<IReadOnlyList<JsonObjectEntry>>> _scanJsonObject;
+    private readonly IJsonObjectScanRunner _jsonObjectScanRunner;
 
     internal FileDialogHandler(
         IApplication app,
@@ -38,11 +38,11 @@ internal sealed class FileDialogHandler
         Func<string, ISchemaScanner> scannerFactory,
         Action<string> onFilePathChanged,
         RecipeCommandHandler recipeCommandHandler,
-        Func<string, CancellationToken, Task<IReadOnlyList<JsonObjectEntry>>> scanJsonObject)
+        IJsonObjectScanRunner jsonObjectScanRunner)
     {
         ArgumentNullException.ThrowIfNull(scannerFactory);
         ArgumentNullException.ThrowIfNull(onFilePathChanged);
-        ArgumentNullException.ThrowIfNull(scanJsonObject);
+        ArgumentNullException.ThrowIfNull(jsonObjectScanRunner);
 
         _app = app;
         _state = state;
@@ -52,7 +52,7 @@ internal sealed class FileDialogHandler
         _scannerFactory = scannerFactory;
         _onFilePathChanged = onFilePathChanged;
         _recipeCommandHandler = recipeCommandHandler;
-        _scanJsonObject = scanJsonObject;
+        _jsonObjectScanRunner = jsonObjectScanRunner;
     }
 
     internal async Task ShowAsync()
@@ -203,7 +203,7 @@ internal sealed class FileDialogHandler
         CancellationToken sessionToken = _state.Cts.Token;
         try
         {
-            IReadOnlyList<JsonObjectEntry> entries = await _scanJsonObject(path, sessionToken).ConfigureAwait(false);
+            IReadOnlyList<JsonObjectEntry> entries = await _jsonObjectScanRunner.RunAsync(path, sessionToken).ConfigureAwait(false);
             InvokeIfSessionCurrent(
                 () =>
                 {

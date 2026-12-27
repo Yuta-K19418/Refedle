@@ -279,7 +279,7 @@ public sealed partial class AppKeyHandlerTests
     {
         RecipeCommandHandler recipeCommandHandler = new(fixture.App, fixture.State, fixture.ViewManager);
         FileDialogHandler fileDialogHandler = new(
-            fixture.App, fixture.State, fixture.ViewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler, JsonObjectScanRunner.RunAsync);
+            fixture.App, fixture.State, fixture.ViewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler, new JsonObjectScanRunner());
         AppKeyHandler handler = new(
             fixture.App, fixture.State, fixture.ViewManager, fileDialogHandler, recipeCommandHandler);
         handler.Subscribe();

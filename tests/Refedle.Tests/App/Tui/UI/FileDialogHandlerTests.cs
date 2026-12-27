@@ -24,7 +24,7 @@ public sealed class FileDialogHandlerTests
         // Act
         Action act = () =>
         {
-            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
+            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), new JsonObjectScanRunner());
         };
 
         // Assert
@@ -44,7 +44,7 @@ public sealed class FileDialogHandlerTests
         // Act
         Action act = () =>
         {
-            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, scannerFactory: null!, _ => { }, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
+            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, scannerFactory: null!, _ => { }, new RecipeCommandHandler(app, state, viewManager), new JsonObjectScanRunner());
         };
 
         // Assert
@@ -64,7 +64,7 @@ public sealed class FileDialogHandlerTests
         // Act
         Action act = () =>
         {
-            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, onFilePathChanged: null!, new RecipeCommandHandler(app, state, viewManager), JsonObjectScanRunner.RunAsync);
+            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, onFilePathChanged: null!, new RecipeCommandHandler(app, state, viewManager), new JsonObjectScanRunner());
         };
 
         // Assert
@@ -72,7 +72,7 @@ public sealed class FileDialogHandlerTests
     }
 
     [Fact]
-    public void Constructor_WithNullJsonObjectScan_ThrowsArgumentNullException()
+    public void Constructor_WithNullJsonObjectScanRunner_ThrowsArgumentNullException()
     {
         // Arrange
         using IApplication app = TestAppFactory.Create();
@@ -84,7 +84,7 @@ public sealed class FileDialogHandlerTests
         // Act
         Action act = () =>
         {
-            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), scanJsonObject: null!);
+            _ = new FileDialogHandler(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, new RecipeCommandHandler(app, state, viewManager), jsonObjectScanRunner: null!);
         };
 
         // Assert
