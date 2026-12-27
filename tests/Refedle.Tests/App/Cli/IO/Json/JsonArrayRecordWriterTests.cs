@@ -117,46 +117,112 @@ public sealed class JsonArrayRecordWriterTests
     }
 
     [Fact]
-    public void ThrowIfDisposed_AfterDispose_ThrowsWithConcreteTypeName()
+    public async Task PublicMethods_AfterDispose_ThrowWithConcreteTypeName()
     {
         // Arrange
-        using MemoryStream stream = new();
+        using DisposeCountingStream stream = new();
+        JsonArrayRecordWriter writer = new(stream, _oneColumn);
+        writer.Dispose();
+        Func<Task>[] calls =
+        [
+            () =>
+            {
+                writer.ThrowIfDisposed();
+                return Task.CompletedTask;
+            },
+            async () => await writer.WriteHeaderAsync(default),
+            async () => await writer.WriteStartRecordAsync(default),
+            () =>
+            {
+                writer.WriteCellData(0, new CellData("x", CellPresence.Value));
+                return Task.CompletedTask;
+            },
+            async () => await writer.WriteEndRecordAsync(default),
+            async () => await writer.WriteFooterAsync(default),
+            async () => await writer.FlushAsync(default),
+        ];
+
+        // Act
+        Exception?[] exceptions = await Task.WhenAll(calls.Select(call => Record.ExceptionAsync(call)));
+
+        // Assert
+        exceptions.Should().AllSatisfy(exception =>
+            exception.Should().BeOfType<ObjectDisposedException>()
+                .Which.ObjectName.Should().Be(typeof(JsonArrayRecordWriter).FullName));
+    }
+
+    [Fact]
+    public void Dispose_CalledTwice_DisposesStreamOnce()
+    {
+        // Arrange
+        using DisposeCountingStream stream = new();
         JsonArrayRecordWriter writer = new(stream, _oneColumn);
         writer.Dispose();
 
         // Act
+        writer.Dispose();
+
+        // Assert
+        stream.DisposeCount.Should().Be(1);
+    }
+
+    [Fact]
+    public void Dispose_StreamDisposeThrows_PropagatesException()
+    {
+        // Arrange
+        using FailingFirstDisposeStream stream = new();
+        JsonArrayRecordWriter writer = new(stream, _oneColumn);
+
+        // Act
+        Action act = () => writer.Dispose();
+
+        // Assert
+        act.Should().ThrowExactly<IOException>();
+    }
+
+    [Fact]
+    public void Dispose_RetriedAfterStreamDisposeThrew_MarksWriterDisposed()
+    {
+        // Arrange
+        using FailingFirstDisposeStream stream = new();
+        JsonArrayRecordWriter writer = new(stream, _oneColumn);
+        _ = Record.Exception(() => writer.Dispose());
+
+        // Act
+        writer.Dispose();
+
+        // Assert
         Action act = () => writer.ThrowIfDisposed();
-
-        // Assert
-        ObjectDisposedException exception = act.Should().Throw<ObjectDisposedException>().Which;
-        exception.ObjectName.Should().Be(typeof(JsonArrayRecordWriter).FullName);
+        act.Should().ThrowExactly<ObjectDisposedException>();
     }
 
     [Fact]
-    public async Task WriteFooterAsync_AfterDispose_ThrowsObjectDisposedException()
+    public void Dispose_CalledAfterSuccessfulRetry_DoesNotDisposeStreamAgain()
     {
         // Arrange
-        using MemoryStream stream = new();
+        using FailingFirstDisposeStream stream = new();
         JsonArrayRecordWriter writer = new(stream, _oneColumn);
+        _ = Record.Exception(() => writer.Dispose());
         writer.Dispose();
 
         // Act
-        Func<Task> act = async () => await writer.WriteFooterAsync(default);
+        writer.Dispose();
 
-        // Assert
-        await act.Should().ThrowAsync<ObjectDisposedException>();
+        // Assert — one failed attempt and one successful retry
+        stream.DisposeCount.Should().Be(2);
     }
 
     [Fact]
-    public async Task WriteFooterAsync_AfterDisposeAsync_ThrowsObjectDisposedException()
+    public async Task WriteStartRecordAsync_OnCopyAfterOriginalDisposed_ThrowsObjectDisposedException()
     {
-        // Arrange
+        // Arrange — struct copies share the JSON writer, which must not be usable once disposed.
         using MemoryStream stream = new();
         JsonArrayRecordWriter writer = new(stream, _oneColumn);
-        await writer.DisposeAsync();
+        JsonArrayRecordWriter copy = writer;
+        writer.Dispose();
 
         // Act
-        Func<Task> act = async () => await writer.WriteFooterAsync(default);
+        Func<Task> act = async () => await copy.WriteStartRecordAsync(default);
 
         // Assert
         await act.Should().ThrowAsync<ObjectDisposedException>();

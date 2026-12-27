@@ -237,7 +237,7 @@ public class FormatDispatcherGenerator : IIncrementalGenerator
 
                 sb.AppendLine($"        var writerFactory = new {writer.FactoryTypeName}();");
                 sb.AppendLine(
-                    $"        await using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);"
+                    $"        using var writer = await writerFactory.CreateAsync(outputFile, outputSchema, logger, ct).ConfigureAwait(false);"
                 );
 
                 sb.AppendLine(

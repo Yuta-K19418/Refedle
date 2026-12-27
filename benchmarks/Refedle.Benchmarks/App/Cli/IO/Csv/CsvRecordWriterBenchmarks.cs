@@ -116,7 +116,7 @@ public class CsvRecordWriterBenchmarks
         }
         finally
         {
-            await writer.DisposeAsync().ConfigureAwait(false);
+            writer.Dispose();
         }
     }
 

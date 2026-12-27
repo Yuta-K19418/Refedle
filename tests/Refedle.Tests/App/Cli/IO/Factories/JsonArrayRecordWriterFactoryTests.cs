@@ -34,7 +34,7 @@ public sealed class JsonArrayRecordWriterFactoryTests : IDisposable
         BatchOutputSchema outputSchema = new([new BatchOutputColumn("value", "value")], []);
 
         // Act
-        await using (JsonArrayRecordWriter writer = await factory.CreateAsync(outputFile, outputSchema, new TestAppLogger(), CancellationToken.None))
+        using (JsonArrayRecordWriter writer = await factory.CreateAsync(outputFile, outputSchema, new TestAppLogger(), CancellationToken.None))
         {
             await writer.WriteHeaderAsync(default);
             await writer.WriteFooterAsync(default);
@@ -54,7 +54,7 @@ public sealed class JsonArrayRecordWriterFactoryTests : IDisposable
         BatchOutputSchema outputSchema = new([new BatchOutputColumn("value", "value")], []);
 
         // Act
-        await using (JsonArrayRecordWriter writer = await factory.CreateAsync(outputFile, outputSchema, new TestAppLogger(), CancellationToken.None))
+        using (JsonArrayRecordWriter writer = await factory.CreateAsync(outputFile, outputSchema, new TestAppLogger(), CancellationToken.None))
         {
             await writer.WriteHeaderAsync(default);
             await writer.WriteStartRecordAsync(default);
@@ -69,5 +69,31 @@ public sealed class JsonArrayRecordWriterFactoryTests : IDisposable
         byte[] utf8Bom = [0xEF, 0xBB, 0xBF];
         bytes.AsSpan(0, 3).SequenceEqual(utf8Bom).Should().BeFalse();
         File.ReadAllText(outputFile).Should().Be("""[{"value":"a"}]""");
+    }
+
+    [Fact]
+    public async Task Dispose_WithoutFlushAsync_WritesBufferedOutputAndReleasesTheFile()
+    {
+        // Arrange
+        string outputFile = Path.Combine(_testDir, "out.json");
+        JsonArrayRecordWriterFactory factory = new();
+        BatchOutputSchema outputSchema = new([new BatchOutputColumn("value", "value")], []);
+
+        // Act
+        using (JsonArrayRecordWriter writer = await factory.CreateAsync(outputFile, outputSchema, new TestAppLogger(), CancellationToken.None))
+        {
+            await writer.WriteHeaderAsync(default);
+            await writer.WriteStartRecordAsync(default);
+            writer.WriteCellData(0, new CellData("a", CellPresence.Value, CellEncoding.PlainText));
+            await writer.WriteEndRecordAsync(default);
+            await writer.WriteFooterAsync(default);
+        }
+
+        // Assert — an exclusive open fails while the writer still holds the file.
+        Action openExclusively = () => File.Open(outputFile, FileMode.Open, FileAccess.Read, FileShare.None).Dispose();
+        openExclusively.Should().NotThrow();
+        File.ReadAllText(outputFile).Should().Be("""[{"value":"a"}]""");
+        File.Delete(outputFile);
+        File.Exists(outputFile).Should().BeFalse();
     }
 }
