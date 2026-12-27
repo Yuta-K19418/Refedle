@@ -73,19 +73,20 @@ internal static class Runner
             }
 
             (BatchRunResult? batchRunResult, string? publishPath, string? tempOutputFile) = appliedResult.Value;
-            if (batchRunResult.ExitCode is ExitCode.Success)
-            {
-                await PublishAsync(batchRunResult, publishPath, tempOutputFile, logger).ConfigureAwait(false);
-                return batchRunResult.ExitCode;
-            }
-
-            if (args.IsStrict)
+            if (args.IsStrict && batchRunResult.ExitCode is not ExitCode.Success)
             {
                 // The issues are why a strict run failed, so they are all the user gets to see.
                 await IssueReporter.ReportAsync(
                     batchRunResult.Issues, batchRunResult.HasMoreCellIssues, batchRunResult.SkippedRowCount, logger).ConfigureAwait(false);
+                return batchRunResult.ExitCode;
             }
 
+            if (batchRunResult.ExitCode is not ExitCode.Success)
+            {
+                return batchRunResult.ExitCode;
+            }
+
+            await PublishAsync(batchRunResult, publishPath, tempOutputFile, logger).ConfigureAwait(false);
             return batchRunResult.ExitCode;
         }
         catch (OperationCanceledException)
