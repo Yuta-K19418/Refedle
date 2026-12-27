@@ -1,3 +1,4 @@
+using System.Text;
 using Terminal.Gui.Views;
 
 namespace Refedle.App.Tui.UI.Views.Dialogs;
@@ -23,6 +24,7 @@ internal sealed class DeleteColumnDialog : Dialog
         Label label = new()
         {
             Text = $"Delete column '{columnName}'?",
+            HotKeySpecifier = new Rune('\uffff'), // Column names contain '_', which must not act as a hotkey marker.
             X = 0,
             Y = 0,
         };

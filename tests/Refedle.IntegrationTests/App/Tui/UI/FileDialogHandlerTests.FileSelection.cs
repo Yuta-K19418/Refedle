@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.ExceptionServices;
-using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using Refedle.App.Tui;
@@ -27,6 +26,7 @@ using Terminal.Gui.ViewBase;
 using Terminal.Gui.Views;
 using static Refedle.IntegrationTests.App.Tui.UI.PlaceholderViewText;
 using static Refedle.IntegrationTests.App.Tui.UI.TestSchemas;
+using static Refedle.TestHelpers.App.Tui.UI.ScreenTextReader;
 
 namespace Refedle.IntegrationTests.App.Tui.UI;
 
@@ -1632,7 +1632,7 @@ public sealed class FileDialogHandlerTests : IDisposable
         IApplication app, List<ListingCheck> checks, string[] present, string[] absent) => _ =>
     {
         app.LayoutAndDraw();
-        string screen = ScreenText(app);
+        string screen = ReadScreenText(app);
         bool listed = present.All(name => screen.Contains(name, StringComparison.Ordinal));
         if (listed)
         {
@@ -1758,22 +1758,5 @@ public sealed class FileDialogHandlerTests : IDisposable
 
         // Assert
         shownPath.Should().Be(rootPath);
-    }
-
-    private static string ScreenText(IApplication app)
-    {
-        Cell[,] contents = app.Driver?.Contents ?? throw new InvalidOperationException("no screen contents");
-        StringBuilder text = new();
-        for (int row = 0; row < contents.GetLength(0); row++)
-        {
-            for (int col = 0; col < contents.GetLength(1); col++)
-            {
-                text.Append(contents[row, col].Grapheme);
-            }
-
-            text.AppendLine();
-        }
-
-        return text.ToString();
     }
 }

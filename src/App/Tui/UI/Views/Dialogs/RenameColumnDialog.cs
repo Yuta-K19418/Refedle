@@ -1,3 +1,4 @@
+using System.Text;
 using Terminal.Gui.ViewBase;
 using Terminal.Gui.Views;
 
@@ -32,6 +33,7 @@ internal sealed class RenameColumnDialog : Dialog
         Label currentLabel = new()
         {
             Text = $"Current: {currentName}",
+            HotKeySpecifier = new Rune('\uffff'), // Column names contain '_', which must not act as a hotkey marker.
             X = 0,
             Y = 0,
         };

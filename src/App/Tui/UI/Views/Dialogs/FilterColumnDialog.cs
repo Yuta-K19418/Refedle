@@ -1,3 +1,4 @@
+using System.Text;
 using Refedle.Engine;
 using Refedle.Engine.Models.Actions;
 using Terminal.Gui.ViewBase;
@@ -47,6 +48,7 @@ internal sealed class FilterColumnDialog : Dialog
         Label colLabel = new()
         {
             Text = $"Column: {columnName}",
+            HotKeySpecifier = new Rune('\uffff'), // Column names contain '_', which must not act as a hotkey marker.
             X = 0,
             Y = 0,
         };

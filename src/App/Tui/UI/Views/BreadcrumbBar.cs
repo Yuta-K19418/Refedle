@@ -1,3 +1,4 @@
+using System.Text;
 using Refedle.Engine.IO.DrillDown;
 using Terminal.Gui.ViewBase;
 
@@ -15,6 +16,7 @@ internal sealed class BreadcrumbBar : View
         Y = 1; // Directly below the file path bar (row 0)
         Width = Dim.Fill();
         Height = 1;
+        HotKeySpecifier = new Rune('\uffff'); // Keys contain '_', which must not act as a hotkey marker.
     }
 
     /// <summary>

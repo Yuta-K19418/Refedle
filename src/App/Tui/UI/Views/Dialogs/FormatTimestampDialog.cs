@@ -1,3 +1,4 @@
+using System.Text;
 using Terminal.Gui.ViewBase;
 using Terminal.Gui.Views;
 
@@ -30,6 +31,7 @@ internal sealed class FormatTimestampDialog : Dialog
         Label columnLabel = new()
         {
             Text = $"Column: {columnName}",
+            HotKeySpecifier = new Rune('\uffff'), // Column names contain '_', which must not act as a hotkey marker.
             X = 0,
             Y = 0,
         };
