@@ -1,3 +1,4 @@
+using System.Text;
 using Terminal.Gui.ViewBase;
 using Terminal.Gui.Views;
 
@@ -21,6 +22,7 @@ internal sealed class PlaceholderView : View
             {
                 X = Pos.Center(),
                 Y = Pos.Center() - 1,
+                HotKeySpecifier = new Rune('\uffff'), // Paths contain '_', which must not act as a hotkey marker.
                 Text = $"File loaded: {state.CurrentFilePath}",
             },
             new Label

@@ -137,4 +137,24 @@ public sealed class FilterColumnDialogTests
         // Assert
         ReadScreenText(app).Should().Contain("Column: first_name");
     }
+
+    [Fact]
+    public void Confirm_WithUnderscoresInInvalidValue_DrawsValueUnchangedInError()
+    {
+        // Arrange
+        using IApplication app = TestAppFactory.Create();
+        app.Driver?.SetScreenSize(80, 40); // The error row is clipped at the default 25 rows.
+        using FilterColumnDialog dialog = new("Score");
+        TextField textField = GetTextField(dialog);
+        textField.Text = "foo_bar_1";
+        GetComparisonTypeSelector(dialog).Value = ComparisonType.Number;
+        app.Begin(dialog);
+
+        // Act
+        textField.InvokeCommand(Command.Accept);
+        app.LayoutAndDraw();
+
+        // Assert
+        ReadScreenText(app).Should().Contain("Value 'foo_bar_1' is not parseable");
+    }
 }
