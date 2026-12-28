@@ -78,46 +78,41 @@ internal closed class RangeTreeViewBase : MorphTreeView
         }
 
         long totalRangeNodes = (totalRows + _nodeGroupSize - 1) / _nodeGroupSize;
-        for (long g = 0L; g < totalRangeNodes; g++)
-        {
-            long startIndex = g * _nodeGroupSize;
-            long count = Math.Min(_nodeGroupSize, totalRows - startIndex);
-            AddObject(CreateRangeNode(startIndex, count));
-        }
+        AddObjects(CreateRangeNodes(0, totalRangeNodes, totalRows));
     }
 
     private void AddNodesBatch(bool isFinal)
     {
         long currentRows = Indexer.TotalRows;
         long totalSuperRangeNodes = currentRows / _nodeGroupSize;
-        long from = Volatile.Read(ref _addedSuperRangeNodeCount);
+        long from = totalSuperRangeNodes;
 
-        if (from < totalSuperRangeNodes)
+        if (Volatile.Read(ref _addedSuperRangeNodeCount) < totalSuperRangeNodes)
         {
-            from = Interlocked.Exchange(ref _addedSuperRangeNodeCount, totalSuperRangeNodes);
-
-            for (long g = from; g < totalSuperRangeNodes; g++)
-            {
-                long startIndex = g * _nodeGroupSize;
-                _uiThreadInvoke(() => AddObject(CreateRangeNode(startIndex, _nodeGroupSize)));
-            }
+            long added = Interlocked.Exchange(ref _addedSuperRangeNodeCount, totalSuperRangeNodes);
+            from = Math.Min(added, totalSuperRangeNodes);
         }
 
-        if (!isFinal)
+        bool addsRemainder = isFinal
+            && Interlocked.Exchange(ref _finalHandled, 1) == 0
+            && currentRows % _nodeGroupSize > 0;
+        long to = addsRemainder ? totalSuperRangeNodes + 1 : totalSuperRangeNodes;
+
+        if (from == to)
         {
             return;
         }
 
-        if (Interlocked.Exchange(ref _finalHandled, 1) != 0)
-        {
-            return;
-        }
+        _uiThreadInvoke(() => AddObjects(CreateRangeNodes(from, to, currentRows)));
+    }
 
-        long remainder = currentRows % _nodeGroupSize;
-        if (remainder > 0)
+    // Lazy, and may run after more rows are indexed: every bound comes from the arguments.
+    private IEnumerable<ITreeNode> CreateRangeNodes(long from, long to, long totalRows)
+    {
+        for (long g = from; g < to; g++)
         {
-            _uiThreadInvoke(() =>
-                AddObject(CreateRangeNode(totalSuperRangeNodes * _nodeGroupSize, remainder)));
+            long startIndex = g * _nodeGroupSize;
+            yield return CreateRangeNode(startIndex, Math.Min(_nodeGroupSize, totalRows - startIndex));
         }
     }
 

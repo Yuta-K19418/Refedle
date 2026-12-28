@@ -381,7 +381,7 @@ public sealed partial class JsonLinesTreeViewTests
         // Act
         using JsonLinesTreeView view = JsonLinesTreeView.Create(indexer, () => { }, _ => { }, SynchronousUiThreadInvoke);
 
-        // Assert — DelegateTreeBuilder prevents eager loading via AddObject()
+        // Assert — DelegateTreeBuilder prevents eager loading via AddObjects()
         IEnumerable<ITreeNode>? objects = view.Objects;
         objects.Should().NotBeNull();
         objects.OfType<JsonLinesRangeTreeNode>().Should().OnlyContain(n => !n.IsChildrenLoaded);
@@ -560,5 +560,103 @@ public sealed partial class JsonLinesTreeViewTests
         objects.Should().NotBeNull();
         objects.ToList().Should().HaveCount(3);
         objects.ToList().Should().OnlyContain(o => o is JsonLinesRangeTreeNode);
+    }
+
+    [Fact]
+    public void Create_WhenProgressAddsManyRangeNodes_PostsOneUiActionPerNotification()
+    {
+        // Arrange
+        string filePath = _tempFiles.Create("{\"a\":1}\n{\"b\":2}");
+        using IApplication app = TestAppFactory.Create();
+        RowIndexer realIndexer = new(filePath);
+        realIndexer.BuildIndex();
+        StubRowIndexer stubIndexer = new(realIndexer, 0, fakeIsCompleted: false);
+        List<Action> postedActions = [];
+        using JsonLinesTreeView view = JsonLinesTreeView.Create(stubIndexer, () => { }, _ => { }, postedActions.Add);
+        stubIndexer.UpdateTotalRows(3000);
+
+        // Act
+        stubIndexer.RaiseProgressChanged(0, stubIndexer.FileSize);
+
+        // Assert
+        postedActions.Should().ContainSingle().Which.Invoke();
+        IEnumerable<ITreeNode>? objects = view.Objects;
+        objects.Should().NotBeNull();
+        objects.Select(o => o.Text).Should().Equal(
+            "Lines 1 - 1,000", "Lines 1,001 - 2,000", "Lines 2,001 - 3,000");
+    }
+
+    [Fact]
+    public void Create_WhenIndexingCompletesWithRemainder_AddsRemainderInSameUiAction()
+    {
+        // Arrange
+        string filePath = _tempFiles.Create("{\"a\":1}\n{\"b\":2}");
+        using IApplication app = TestAppFactory.Create();
+        RowIndexer realIndexer = new(filePath);
+        realIndexer.BuildIndex();
+        StubRowIndexer stubIndexer = new(realIndexer, 0, fakeIsCompleted: false);
+        List<Action> postedActions = [];
+        using JsonLinesTreeView view = JsonLinesTreeView.Create(stubIndexer, () => { }, _ => { }, postedActions.Add);
+        stubIndexer.UpdateTotalRows(2500);
+
+        // Act
+        stubIndexer.RaiseBuildIndexCompleted();
+
+        // Assert
+        postedActions.Should().ContainSingle().Which.Invoke();
+        IEnumerable<ITreeNode>? objects = view.Objects;
+        objects.Should().NotBeNull();
+        objects.Select(o => o.Text).Should().Equal(
+            "Lines 1 - 1,000", "Lines 1,001 - 2,000", "Lines 2,001 - 2,500");
+    }
+
+    [Fact]
+    public void Create_WhenNotificationAddsNoFullRangeNode_PostsNoUiAction()
+    {
+        // Arrange
+        string filePath = _tempFiles.Create("{\"a\":1}\n{\"b\":2}");
+        using IApplication app = TestAppFactory.Create();
+        RowIndexer realIndexer = new(filePath);
+        realIndexer.BuildIndex();
+        StubRowIndexer stubIndexer = new(realIndexer, 0, fakeIsCompleted: false);
+        List<Action> postedActions = [];
+        using JsonLinesTreeView view = JsonLinesTreeView.Create(stubIndexer, () => { }, _ => { }, postedActions.Add);
+        stubIndexer.UpdateTotalRows(3000);
+        stubIndexer.RaiseProgressChanged(0, stubIndexer.FileSize);
+        postedActions.Clear();
+        stubIndexer.UpdateTotalRows(3500);
+
+        // Act
+        stubIndexer.RaiseProgressChanged(0, stubIndexer.FileSize);
+
+        // Assert
+        postedActions.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Create_WhenUiActionsRunAfterRowsAdvance_AddsEachRangeNodeOnce()
+    {
+        // Arrange
+        string filePath = _tempFiles.Create("{\"a\":1}\n{\"b\":2}");
+        using IApplication app = TestAppFactory.Create();
+        RowIndexer realIndexer = new(filePath);
+        realIndexer.BuildIndex();
+        StubRowIndexer stubIndexer = new(realIndexer, 0, fakeIsCompleted: false);
+        List<Action> postedActions = [];
+        using JsonLinesTreeView view = JsonLinesTreeView.Create(stubIndexer, () => { }, _ => { }, postedActions.Add);
+        stubIndexer.UpdateTotalRows(2000);
+        stubIndexer.RaiseProgressChanged(0, stubIndexer.FileSize);
+        stubIndexer.UpdateTotalRows(3500);
+        stubIndexer.RaiseBuildIndexCompleted();
+        stubIndexer.UpdateTotalRows(9000);
+
+        // Act
+        postedActions.ForEach(action => action());
+
+        // Assert
+        IEnumerable<ITreeNode>? objects = view.Objects;
+        objects.Should().NotBeNull();
+        objects.Select(o => o.Text).Should().Equal(
+            "Lines 1 - 1,000", "Lines 1,001 - 2,000", "Lines 2,001 - 3,000", "Lines 3,001 - 3,500");
     }
 }
