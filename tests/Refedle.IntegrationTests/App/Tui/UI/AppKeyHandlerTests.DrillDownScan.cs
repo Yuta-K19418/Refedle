@@ -129,14 +129,38 @@ public sealed partial class AppKeyHandlerTests
 
         // Act
         bool handled = fixture.App.Keyboard.RaiseKeyDownEvent(Key.Backspace);
+        View? viewAfterBackspace = fixture.ViewManager.GetCurrentView();
+        string? countAfterBackspace = ViewManagerTests.GetItemCountText(fixture.Window);
         fixture.ResumeScan();
         Func<Task> act = () => scan;
 
         // Assert
         handled.Should().BeTrue();
+        viewAfterBackspace.Should().BeOfType<JsonLinesTreeView>();
+        countAfterBackspace.Should().Be("1 items");
         await act.Should().NotThrowAsync();
         fixture.ViewManager.IsDrillDownScanRunning.Should().BeFalse();
-        fixture.ViewManager.GetCurrentView().Should().BeOfType<JsonLinesTreeView>();
+        fixture.ViewManager.GetCurrentView().Should().BeSameAs(viewAfterBackspace);
+        ViewManagerTests.GetItemCountText(fixture.Window).Should().Be("1 items");
+    }
+
+    [Fact]
+    public async Task KeyDown_WithBackspaceAfterErrorReplacedDrillDownScan_KeepsErrorView()
+    {
+        // Arrange
+        using TempFileCollection tempFiles = new();
+        using PendingDrillDownScanFixture fixture = new(tempFiles);
+        using AppKeyHandler handler = CreateSubscribedHandler(fixture);
+        Task scan = fixture.StartScanAsync("user");
+        fixture.ViewManager.ShowError("indexing failed");
+
+        // Act
+        fixture.App.Keyboard.RaiseKeyDownEvent(Key.Backspace);
+        fixture.ResumeScan();
+        await scan;
+
+        // Assert
+        PlaceholderViewText.PlaceholderTextOrNull(fixture.ViewManager.GetCurrentView()).Should().Be("indexing failed");
     }
 
     [Theory]

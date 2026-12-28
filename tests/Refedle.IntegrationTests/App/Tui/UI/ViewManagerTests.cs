@@ -2547,7 +2547,7 @@ public sealed partial class ViewManagerTests : IDisposable
         }
     }
 
-    private static string? GetItemCountText(Window window) =>
+    internal static string? GetItemCountText(Window window) =>
         window.SubViews
             .OfType<Label>()
             .Select(static label => label.Text)

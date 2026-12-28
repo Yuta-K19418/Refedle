@@ -24,9 +24,12 @@ internal sealed class PendingDrillDownScanFixture : IDisposable
     private readonly List<Action> _heldInvokes = [];
     private readonly TaskCompletionSource _firstInvokeHeld = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public PendingDrillDownScanFixture(TempFileCollection tempFiles, IFilterScanRunner? filterScanRunner = null)
+    public PendingDrillDownScanFixture(
+        TempFileCollection tempFiles,
+        IFilterScanRunner? filterScanRunner = null,
+        string content = "{\"user\":{\"name\":\"Alice\"}}\n")
     {
-        string filePath = tempFiles.Create(".jsonl", "{\"user\":{\"name\":\"Alice\"}}\n");
+        string filePath = tempFiles.Create(".jsonl", content);
         Engine.IO.JsonLines.RowIndexer indexer = new(filePath);
         indexer.BuildIndex();
         State.StartNewFile(filePath);

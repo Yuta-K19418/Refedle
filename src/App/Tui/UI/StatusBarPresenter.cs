@@ -32,7 +32,8 @@ internal sealed class StatusBarPresenter(
 
     /// <summary>
     /// Refreshes the status bar hints based on the current application state.
-    /// When indexing is complete, also shows an item count label at the right edge.
+    /// When indexing is complete and no filter or DrillDown scan is running, also shows an item count
+    /// label at the right edge.
     /// </summary>
     internal void Refresh()
     {
@@ -145,7 +146,9 @@ internal sealed class StatusBarPresenter(
 
     private void AddItemCountLabel(StatusBar statusBar)
     {
-        if (state.RowIndexer is not { IsIndexingCompleted: true } || isFilterScanRunning())
+        if (state.RowIndexer is not { IsIndexingCompleted: true }
+            || isFilterScanRunning()
+            || isDrillDownScanRunning())
         {
             return;
         }
