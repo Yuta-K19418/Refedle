@@ -217,4 +217,55 @@ public sealed class IndexingProgressOverlayTests
         // Assert
         act.Should().NotThrow();
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SetVisible_AfterShow_AppliesToEveryOverlayView(bool visible)
+    {
+        // Arrange
+        using IApplication app = TestAppFactory.Create();
+        using Window parent = new();
+        using IndexingProgressOverlay overlay = new();
+        overlay.Show(parent);
+        overlay.SetVisible(!visible);
+
+        // Act
+        overlay.SetVisible(visible);
+
+        // Assert
+        parent.SubViews.OfType<Label>().Single().Visible.Should().Be(visible);
+        parent.SubViews.OfType<SpinnerView>().Single().Visible.Should().Be(visible);
+    }
+
+    [Fact]
+    public void Show_AfterHidden_StartsVisible()
+    {
+        // Arrange
+        using IApplication app = TestAppFactory.Create();
+        using Window parent = new();
+        using IndexingProgressOverlay overlay = new();
+        overlay.Show(parent);
+        overlay.SetVisible(false);
+
+        // Act
+        overlay.Show(parent);
+
+        // Assert
+        parent.SubViews.OfType<Label>().Single().Visible.Should().BeTrue();
+        parent.SubViews.OfType<SpinnerView>().Single().Visible.Should().BeTrue();
+    }
+
+    [Fact]
+    public void SetVisible_WhenNotShown_DoesNotThrow()
+    {
+        // Arrange
+        using IndexingProgressOverlay overlay = new();
+
+        // Act
+        Action act = () => overlay.SetVisible(false);
+
+        // Assert
+        act.Should().NotThrow();
+    }
 }

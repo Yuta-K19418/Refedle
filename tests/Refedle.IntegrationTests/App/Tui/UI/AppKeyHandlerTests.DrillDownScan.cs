@@ -3,6 +3,7 @@ using Refedle.App.Tui;
 using Refedle.App.Tui.UI;
 using Refedle.App.Tui.UI.Views;
 using Refedle.App.Tui.UI.Views.Dialogs;
+using Refedle.App.Tui.Workers;
 using Refedle.Engine;
 using Refedle.Engine.IO.DrillDown;
 using Refedle.Engine.Models;
@@ -278,7 +279,7 @@ public sealed partial class AppKeyHandlerTests
     {
         RecipeCommandHandler recipeCommandHandler = new(fixture.App, fixture.State, fixture.ViewManager);
         FileDialogHandler fileDialogHandler = new(
-            fixture.App, fixture.State, fixture.ViewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
+            fixture.App, fixture.State, fixture.ViewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler, new JsonObjectScanRunner());
         AppKeyHandler handler = new(
             fixture.App, fixture.State, fixture.ViewManager, fileDialogHandler, recipeCommandHandler);
         handler.Subscribe();

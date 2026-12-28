@@ -73,6 +73,21 @@ internal sealed class IndexingProgressOverlay : IDisposable
     }
 
     /// <summary>
+    /// Shows or hides the overlay views without removing them, so updates keep being applied.
+    /// Does nothing when the overlay is not shown; <see cref="Show"/> starts visible.
+    /// </summary>
+    public void SetVisible(bool visible)
+    {
+        if (_label is null || _spinner is null)
+        {
+            return;
+        }
+
+        _label.Visible = visible;
+        _spinner.Visible = visible;
+    }
+
+    /// <summary>
     /// Removes and disposes the overlay views if they are shown.
     /// </summary>
     public void Dismiss()

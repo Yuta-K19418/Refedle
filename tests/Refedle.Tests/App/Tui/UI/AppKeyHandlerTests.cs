@@ -87,7 +87,7 @@ public sealed class AppKeyHandlerTests
         ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
-        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
+        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler, new JsonObjectScanRunner());
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
 
         // Act
@@ -109,7 +109,7 @@ public sealed class AppKeyHandlerTests
         using PlainMorphTableView view = new() { Table = null };
         window.Add(view);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
-        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
+        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler, new JsonObjectScanRunner());
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
 
         // Act
@@ -137,7 +137,7 @@ public sealed class AppKeyHandlerTests
         };
         window.Add(view);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
-        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
+        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler, new JsonObjectScanRunner());
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
 
         // Act
@@ -159,7 +159,7 @@ public sealed class AppKeyHandlerTests
         using PlainMorphTableView view = new() { Table = new PagedTableSource(new TestTableSource()) };
         window.Add(view);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
-        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
+        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler, new JsonObjectScanRunner());
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
 
         // Act
@@ -186,7 +186,7 @@ public sealed class AppKeyHandlerTests
         view.Value = null;
         window.Add(view);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
-        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
+        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler, new JsonObjectScanRunner());
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
 
         // Act
@@ -206,7 +206,7 @@ public sealed class AppKeyHandlerTests
         ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
-        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
+        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler, new JsonObjectScanRunner());
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
 
         // Act
@@ -233,7 +233,7 @@ public sealed class AppKeyHandlerTests
         ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
-        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
+        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler, new JsonObjectScanRunner());
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
 
         // Act
@@ -264,7 +264,7 @@ public sealed class AppKeyHandlerTests
         ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
-        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
+        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler, new JsonObjectScanRunner());
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
 
         // Act
@@ -295,7 +295,7 @@ public sealed class AppKeyHandlerTests
         ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
-        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
+        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler, new JsonObjectScanRunner());
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
         handler.Subscribe();
 
@@ -318,7 +318,7 @@ public sealed class AppKeyHandlerTests
         ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
-        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
+        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler, new JsonObjectScanRunner());
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
         handler.Subscribe();
 
@@ -349,7 +349,7 @@ public sealed class AppKeyHandlerTests
         JsonObjectTreeView treeView = viewManager.GetCurrentView().Should().BeOfType<JsonObjectTreeView>().Subject;
         treeView.SelectedObject = selectedNode;
         RecipeCommandHandler recipeCommandHandler = new(app, state, viewManager);
-        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler);
+        FileDialogHandler fileDialogHandler = new(app, state, viewManager, _ => { }, () => { }, TestSchemaScannerFactories.Csv, _ => { }, recipeCommandHandler, new JsonObjectScanRunner());
         using AppKeyHandler handler = new(app, state, viewManager, fileDialogHandler, recipeCommandHandler);
 
         // Act

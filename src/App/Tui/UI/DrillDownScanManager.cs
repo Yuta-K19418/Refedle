@@ -58,6 +58,12 @@ internal sealed class DrillDownScanManager : IDisposable
     internal bool IsScanRunning => _session is not null;
 
     /// <summary>
+    /// Gets a value indicating whether the pending scan belongs to the current file session. A scan of a
+    /// replaced file stays pending until it ends, but no longer describes what is on screen.
+    /// </summary>
+    internal bool IsScanRunningForCurrentFile => _session is { IsFileSessionReplaced: false };
+
+    /// <summary>
     /// Shows the loading view, then runs <paramref name="scanAsync"/> and queues how it ended to the UI
     /// thread. Nothing runs, and no view or state changes, when this was disposed or the file session was
     /// replaced before the view was shown. A thrown scan shows its error here and is not rethrown, so no caller shows it again.

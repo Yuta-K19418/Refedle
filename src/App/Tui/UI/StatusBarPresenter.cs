@@ -105,7 +105,8 @@ internal sealed class StatusBarPresenter(
             hints.Add("c:Clear");
         }
 
-        if (state.CurrentMode == ViewMode.FocusedTable)
+        // Not CurrentMode: it still names the previous file's mode while a new file loads.
+        if (drillDown is not null)
         {
             hints.Add("bs:Back");
         }

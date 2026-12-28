@@ -25,7 +25,7 @@ public sealed class JsonObjectScanRunnerTests : IDisposable
         await File.WriteAllTextAsync(_testFilePath, "{\"name\":\"Alice\",\"age\":30}");
 
         // Act
-        IReadOnlyList<JsonObjectEntry> entries = await JsonObjectScanRunner.RunAsync(_testFilePath, CancellationToken.None);
+        IReadOnlyList<JsonObjectEntry> entries = await new JsonObjectScanRunner().RunAsync(_testFilePath, CancellationToken.None);
 
         // Assert
         entries.Select(e => e.Key).Should().Equal("name", "age");
@@ -40,7 +40,7 @@ public sealed class JsonObjectScanRunnerTests : IDisposable
         cts.Cancel();
 
         // Act
-        Func<Task<IReadOnlyList<JsonObjectEntry>>> act = async () => await JsonObjectScanRunner.RunAsync(_testFilePath, cts.Token);
+        Func<Task<IReadOnlyList<JsonObjectEntry>>> act = async () => await new JsonObjectScanRunner().RunAsync(_testFilePath, cts.Token);
 
         // Assert
         await act.Should().ThrowAsync<OperationCanceledException>();
@@ -54,7 +54,7 @@ public sealed class JsonObjectScanRunnerTests : IDisposable
         string nonExistentPath = tempFile.Path;
 
         // Act
-        Func<Task<IReadOnlyList<JsonObjectEntry>>> act = async () => await JsonObjectScanRunner.RunAsync(nonExistentPath, CancellationToken.None);
+        Func<Task<IReadOnlyList<JsonObjectEntry>>> act = async () => await new JsonObjectScanRunner().RunAsync(nonExistentPath, CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<FileNotFoundException>();

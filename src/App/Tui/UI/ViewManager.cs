@@ -85,8 +85,7 @@ internal sealed class ViewManager : IDisposable
             SwapView,
             RefreshStatusBarHints,
             ShowError,
-            _contentHost.Container,
-            GetCurrentView);
+            _contentHost.Container);
         // Same decoupling for the lazy scan of the CSV / JSON Lines table views. The scan
         // overlay rides the content container, whose content size is its viewport, so it
         // stays in the visible area regardless of the table's row count.
@@ -106,6 +105,13 @@ internal sealed class ViewManager : IDisposable
             ShowError,
             RestoreViewBeforeDrillDownScan);
     }
+
+    /// <summary>
+    /// Raised on the UI thread whenever the content view is replaced. The argument is whether the
+    /// row-indexing progress overlay may be shown: it is hidden during a DrillDown scan and while
+    /// the resulting table is displayed.
+    /// </summary>
+    internal event Action<bool>? IndexingProgressVisibilityChanged;
 
     /// <summary>
     /// Refreshes the status bar hints based on the current application state.
@@ -181,6 +187,18 @@ internal sealed class ViewManager : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Switches the content area to the full-screen loading message, shown while a file has
+    /// nothing to display until it is fully read.
+    /// </summary>
+    internal void SwitchToLoading()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ClearBreadcrumb();
+        SwapView(LoadingView.Create("Loading…"));
+        RefreshStatusBarHints();
     }
 
     /// <summary>
@@ -389,14 +407,14 @@ internal sealed class ViewManager : IDisposable
 
     private void SwapView(View newView)
     {
-        // Replacing the content view orphans a running filter scan, except when the new view
-        // is the scan's own staged replacement for the loading view.
-        _filterScanManager.CancelIfNotStaged(newView);
+        // Replacing the content view orphans a running filter scan.
+        _filterScanManager.Cancel();
         // Retire the lazy scan's overlay before the scan's view goes away, so it cannot
         // linger over the next content view; its host container survives the swap.
         _lazyFilterScanTracker.Detach();
 
         _contentHost.Replace(newView);
+        IndexingProgressVisibilityChanged?.Invoke(!_drillDownScanManager.IsScanRunningForCurrentFile && !_state.TryGetDrillDown(out _));
     }
 
     /// <summary>
@@ -526,8 +544,8 @@ internal sealed class ViewManager : IDisposable
     /// <summary>
     /// Creates FocusedTableSource and FocusedTableView, then switches to the FocusedTable view.
     /// Wraps the source with <see cref="Views.FocusedTableTransformer"/> when the Action Stack is non-empty.
-    /// With an active filter, a loading view plus a progress overlay is shown while the background
-    /// scan runs; the table replaces them once enough rows have matched or the scan finishes.
+    /// With an active filter, the table starts with the column names only and grows while the
+    /// background scan runs, with a progress overlay until it completes.
     /// Must be called on the UI thread (see the class threading contract).
     /// </summary>
     internal void SwitchToFocusedTable(DrillDownState drillDown)

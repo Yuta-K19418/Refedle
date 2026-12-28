@@ -33,12 +33,6 @@ internal sealed class TableViewFactory(
     Action<View?, string, CancellationToken> onRowReadError)
 {
     /// <summary>
-    /// Matched rows the filter scan must produce before the table view replaces the loading
-    /// view; passed into the indexer so its threshold wait fires at the same count.
-    /// </summary>
-    private const int FilterScanInitialTableRows = 200;
-
-    /// <summary>
     /// Creates the virtualized CSV table view, wrapping the source with <see cref="LazyTransformer"/>
     /// when the Action Stack is non-empty.
     /// </summary>
@@ -133,8 +127,7 @@ internal sealed class TableViewFactory(
                 rawSource,
                 drillDown.Rows,
                 drillDown.Schema,
-                drillDown.ActionStack,
-                FilterScanInitialTableRows)
+                drillDown.ActionStack)
             : rawSource;
     }
 

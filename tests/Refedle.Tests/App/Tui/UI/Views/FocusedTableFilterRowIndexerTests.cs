@@ -96,16 +96,13 @@ public sealed class FocusedTableFilterRowIndexerTests
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
-    /// <summary>Threshold used by tests that do not target the threshold wait itself.</summary>
-    private const int RevealThreshold = 200;
-
     [Fact]
     public void Constructor_WithNullSource_ThrowsArgumentNullException()
     {
         // Arrange
 
         // Act
-        Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(rows: null!, ColumnNames, [], RevealThreshold);
+        Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(rows: null!, ColumnNames, []);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -117,7 +114,7 @@ public sealed class FocusedTableFilterRowIndexerTests
         // Arrange
 
         // Act
-        Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(Rows([]), columnNamesUtf8: null!, [], RevealThreshold);
+        Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(Rows([]), columnNamesUtf8: null!, []);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
@@ -129,24 +126,10 @@ public sealed class FocusedTableFilterRowIndexerTests
         // Arrange
 
         // Act
-        Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(Rows([]), ColumnNames, filterSpecs: null!, RevealThreshold);
+        Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(Rows([]), ColumnNames, filterSpecs: null!);
 
         // Assert
         act.Should().Throw<ArgumentNullException>();
-    }
-
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(0)]
-    public void Constructor_WithNonPositiveRevealThreshold_ThrowsArgumentOutOfRangeException(int revealThreshold)
-    {
-        // Arrange
-
-        // Act
-        Func<FocusedTableFilterRowIndexer> act = () => new FocusedTableFilterRowIndexer(Rows([]), ColumnNames, [], revealThreshold);
-
-        // Assert
-        act.Should().Throw<ArgumentOutOfRangeException>();
     }
 
     [Fact]
@@ -154,7 +137,7 @@ public sealed class FocusedTableFilterRowIndexerTests
     {
         // Arrange
         FocusedTableRow[] source = Rows([["[0]", "A"], ["[1]", "B"], ["[2]", "A"]]);
-        FocusedTableFilterRowIndexer indexer = new(source, ColumnNames, [MakeSpec(0, "A")], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(source, ColumnNames, [MakeSpec(0, "A")]);
 
         // Act
         await indexer.BuildIndexAsync(CancellationToken.None);
@@ -170,7 +153,7 @@ public sealed class FocusedTableFilterRowIndexerTests
     {
         // Arrange
         FocusedTableRow[] source = Rows([["[0]", "A", "x"], ["[1]", "A", "y"], ["[2]", "B", "y"]]);
-        FocusedTableFilterRowIndexer indexer = new(source, ColumnNames, [MakeSpec(0, "A"), MakeSpec(1, "y")], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(source, ColumnNames, [MakeSpec(0, "A"), MakeSpec(1, "y")]);
 
         // Act
         await indexer.BuildIndexAsync(CancellationToken.None);
@@ -194,7 +177,7 @@ public sealed class FocusedTableFilterRowIndexerTests
         // Arrange — the strings "<null>" and "<error>" are ordinary values, not placeholders
         FilterSpec spec = new(0, ComparisonType.Text, op, filterValue);
         FocusedTableRow[] rows = Rows([["[0]", "<null>"], ["[1]", "<error>"]]);
-        FocusedTableFilterRowIndexer indexer = new(rows, ColumnNames, [spec], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(rows, ColumnNames, [spec]);
 
         // Act
         await indexer.BuildIndexAsync(CancellationToken.None);
@@ -218,7 +201,7 @@ public sealed class FocusedTableFilterRowIndexerTests
         // before evaluation, even for operators whose text would match
         FilterSpec spec = new(0, ComparisonType.Text, op, filterValue);
         FocusedTableRow[] rows = RawRows("""{"c0":null}""", """{"other":1}""", "[1,2]");
-        FocusedTableFilterRowIndexer indexer = new(rows, ColumnNames, [spec], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(rows, ColumnNames, [spec]);
 
         // Act
         await indexer.BuildIndexAsync(CancellationToken.None);
@@ -239,7 +222,7 @@ public sealed class FocusedTableFilterRowIndexerTests
             """{"c0":"<error>"}""",
             """{"other":1}""",
             """{"c0":""}""");
-        FocusedTableFilterRowIndexer indexer = new(rows, ColumnNames, [spec], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(rows, ColumnNames, [spec]);
 
         // Act
         await indexer.BuildIndexAsync(CancellationToken.None);
@@ -261,7 +244,7 @@ public sealed class FocusedTableFilterRowIndexerTests
         // Arrange — "" is a valid JSON property name; null and an absent property are excluded
         FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.Equals, filterValue);
         FocusedTableRow[] rows = RawRows("""{"":"x"}""", """{"":null}""", """{"other":1}""");
-        FocusedTableFilterRowIndexer indexer = new(rows, [[]], [spec], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(rows, [[]], [spec]);
 
         // Act
         await indexer.BuildIndexAsync(CancellationToken.None);
@@ -277,7 +260,7 @@ public sealed class FocusedTableFilterRowIndexerTests
         // Arrange
         FilterSpec spec = new(0, ComparisonType.Text, FilterOperator.Equals, "");
         FocusedTableRow[] rows = RawRows("""{"":""}""", """{"":"x"}""");
-        FocusedTableFilterRowIndexer indexer = new(rows, [[]], [spec], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(rows, [[]], [spec]);
 
         // Act
         await indexer.BuildIndexAsync(CancellationToken.None);
@@ -293,7 +276,7 @@ public sealed class FocusedTableFilterRowIndexerTests
         // Arrange — as when the table source was indexed directly, an out-of-range column is not tolerated
         FilterSpec spec = new(5, ComparisonType.Text, FilterOperator.Equals, "");
         FocusedTableRow[] rows = Rows([["[0]", "A"]]);
-        FocusedTableFilterRowIndexer indexer = new(rows, ColumnNames, [spec], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(rows, ColumnNames, [spec]);
 
         // Act
         Func<Task> act = () => indexer.BuildIndexAsync(CancellationToken.None);
@@ -308,7 +291,7 @@ public sealed class FocusedTableFilterRowIndexerTests
         // Arrange
         string[] labels = ["A", "B"];
         string[][] rows = [.. Enumerable.Range(0, 2500).Select(i => new[] { $"[{i}]", labels[i % 2] })];
-        FocusedTableFilterRowIndexer indexer = new(Rows(rows), ColumnNames, [MakeSpec(0, "A")], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(Rows(rows), ColumnNames, [MakeSpec(0, "A")]);
 
         // Act
         await indexer.BuildIndexAsync(CancellationToken.None);
@@ -322,7 +305,7 @@ public sealed class FocusedTableFilterRowIndexerTests
     public async Task BuildIndexAsync_WhenCancelled_ThrowsOperationCanceledException()
     {
         // Arrange
-        FocusedTableFilterRowIndexer indexer = new(Rows([["[0]", "A"]]), ColumnNames, [MakeSpec(0, "A")], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(Rows([["[0]", "A"]]), ColumnNames, [MakeSpec(0, "A")]);
         using CancellationTokenSource cts = new();
         await cts.CancelAsync();
 
@@ -339,7 +322,7 @@ public sealed class FocusedTableFilterRowIndexerTests
     {
         // Arrange
         FocusedTableRow[] source = Rows([["[0]", "A"], ["[1]", "B"]]);
-        FocusedTableFilterRowIndexer indexer = new(source, ColumnNames, [MakeSpec(0, "A")], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(source, ColumnNames, [MakeSpec(0, "A")]);
         List<(int scannedRows, int totalRows)> events = [];
         indexer.ProgressChanged += (scannedRows, totalRows) => events.Add((scannedRows, totalRows));
 
@@ -355,7 +338,7 @@ public sealed class FocusedTableFilterRowIndexerTests
     {
         // Arrange
         string[][] rows = [.. Enumerable.Range(0, 2500).Select(i => new[] { $"[{i}]", "A" })];
-        FocusedTableFilterRowIndexer indexer = new(Rows(rows), ColumnNames, [MakeSpec(0, "A")], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(Rows(rows), ColumnNames, [MakeSpec(0, "A")]);
         List<(int scannedRows, int totalRows)> events = [];
         indexer.ProgressChanged += (scannedRows, totalRows) => events.Add((scannedRows, totalRows));
 
@@ -371,7 +354,7 @@ public sealed class FocusedTableFilterRowIndexerTests
     {
         // Arrange — each 1000-row batch is below 1% of 150001 rows, so some batches are skipped
         string[][] rows = [.. Enumerable.Range(0, 150_001).Select(i => new[] { $"[{i}]", "A" })];
-        FocusedTableFilterRowIndexer indexer = new(Rows(rows), ColumnNames, [MakeSpec(0, "A")], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(Rows(rows), ColumnNames, [MakeSpec(0, "A")]);
         List<(int scannedRows, int totalRows)> events = [];
         indexer.ProgressChanged += (scannedRows, totalRows) => events.Add((scannedRows, totalRows));
 
@@ -391,7 +374,7 @@ public sealed class FocusedTableFilterRowIndexerTests
     public async Task BuildIndexAsync_WithEmptySource_CompletesWithoutProgress()
     {
         // Arrange
-        FocusedTableFilterRowIndexer indexer = new(Rows([]), ColumnNames, [MakeSpec(0, "A")], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(Rows([]), ColumnNames, [MakeSpec(0, "A")]);
         List<(int scannedRows, int totalRows)> events = [];
         indexer.ProgressChanged += (scannedRows, totalRows) => events.Add((scannedRows, totalRows));
 
@@ -407,7 +390,7 @@ public sealed class FocusedTableFilterRowIndexerTests
     public async Task BuildIndexAsync_WithEmptySourceAndCancelledToken_ThrowsOperationCanceledException()
     {
         // Arrange
-        FocusedTableFilterRowIndexer indexer = new(Rows([]), ColumnNames, [MakeSpec(0, "A")], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(Rows([]), ColumnNames, [MakeSpec(0, "A")]);
         using CancellationTokenSource cts = new();
         await cts.CancelAsync();
 
@@ -424,7 +407,7 @@ public sealed class FocusedTableFilterRowIndexerTests
         // Arrange — 2000 rows = 2 batches; the gate blocks on the final row of the final batch
         string[][] rows = [.. Enumerable.Range(0, 2000).Select(i => new[] { $"[{i}]", "A" })];
         using GatedFocusedRows source = new(rows, gateRowIndex: 1999);
-        FocusedTableFilterRowIndexer indexer = new(source, ColumnNames, [MakeSpec(0, "A")], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(source, ColumnNames, [MakeSpec(0, "A")]);
         List<(int scannedRows, int totalRows)> events = [];
         indexer.ProgressChanged += (scannedRows, totalRows) => events.Add((scannedRows, totalRows));
         using CancellationTokenSource cts = new();
@@ -460,7 +443,7 @@ public sealed class FocusedTableFilterRowIndexerTests
         // Arrange — 3000 rows = 3 batches; the gate blocks on the last row of batch 2
         string[][] rows = [.. Enumerable.Range(0, 3000).Select(i => new[] { $"[{i}]", "A" })];
         using GatedFocusedRows source = new(rows, gateRowIndex: 1999);
-        FocusedTableFilterRowIndexer indexer = new(source, ColumnNames, [MakeSpec(0, "A")], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(source, ColumnNames, [MakeSpec(0, "A")]);
         using CancellationTokenSource cts = new();
 
         // Act
@@ -491,7 +474,7 @@ public sealed class FocusedTableFilterRowIndexerTests
     public void GetSourceRow_BeforeBuildOrOutOfRange_ReturnsMinusOne(int filteredRow)
     {
         // Arrange
-        FocusedTableFilterRowIndexer indexer = new(Rows([["[0]", "A"]]), ColumnNames, [MakeSpec(0, "A")], RevealThreshold);
+        FocusedTableFilterRowIndexer indexer = new(Rows([["[0]", "A"]]), ColumnNames, [MakeSpec(0, "A")]);
 
         // Act
         int sourceRow = indexer.GetSourceRow(filteredRow);
@@ -501,143 +484,16 @@ public sealed class FocusedTableFilterRowIndexerTests
     }
 
     [Fact]
-    public async Task BuildIndexAsync_WhenMatchesReachThreshold_CompletesThresholdReachedMidScan()
+    public async Task BuildIndexAsync_WhenSourceFaults_Throws()
     {
-        // Arrange — threshold 2 of 3 matches; the gate blocks on the final row, after the threshold
-        string[][] rows = [.. Enumerable.Range(0, 3).Select(static i => new[] { $"[{i}]", "A" })];
-        using GatedFocusedRows source = new(rows, gateRowIndex: 2);
-        FocusedTableFilterRowIndexer indexer = new(source, ColumnNames, [MakeSpec(0, "A")], 2);
-
-        // Act
-        Task build = Task.Run(() => indexer.BuildIndexAsync(CancellationToken.None));
-        try
-        {
-            await indexer.ThresholdReached.WaitAsync(TimeSpan.FromSeconds(30));
-
-            // Assert — the threshold completes while the scan is provably still running
-            build.IsCompleted.Should().BeFalse();
-            source.ReleaseGate();
-            await build;
-            indexer.ThresholdReached.Status.Should().Be(TaskStatus.RanToCompletion);
-        }
-        finally
-        {
-            source.ReleaseGate();
-            await JoinScanWorkerAsync(build);
-        }
-    }
-
-    [Fact]
-    public async Task BuildIndexAsync_WithFewerMatchesThanThreshold_CancelsThresholdReachedOnCompletion()
-    {
-        // Arrange — a single match never reaches the threshold of 2
+        // Arrange — the second row's read faults
         FocusedTableFilterRowIndexer indexer = new(
-            Rows([["[0]", "A"], ["[1]", "B"]]), ColumnNames, [MakeSpec(0, "A")], 2);
-
-        // Act
-        await indexer.BuildIndexAsync(CancellationToken.None);
-
-        // Assert — a successful sub-threshold scan cancels the wait instead of leaving it pending
-        indexer.ThresholdReached.Status.Should().Be(TaskStatus.Canceled);
-        indexer.TotalMatchedRows.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task BuildIndexAsync_WhenCancelledBelowThreshold_CancelsThresholdReached()
-    {
-        // Arrange — one match against threshold 2; the gate blocks before the batch can finish
-        string[][] rows =
-        [
-            ["[0]", "A"],
-            ["[1]", "B"],
-        ];
-        using GatedFocusedRows source = new(rows, gateRowIndex: 1);
-        FocusedTableFilterRowIndexer indexer = new(source, ColumnNames, [MakeSpec(0, "A")], 2);
-        using CancellationTokenSource cts = new();
-
-        // Act
-        Task build = Task.Run(() => indexer.BuildIndexAsync(cts.Token));
-        try
-        {
-            await source.GateReached.Task;
-            await cts.CancelAsync();
-            source.ReleaseGate();
-
-            // Assert — the canceled scan cancels the pending threshold wait as well
-            Func<Task> assertBuild = () => build;
-            await assertBuild.Should().ThrowAsync<OperationCanceledException>();
-            indexer.ThresholdReached.Status.Should().Be(TaskStatus.Canceled);
-        }
-        finally
-        {
-            source.ReleaseGate();
-            await cts.CancelAsync();
-            await JoinScanWorkerAsync(build);
-        }
-    }
-
-    [Fact]
-    public async Task BuildIndexAsync_WhenCancelledAfterThresholdReached_KeepsThresholdCompleted()
-    {
-        // Arrange — threshold 1 fires at the first match; the gate blocks on the next row
-        string[][] rows =
-        [
-            ["[0]", "A"],
-            ["[1]", "A"],
-        ];
-        using GatedFocusedRows source = new(rows, gateRowIndex: 1);
-        FocusedTableFilterRowIndexer indexer = new(source, ColumnNames, [MakeSpec(0, "A")], 1);
-        using CancellationTokenSource cts = new();
-
-        // Act
-        Task build = Task.Run(() => indexer.BuildIndexAsync(cts.Token));
-        try
-        {
-            await indexer.ThresholdReached.WaitAsync(TimeSpan.FromSeconds(30));
-            await source.GateReached.Task;
-            await cts.CancelAsync();
-            source.ReleaseGate();
-
-            // Assert — the late cancel cannot undo an already completed threshold wait
-            Func<Task> assertBuild = () => build;
-            await assertBuild.Should().ThrowAsync<OperationCanceledException>();
-            indexer.ThresholdReached.Status.Should().Be(TaskStatus.RanToCompletion);
-        }
-        finally
-        {
-            source.ReleaseGate();
-            await cts.CancelAsync();
-            await JoinScanWorkerAsync(build);
-        }
-    }
-
-    [Fact]
-    public async Task BuildIndexAsync_WhenSourceFaultsBeforeThreshold_ThrowsAndCancelsThresholdReached()
-    {
-        // Arrange — one match stays below threshold 2; the second row's read faults
-        FocusedTableFilterRowIndexer indexer = new(
-            new FaultingFocusedRows([["[0]", "A"], ["[1]", "A"]], faultRowIndex: 1), ColumnNames, [MakeSpec(0, "A")], 2);
+            new FaultingFocusedRows([["[0]", "A"], ["[1]", "A"]], faultRowIndex: 1), ColumnNames, [MakeSpec(0, "A")]);
 
         // Act
         Func<Task> act = () => indexer.BuildIndexAsync(CancellationToken.None);
 
-        // Assert — the fault propagates and the finally block cancels the pending threshold wait
+        // Assert
         await act.Should().ThrowAsync<InvalidOperationException>();
-        indexer.ThresholdReached.Status.Should().Be(TaskStatus.Canceled);
-    }
-
-    [Fact]
-    public async Task BuildIndexAsync_WhenSourceFaultsAfterThresholdReached_ThrowsAndKeepsThresholdCompleted()
-    {
-        // Arrange — threshold 1 fires at the first match; the second row's read faults
-        FocusedTableFilterRowIndexer indexer = new(
-            new FaultingFocusedRows([["[0]", "A"], ["[1]", "A"]], faultRowIndex: 1), ColumnNames, [MakeSpec(0, "A")], 1);
-
-        // Act
-        Func<Task> act = () => indexer.BuildIndexAsync(CancellationToken.None);
-
-        // Assert — the fault cannot undo an already completed threshold wait
-        await act.Should().ThrowAsync<InvalidOperationException>();
-        indexer.ThresholdReached.Status.Should().Be(TaskStatus.RanToCompletion);
     }
 }

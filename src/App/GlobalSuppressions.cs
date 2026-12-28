@@ -115,25 +115,19 @@ using System.Diagnostics.CodeAnalysis;
     "CA2213:Disposable fields should be disposed",
     Scope = "member",
     Target = "~F:Refedle.App.Tui.UI.FilterScanManager._session",
-    Justification = "The session is disposed on the UI thread by CancelScan (view swap, FilterScanManager.Dispose) or released by CompleteScan, which hands the transformer to the table view and disposes the CTS alone.")]
+    Justification = "The session is disposed on the UI thread by Cancel (view swap, FilterScanManager.Dispose) or released by CompleteScan, which disposes the CTS alone.")]
 [assembly: SuppressMessage(
     "Design",
     "CA1031:Do not catch general exception types",
     Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.FilterScanManager.RunScanAsync(System.Func{System.Boolean})",
+    Target = "~M:Refedle.App.Tui.UI.FilterScanManager.RunScanAsync(Refedle.App.Tui.UI.FilterScanSession,System.Func{System.Boolean})",
     Justification = "Top-level observer of a fire-and-forget scan: a row-read fault is arbitrary, must be observed, and is marshaled to the UI thread.")]
 [assembly: SuppressMessage(
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Scope = "member",
     Target = "~M:Refedle.App.Tui.UI.FilterScanManager.StartScan(Refedle.App.Tui.UI.Views.FocusedTableTransformer,Refedle.App.Tui.UI.Views.FocusedTableFilterRowIndexer,Terminal.Gui.Views.TableStyle)",
-    Justification = "The loading view is owned by the container via the swap-view delegate; the session owns the linked CTS and the transformer, and disposes both on the UI thread when the scan is cancelled (the completed path releases the CTS alone and hands the transformer to the table view).")]
-[assembly: SuppressMessage(
-    "Reliability",
-    "CA2213:Disposable fields should be disposed",
-    Scope = "member",
-    Target = "~F:Refedle.App.Tui.UI.FilterScanManager._tableView",
-    Justification = "While set, the table view is the current content view and is disposed via the ViewManager's current-view tracking.")]
+    Justification = "The table view is owned by the container via the swap-view delegate; the session owns the linked CTS and disposes it on the UI thread when the scan is cancelled or completes.")]
 [assembly: SuppressMessage(
     "Design",
     "MA0045:Do not use blocking calls, even when the calling method must become async",

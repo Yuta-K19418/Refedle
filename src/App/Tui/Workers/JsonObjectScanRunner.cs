@@ -3,17 +3,12 @@ using Refedle.Engine.IO.JsonObject;
 namespace Refedle.App.Tui.Workers;
 
 /// <summary>
-/// Runs <see cref="TopLevelScanner.Scan"/> on a background thread.
+/// <see cref="IJsonObjectScanRunner"/> that runs <see cref="TopLevelScanner.Scan"/> on a <c>Task.Run</c> thread.
 /// </summary>
-internal static class JsonObjectScanRunner
+internal sealed class JsonObjectScanRunner : IJsonObjectScanRunner
 {
-    /// <summary>
-    /// Runs the JSON Object top-level scan for <paramref name="filePath"/> on a background thread.
-    /// </summary>
-    /// <param name="filePath">The file to scan.</param>
-    /// <param name="ct">The cancellation token to observe.</param>
-    /// <returns>The scanned top-level entries once the scan completes.</returns>
-    public static Task<IReadOnlyList<JsonObjectEntry>> RunAsync(string filePath, CancellationToken ct)
+    /// <inheritdoc/>
+    public Task<IReadOnlyList<JsonObjectEntry>> RunAsync(string filePath, CancellationToken ct)
     {
         return Task.Run(() => TopLevelScanner.Scan(filePath, ct), ct);
     }

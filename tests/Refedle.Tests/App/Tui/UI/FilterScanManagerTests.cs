@@ -13,7 +13,7 @@ namespace Refedle.Tests.App.Tui.UI;
 public sealed class FilterScanManagerTests
 {
     [Fact]
-    public async Task Dispose_CalledTwiceWithActiveScan_CancelsScanDisposesSessionAndDoesNotThrow()
+    public async Task Dispose_CalledTwiceWithActiveScan_CancelsScanAndDoesNotThrow()
     {
         // Arrange — the manager is driven directly, so only its own guard can make the
         // second Dispose safe (ViewManager.Dispose short-circuits repeated calls)
@@ -26,8 +26,7 @@ public sealed class FilterScanManagerTests
             new FocusedTableSource(drillDown),
             drillDown.Rows,
             drillDown.Schema,
-            drillDown.ActionStack,
-            200);
+            drillDown.ActionStack);
         FocusedTableFilterRowIndexer indexer = transformer.FilterRowIndexer.Should().BeOfType<FocusedTableFilterRowIndexer>().Subject;
         TaskRecordingFilterScanRunner runner = new();
         using CancellationTokenSource parentCts = new();
@@ -37,12 +36,11 @@ public sealed class FilterScanManagerTests
             runner,
             captured.Enqueue,
             () => parentCts.Token,
-            static (_, _) => throw new InvalidOperationException("The table view must not be created in this test."),
-            view => scope.LoadingView = view,
+            static (source, style) => new FocusedTableView { Table = new PagedTableSource(new ColumnWidthStabilizingTableSource(source, style)), Style = style },
+            view => scope.TableView = view,
             static () => { },
             static _ => { },
-            scope.Host,
-            static () => null);
+            scope.Host);
         scope.Manager = manager;
         manager.StartScan(transformer, indexer, new TableStyle { AlwaysShowHeaders = true });
         await rows.GateReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
@@ -52,14 +50,11 @@ public sealed class FilterScanManagerTests
         Action disposeAgain = () => manager.Dispose();
         rows.ReleaseGate();
 
-        // Assert — the worker observed the cancellation after batches 1–2 only, and the
-        // session-owned transformer is disposed
+        // Assert — the worker observed the cancellation after batches 1–2 only
         disposeAgain.Should().NotThrow();
         Func<Task> assertScan = () => runner.TaskAt(0);
         await assertScan.Should().ThrowAsync<OperationCanceledException>();
         rows.ReadCount.Should().Be(2000);
-        Func<object> readDisposedTransformer = () => transformer[0, 1];
-        readDisposedTransformer.Should().Throw<ObjectDisposedException>();
         scope.BodyCompleted = true;
     }
 
@@ -76,8 +71,7 @@ public sealed class FilterScanManagerTests
             new FocusedTableSource(drillDown),
             drillDown.Rows,
             drillDown.Schema,
-            drillDown.ActionStack,
-            200);
+            drillDown.ActionStack);
         FocusedTableFilterRowIndexer indexer = transformer.FilterRowIndexer.Should().BeOfType<FocusedTableFilterRowIndexer>().Subject;
         TaskRecordingFilterScanRunner runner = new();
         using CancellationTokenSource parentCts = new();
@@ -87,17 +81,16 @@ public sealed class FilterScanManagerTests
             runner,
             captured.Enqueue,
             () => parentCts.Token,
-            static (_, _) => throw new InvalidOperationException("The table view must not be created in this test."),
-            view => scope.LoadingView = view,
+            static (source, style) => new FocusedTableView { Table = new PagedTableSource(new ColumnWidthStabilizingTableSource(source, style)), Style = style },
+            view => scope.TableView = view,
             static () => { },
             static _ => { },
-            scope.Host,
-            static () => null);
+            scope.Host);
         scope.Manager = manager;
         manager.StartScan(transformer, indexer, new TableStyle { AlwaysShowHeaders = true });
         await rows.GateReached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        // the threshold reveal and the first progress tick are both queued once the worker is blocked
-        await WaitForCallbacksAsync(captured, expectedCount: 2);
+        // the worker posts the first progress tick itself, before it blocks
+        captured.Should().ContainSingle();
         Label label = scope.Host.SubViews.OfType<Label>().Where(ProgressOverlayViews.IsProgressOverlayLabel).Should().ContainSingle().Subject;
         string textBefore = label.Text;
 
@@ -118,21 +111,10 @@ public sealed class FilterScanManagerTests
         }
     }
 
-    private static async Task WaitForCallbacksAsync(ConcurrentQueue<Action> captured, int expectedCount)
-    {
-        DateTime deadline = DateTime.UtcNow.AddSeconds(10);
-        while (captured.Count < expectedCount && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(10);
-        }
-
-        captured.Count.Should().BeGreaterThanOrEqualTo(expectedCount);
-    }
-
     /// <summary>
     /// Cleanup scope for tests that drive a <see cref="FilterScanManager"/> directly: on every
     /// exit it releases the gate, disposes the manager, joins the started workers with a
-    /// bounded wait and disposes the loading view, running every step even if one fails.
+    /// bounded wait and disposes the table view, running every step even if one fails.
     /// Cleanup failures surface only after the test body completed (<see cref="BodyCompleted"/>);
     /// otherwise they are dropped so they cannot replace the failure already propagating.
     /// </summary>
@@ -142,7 +124,7 @@ public sealed class FilterScanManagerTests
 
         public Terminal.Gui.ViewBase.View Host { get; } = new();
 
-        public Terminal.Gui.ViewBase.View? LoadingView { get; set; }
+        public Terminal.Gui.ViewBase.View? TableView { get; set; }
 
         public bool BodyCompleted { get; set; }
 
@@ -161,7 +143,7 @@ public sealed class FilterScanManagerTests
                 }
             }
 
-            Capture(failures, () => LoadingView?.Dispose());
+            Capture(failures, () => TableView?.Dispose());
             Capture(failures, Host.Dispose);
             if (BodyCompleted && failures.Count > 0)
             {
