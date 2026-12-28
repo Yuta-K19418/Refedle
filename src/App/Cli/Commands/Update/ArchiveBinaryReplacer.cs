@@ -83,6 +83,28 @@ internal sealed class ArchiveBinaryReplacer : IBinaryReplacer
     private static async ValueTask<Result> ExtractBinaryEntryAsync(
         TarReader tarReader, string tempPath, CancellationToken cancellationToken)
     {
+        TarEntry? entry = await FindBinaryEntryAsync(tarReader, cancellationToken).ConfigureAwait(false);
+        if (entry is null)
+        {
+            return Results.Failure("The archive does not contain the 'refedle' binary.");
+        }
+
+        if (entry.DataStream is null)
+        {
+            return Results.Failure("The 'refedle' entry in the archive has no content.");
+        }
+
+        FileStream destination = new(
+            tempPath, FileMode.Create, FileAccess.Write, FileShare.None, StreamBufferSize, useAsync: true);
+        await using ConfiguredAsyncDisposable destinationDisposer = destination.ConfigureAwait(false);
+        await entry.DataStream.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
+
+        return Results.Success();
+    }
+
+    // The reader stays positioned on the returned entry, so its DataStream is still readable.
+    private static async ValueTask<TarEntry?> FindBinaryEntryAsync(TarReader tarReader, CancellationToken cancellationToken)
+    {
         TarEntry? entry = null;
         while ((entry = await tarReader.GetNextEntryAsync(cancellationToken: cancellationToken).ConfigureAwait(false)) is not null)
         {
@@ -92,20 +114,10 @@ internal sealed class ArchiveBinaryReplacer : IBinaryReplacer
                 continue;
             }
 
-            if (entry.DataStream is null)
-            {
-                return Results.Failure("The 'refedle' entry in the archive has no content.");
-            }
-
-            FileStream destination = new(
-                tempPath, FileMode.Create, FileAccess.Write, FileShare.None, StreamBufferSize, useAsync: true);
-            await using ConfiguredAsyncDisposable destinationDisposer = destination.ConfigureAwait(false);
-            await entry.DataStream.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
-
-            return Results.Success();
+            return entry;
         }
 
-        return Results.Failure("The archive does not contain the 'refedle' binary.");
+        return null;
     }
 
     private static void SetExecutableMode(string path)

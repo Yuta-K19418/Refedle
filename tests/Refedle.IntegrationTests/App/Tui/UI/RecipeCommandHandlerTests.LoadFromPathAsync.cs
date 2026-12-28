@@ -158,6 +158,38 @@ public sealed partial class RecipeCommandHandlerTests
     }
 
     [Fact]
+    public async Task LoadFromPathAsync_JsonObjectRecipeWithDuplicateRootKeys_UsesFirstEntry()
+    {
+        // Arrange
+        File.WriteAllText(_jsonObjectFile, """{"orders":[{"id":"A1"}]}""");
+
+        IReadOnlyList<KeyPathSegment> keyPath = [new KeyPathSegment("orders", KeyPathSegmentKind.Key)];
+        await SaveRecipeAsync(
+            new Recipe { Name = "test", Actions = [new RenameColumnAction { OldName = "first", NewName = "renamed" }], DrillDownKeyPath = keyPath }, _recipeFile);
+
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session = await LivePumpTestSession.StartAsync((app, window) =>
+        {
+            AppState state = new();
+            state.StartNewFile(_jsonObjectFile);
+            state.EnterJsonObjectTree([
+                new Refedle.Engine.IO.JsonObject.JsonObjectEntry("orders", """[{"first":1}]"""u8.ToArray()),
+                new Refedle.Engine.IO.JsonObject.JsonObjectEntry("orders", """[{"second":2}]"""u8.ToArray())]);
+            ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
+            ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), app.Invoke, action => app.InvokeAsync(action, CancellationToken.None));
+            RecipeCommandHandler handler = new(app, state, viewManager);
+            return new LiveTestContext<RecipeCommandHandler>(state, viewManager, handler);
+        });
+
+        // Act
+        await session.InvokeAsync((_, ctx) => ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask());
+        string[]? columnNames = await session.InvokeAsync(
+            (_, ctx) => Task.FromResult(FocusedTransformerColumnNamesOrNull(ctx.ViewManager.GetCurrentView())));
+
+        // Assert
+        columnNames.Should().ContainSingle(name => name.StartsWith("renamed", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task LoadFromPathAsync_JsonLinesRecipe_RendersFocusedTableWithRecipeActionApplied()
     {
         // Arrange

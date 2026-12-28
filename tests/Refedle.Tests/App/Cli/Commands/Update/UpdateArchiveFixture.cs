@@ -40,6 +40,22 @@ internal sealed class UpdateArchiveFixture : IDisposable
         return fixture;
     }
 
+    /// <summary>Builds a fixture whose archive holds an unrelated entry before the <c>refedle</c> entry.</summary>
+    public static UpdateArchiveFixture WithOtherEntryBeforeBinary(byte[] binaryContent)
+    {
+        UpdateArchiveFixture fixture = new();
+        fixture.WriteTarGz([("README.md", "not the binary"u8.ToArray()), (BinaryEntryName, binaryContent)]);
+        return fixture;
+    }
+
+    /// <summary>Builds a fixture whose archive contains two <c>refedle</c> entries, in the given order.</summary>
+    public static UpdateArchiveFixture WithTwoBinaryEntries(byte[] firstContent, byte[] secondContent)
+    {
+        UpdateArchiveFixture fixture = new();
+        fixture.WriteTarGz([(BinaryEntryName, firstContent), (BinaryEntryName, secondContent)]);
+        return fixture;
+    }
+
     /// <summary>Builds a fixture whose archive is valid but has no <c>refedle</c> entry.</summary>
     public static UpdateArchiveFixture WithoutBinaryEntry()
     {
