@@ -136,6 +136,7 @@ public sealed class FormatDispatcherGeneratorTests
 
         public sealed class IssueCollector
         {
+            public IssueCollector(bool isStrict) { }
         }
 
         public static class RecordProcessor
@@ -297,19 +298,20 @@ public sealed class FormatDispatcherGeneratorTests
                 IReadOnlyList<KeyPathSegment>? drillDownKeyPath,
                 IReadOnlyList<string> inputColumnNames,
                 BatchOutputSchema outputSchema,
+                bool isStrict,
                 IAppLogger logger,
                 CancellationToken ct)
             {
                 return (inputFormat, outputFormat) switch
                 {
                     (DataFormat.Csv, DataFormat.Csv) =>
-                        await RunCsvToCsvAsync(inputFile, outputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, ct),
+                        await RunCsvToCsvAsync(inputFile, outputFile, drillDownKeyPath, inputColumnNames, outputSchema, isStrict, logger, ct),
                     (DataFormat.Csv, DataFormat.JsonLines) =>
-                        await RunCsvToJsonLinesAsync(inputFile, outputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, ct),
+                        await RunCsvToJsonLinesAsync(inputFile, outputFile, drillDownKeyPath, inputColumnNames, outputSchema, isStrict, logger, ct),
                     (DataFormat.JsonLines, DataFormat.Csv) =>
-                        await RunJsonLinesToCsvAsync(inputFile, outputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, ct),
+                        await RunJsonLinesToCsvAsync(inputFile, outputFile, drillDownKeyPath, inputColumnNames, outputSchema, isStrict, logger, ct),
                     (DataFormat.JsonLines, DataFormat.JsonLines) =>
-                        await RunJsonLinesToJsonLinesAsync(inputFile, outputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, ct),
+                        await RunJsonLinesToJsonLinesAsync(inputFile, outputFile, drillDownKeyPath, inputColumnNames, outputSchema, isStrict, logger, ct),
                     _ => throw new NotSupportedException($"Unsupported format combination: {inputFormat} -> {outputFormat}")
                 };
             }
@@ -320,10 +322,11 @@ public sealed class FormatDispatcherGeneratorTests
                 IReadOnlyList<KeyPathSegment>? drillDownKeyPath,
                 IReadOnlyList<string> inputColumnNames,
                 BatchOutputSchema outputSchema,
+                bool isStrict,
                 IAppLogger logger,
                 CancellationToken ct)
             {
-                var collector = new IssueCollector();
+                var collector = new IssueCollector(isStrict);
                 var readerFactory = new CsvRecordReaderFactory();
                 using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);
                 var writerFactory = new CsvRecordWriterFactory();
@@ -337,10 +340,11 @@ public sealed class FormatDispatcherGeneratorTests
                 IReadOnlyList<KeyPathSegment>? drillDownKeyPath,
                 IReadOnlyList<string> inputColumnNames,
                 BatchOutputSchema outputSchema,
+                bool isStrict,
                 IAppLogger logger,
                 CancellationToken ct)
             {
-                var collector = new IssueCollector();
+                var collector = new IssueCollector(isStrict);
                 var readerFactory = new CsvRecordReaderFactory();
                 using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);
                 var writerFactory = new JsonLinesRecordWriterFactory();
@@ -354,10 +358,11 @@ public sealed class FormatDispatcherGeneratorTests
                 IReadOnlyList<KeyPathSegment>? drillDownKeyPath,
                 IReadOnlyList<string> inputColumnNames,
                 BatchOutputSchema outputSchema,
+                bool isStrict,
                 IAppLogger logger,
                 CancellationToken ct)
             {
-                var collector = new IssueCollector();
+                var collector = new IssueCollector(isStrict);
                 var readerFactory = new JsonLinesRecordReaderFactory();
                 using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);
                 var writerFactory = new CsvRecordWriterFactory();
@@ -371,10 +376,11 @@ public sealed class FormatDispatcherGeneratorTests
                 IReadOnlyList<KeyPathSegment>? drillDownKeyPath,
                 IReadOnlyList<string> inputColumnNames,
                 BatchOutputSchema outputSchema,
+                bool isStrict,
                 IAppLogger logger,
                 CancellationToken ct)
             {
-                var collector = new IssueCollector();
+                var collector = new IssueCollector(isStrict);
                 var readerFactory = new JsonLinesRecordReaderFactory();
                 using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);
                 var writerFactory = new JsonLinesRecordWriterFactory();
@@ -481,13 +487,14 @@ public sealed class FormatDispatcherGeneratorTests
                 IReadOnlyList<KeyPathSegment>? drillDownKeyPath,
                 IReadOnlyList<string> inputColumnNames,
                 BatchOutputSchema outputSchema,
+                bool isStrict,
                 IAppLogger logger,
                 CancellationToken ct)
             {
                 return (inputFormat, outputFormat) switch
                 {
                     (DataFormat.JsonArray, DataFormat.Csv) =>
-                        await RunJsonArrayToCsvAsync(inputFile, outputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, ct),
+                        await RunJsonArrayToCsvAsync(inputFile, outputFile, drillDownKeyPath, inputColumnNames, outputSchema, isStrict, logger, ct),
                     _ => throw new NotSupportedException($"Unsupported format combination: {inputFormat} -> {outputFormat}")
                 };
             }
@@ -498,10 +505,11 @@ public sealed class FormatDispatcherGeneratorTests
                 IReadOnlyList<KeyPathSegment>? drillDownKeyPath,
                 IReadOnlyList<string> inputColumnNames,
                 BatchOutputSchema outputSchema,
+                bool isStrict,
                 IAppLogger logger,
                 CancellationToken ct)
             {
-                var collector = new IssueCollector();
+                var collector = new IssueCollector(isStrict);
                 var readerFactory = new JsonArrayRecordReaderFactory();
                 using var reader = await readerFactory.CreateAsync(inputFile, drillDownKeyPath, inputColumnNames, outputSchema, logger, collector, ct).ConfigureAwait(false);
                 var writerFactory = new CsvRecordWriterFactory();

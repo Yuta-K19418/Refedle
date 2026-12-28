@@ -13,6 +13,7 @@ public sealed partial class RecordProcessorTests
         public CancellationTokenSource? CancellationTokenSource;
         public int CancelAfter;
         public CellPresence[][]? Presences;
+        public Action<int>? MoveNextCallback;
         private int _currentIndex;
         private int _recordsProcessed;
 
@@ -21,13 +22,15 @@ public sealed partial class RecordProcessorTests
             IReadOnlyList<FilterSpec> filters,
             CancellationTokenSource? cancellationTokenSource = null,
             int cancelAfter = -1,
-            CellPresence[][]? presences = null)
+            CellPresence[][]? presences = null,
+            Action<int>? moveNextCallback = null)
         {
             Records = records;
             Filters = filters;
             CancellationTokenSource = cancellationTokenSource;
             CancelAfter = cancelAfter;
             Presences = presences;
+            MoveNextCallback = moveNextCallback;
             _currentIndex = -1;
             _recordsProcessed = 0;
         }
@@ -44,6 +47,7 @@ public sealed partial class RecordProcessorTests
             }
 
             _currentIndex++;
+            MoveNextCallback?.Invoke(_currentIndex);
 
             bool hasNext = _currentIndex < Records.Length;
 
