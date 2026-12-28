@@ -1,3 +1,4 @@
+using System.Text;
 using Refedle.Engine.Types;
 using Terminal.Gui.ViewBase;
 using Terminal.Gui.Views;
@@ -35,6 +36,7 @@ internal sealed class CastColumnDialog : Dialog
         Label colLabel = new()
         {
             Text = $"Column: {columnName}",
+            HotKeySpecifier = new Rune('\uffff'), // Column names contain '_', which must not act as a hotkey marker.
             X = 0,
             Y = 0,
         };

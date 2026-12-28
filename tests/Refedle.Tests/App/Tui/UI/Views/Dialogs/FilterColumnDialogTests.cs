@@ -5,6 +5,7 @@ using Refedle.TestHelpers.App.Tui.UI;
 using Terminal.Gui.App;
 using Terminal.Gui.Input;
 using Terminal.Gui.Views;
+using static Refedle.TestHelpers.App.Tui.UI.ScreenTextReader;
 
 namespace Refedle.Tests.App.Tui.UI.Views.Dialogs;
 
@@ -120,5 +121,20 @@ public sealed class FilterColumnDialogTests
         dialog.Confirmed.Should().BeTrue();
         dialog.SelectedComparisonType.Should().Be(ComparisonType.Number);
         dialog.Value.Should().Be("100");
+    }
+
+    [Fact]
+    public void Draw_WithUnderscoreInColumnName_ShowsItUnchanged()
+    {
+        // Arrange
+        using IApplication app = TestAppFactory.Create();
+        using FilterColumnDialog dialog = new("first_name");
+
+        // Act
+        app.Begin(dialog);
+        app.LayoutAndDraw();
+
+        // Assert
+        ReadScreenText(app).Should().Contain("Column: first_name");
     }
 }
