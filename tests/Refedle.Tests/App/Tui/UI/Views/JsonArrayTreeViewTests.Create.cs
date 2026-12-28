@@ -237,7 +237,7 @@ public sealed partial class JsonArrayTreeViewTests
         // Act
         using JsonArrayTreeView view = JsonArrayTreeView.Create(indexer, () => { }, _ => { }, SynchronousUiThreadInvoke);
 
-        // Assert — DelegateTreeBuilder prevents eager loading via AddObject()
+        // Assert — DelegateTreeBuilder prevents eager loading via AddObjects()
         IEnumerable<ITreeNode>? objects = view.Objects;
         objects.Should().NotBeNull();
         objects.OfType<JsonArrayRangeTreeNode>().Should().OnlyContain(n => !n.IsChildrenLoaded);
@@ -490,5 +490,103 @@ public sealed partial class JsonArrayTreeViewTests
         objects.Should().NotBeNull();
         objects.ToList().Should().HaveCount(3);
         objects.ToList().Should().OnlyContain(o => o is JsonArrayRangeTreeNode);
+    }
+
+    [Fact]
+    public void Create_WhenProgressAddsManyRangeNodes_PostsOneUiActionPerNotification()
+    {
+        // Arrange
+        string filePath = _tempFiles.Create("[1, 2]");
+        using IApplication app = TestAppFactory.Create();
+        RowIndexer realIndexer = new(filePath);
+        realIndexer.BuildIndex();
+        StubRowIndexer stubIndexer = new(realIndexer, 0, fakeIsCompleted: false);
+        List<Action> postedActions = [];
+        using JsonArrayTreeView view = JsonArrayTreeView.Create(stubIndexer, () => { }, _ => { }, postedActions.Add);
+        stubIndexer.UpdateTotalRows(3000);
+
+        // Act
+        stubIndexer.RaiseProgressChanged(0, stubIndexer.FileSize);
+
+        // Assert
+        postedActions.Should().ContainSingle().Which.Invoke();
+        IEnumerable<ITreeNode>? objects = view.Objects;
+        objects.Should().NotBeNull();
+        objects.Select(o => o.Text).Should().Equal(
+            "[0 - 999]", "[1,000 - 1,999]", "[2,000 - 2,999]");
+    }
+
+    [Fact]
+    public void Create_WhenIndexingCompletesWithRemainder_AddsRemainderInSameUiAction()
+    {
+        // Arrange
+        string filePath = _tempFiles.Create("[1, 2]");
+        using IApplication app = TestAppFactory.Create();
+        RowIndexer realIndexer = new(filePath);
+        realIndexer.BuildIndex();
+        StubRowIndexer stubIndexer = new(realIndexer, 0, fakeIsCompleted: false);
+        List<Action> postedActions = [];
+        using JsonArrayTreeView view = JsonArrayTreeView.Create(stubIndexer, () => { }, _ => { }, postedActions.Add);
+        stubIndexer.UpdateTotalRows(2500);
+
+        // Act
+        stubIndexer.RaiseBuildIndexCompleted();
+
+        // Assert
+        postedActions.Should().ContainSingle().Which.Invoke();
+        IEnumerable<ITreeNode>? objects = view.Objects;
+        objects.Should().NotBeNull();
+        objects.Select(o => o.Text).Should().Equal(
+            "[0 - 999]", "[1,000 - 1,999]", "[2,000 - 2,499]");
+    }
+
+    [Fact]
+    public void Create_WhenNotificationAddsNoFullRangeNode_PostsNoUiAction()
+    {
+        // Arrange
+        string filePath = _tempFiles.Create("[1, 2]");
+        using IApplication app = TestAppFactory.Create();
+        RowIndexer realIndexer = new(filePath);
+        realIndexer.BuildIndex();
+        StubRowIndexer stubIndexer = new(realIndexer, 0, fakeIsCompleted: false);
+        List<Action> postedActions = [];
+        using JsonArrayTreeView view = JsonArrayTreeView.Create(stubIndexer, () => { }, _ => { }, postedActions.Add);
+        stubIndexer.UpdateTotalRows(3000);
+        stubIndexer.RaiseProgressChanged(0, stubIndexer.FileSize);
+        postedActions.Clear();
+        stubIndexer.UpdateTotalRows(3500);
+
+        // Act
+        stubIndexer.RaiseProgressChanged(0, stubIndexer.FileSize);
+
+        // Assert
+        postedActions.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Create_WhenUiActionsRunAfterRowsAdvance_AddsEachRangeNodeOnce()
+    {
+        // Arrange
+        string filePath = _tempFiles.Create("[1, 2]");
+        using IApplication app = TestAppFactory.Create();
+        RowIndexer realIndexer = new(filePath);
+        realIndexer.BuildIndex();
+        StubRowIndexer stubIndexer = new(realIndexer, 0, fakeIsCompleted: false);
+        List<Action> postedActions = [];
+        using JsonArrayTreeView view = JsonArrayTreeView.Create(stubIndexer, () => { }, _ => { }, postedActions.Add);
+        stubIndexer.UpdateTotalRows(2000);
+        stubIndexer.RaiseProgressChanged(0, stubIndexer.FileSize);
+        stubIndexer.UpdateTotalRows(3500);
+        stubIndexer.RaiseBuildIndexCompleted();
+        stubIndexer.UpdateTotalRows(9000);
+
+        // Act
+        postedActions.ForEach(action => action());
+
+        // Assert
+        IEnumerable<ITreeNode>? objects = view.Objects;
+        objects.Should().NotBeNull();
+        objects.Select(o => o.Text).Should().Equal(
+            "[0 - 999]", "[1,000 - 1,999]", "[2,000 - 2,999]", "[3,000 - 3,499]");
     }
 }

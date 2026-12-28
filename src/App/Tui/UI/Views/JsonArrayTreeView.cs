@@ -33,7 +33,7 @@ internal sealed class JsonArrayTreeView : RangeTreeViewBase
     /// <param name="indexer">The row indexer for the JSON Array file.</param>
     /// <param name="onTableModeToggle">Callback invoked when the user presses 't'.</param>
     /// <param name="onPathChanged">Callback invoked with the current selection's KeyPath whenever the cursor moves.</param>
-    /// <param name="uiThreadInvoke">Marshals actions to the UI thread for thread-safe <c>AddObject</c> calls.</param>
+    /// <param name="uiThreadInvoke">Marshals actions to the UI thread for thread-safe <c>AddObjects</c> calls.</param>
     /// <returns>A new <see cref="JsonArrayTreeView"/> instance populated with element or range nodes.</returns>
     internal static JsonArrayTreeView Create(
         IRowIndexer indexer,
