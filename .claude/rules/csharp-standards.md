@@ -180,6 +180,29 @@ paths:
 
 ### Guard Clauses
 - Keep the logic flat with guard clauses (early return) or `continue`
+- When a method has one main path, return failures first and end with the success path
+  - Example:
+    ```csharp
+    // NG: the method ends with the failure
+    if (architecture == Architecture.Arm64)
+    {
+        return Results.Success("osx-arm64");
+    }
+
+    return Results.Failure<string>("macOS on Intel (osx-x64) is not supported.");
+
+    // OK: the failure returns first, and the method ends with the success path
+    if (architecture != Architecture.Arm64)
+    {
+        return Results.Failure<string>("macOS on Intel (osx-x64) is not supported.");
+    }
+
+    return Results.Success("osx-arm64");
+    ```
+- When a method matches one of several candidates, prefer a `switch` expression; its last arm
+  (`_`) may be the failure
+- When a method searches in a loop, separate the search from the not-found check so that it ends
+  with the success path
 
 ### Loop Termination
 - If a `while` loop's termination condition can be expressed in the loop's own condition clause, do so — do NOT write it as an `if (condition) { break; }` in the body instead
