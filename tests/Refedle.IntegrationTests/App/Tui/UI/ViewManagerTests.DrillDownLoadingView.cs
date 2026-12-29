@@ -294,9 +294,10 @@ public sealed partial class ViewManagerTests
         Task failedScan = viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token).AsTask();
         RunAll(queued);
         await failedScan;
+        RunAll(queued);
         Task nextScan = viewManager.FullAggregationDrillDownAsync(request, state.Cts.Token).AsTask();
 
-        // Act — everything still owed to the UI thread runs: the failed scan's end, then the next scan's start
+        // Act — the failed scan has been handled; the next scan's start runs
         RunAll(queued);
         await heldRead.Task;
 
