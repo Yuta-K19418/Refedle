@@ -9,23 +9,17 @@ namespace Refedle.App.Cli.Commands.Update;
 /// <see cref="IReleaseClient"/> implementation backed by the GitHub releases of
 /// <c>Yuta-K19418/Refedle</c>.
 /// </summary>
-internal sealed partial class GitHubReleaseClient : IReleaseClient, IDisposable
+/// <param name="latestClient">
+/// Requests the latest release page. It must not follow redirects, because the tag is read from
+/// the redirect's <c>Location</c> header.
+/// </param>
+internal sealed partial class GitHubReleaseClient(IHttpClient latestClient) : IReleaseClient, IDisposable
 {
     private const string BaseUrl = "https://github.com/Yuta-K19418/Refedle";
 
     private static readonly Uri _latestReleaseUri = new($"{BaseUrl}/releases/latest");
 
-    // Auto-redirect must stay off so the /releases/latest redirect itself is observable.
-    private readonly SocketsHttpHandler _latestHandler = new() { AllowAutoRedirect = false };
-
-    private readonly HttpClient _latestClient;
-
     private readonly HttpClient _downloadClient = new();
-
-    public GitHubReleaseClient()
-    {
-        _latestClient = new HttpClient(_latestHandler);
-    }
 
     /// <summary>
     /// Extracts the release tag from a <c>releases/latest</c> redirect target.
@@ -49,7 +43,7 @@ internal sealed partial class GitHubReleaseClient : IReleaseClient, IDisposable
     /// <inheritdoc/>
     public async ValueTask<Result<string>> GetLatestTagAsync(CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _latestClient.GetAsync(_latestReleaseUri, cancellationToken)
+        using HttpResponseMessage response = await latestClient.GetAsync(_latestReleaseUri, cancellationToken)
             .ConfigureAwait(false);
 
         string? location = response.Headers.Location?.ToString();
@@ -92,8 +86,6 @@ internal sealed partial class GitHubReleaseClient : IReleaseClient, IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
-        _latestClient.Dispose();
-        _latestHandler.Dispose();
         _downloadClient.Dispose();
     }
 
