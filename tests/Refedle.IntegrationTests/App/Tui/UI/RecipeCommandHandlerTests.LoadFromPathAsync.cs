@@ -1,3 +1,4 @@
+using System.Text;
 using AwesomeAssertions;
 using Refedle.App.Tui;
 using Refedle.App.Tui.UI;
@@ -5,6 +6,7 @@ using Refedle.App.Tui.UI.Views;
 using Refedle.App.Tui.Workers;
 using Refedle.Engine;
 using Refedle.Engine.IO.DrillDown;
+using Refedle.Engine.IO.JsonObject;
 using Refedle.Engine.Models;
 using Refedle.Engine.Models.Actions;
 using Refedle.Engine.Recipes;
@@ -607,8 +609,8 @@ public sealed partial class RecipeCommandHandlerTests
         return ctx.ViewManager.GetCurrentView();
     }
 
-    // Blocks until the load Task completes while the UI thread stays blocked, keeping the loop
-    // from running the recipe's queued apply callback before the switch. The blocking wait
+    // Blocks the UI thread until the load Task completes, so the callback the load queued cannot
+    // run until the caller has made its change (a file switch or an error). The blocking wait
     // lives here because xUnit forbids it inside a test method (xUnit1031).
     private static void WaitForLoadToComplete(Task load)
     {
@@ -662,4 +664,240 @@ public sealed partial class RecipeCommandHandlerTests
         public ValueTask<Result> SaveAsync(Recipe recipe, string filePath, CancellationToken ct = default) =>
             throw new NotSupportedException();
     }
+
+    [Theory]
+    [InlineData(".jsonl", "{\"user\":{\"name\":\"Alice\"}}\n")]
+    [InlineData(".json", "[{\"user\":{\"name\":\"Alice\"}}]")]
+    public async Task LoadFromPathAsync_ErrorShownWhileFullAggregationRecipeLoads_KeepsErrorView(string extension, string content)
+    {
+        // Arrange
+        LoadGatedRecipeManager recipes = new();
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session =
+            await StartRecipeLoadSessionAsync(_tempFiles.Create(extension, content), recipes);
+
+        // Act
+        await ShowErrorWhileRecipeLoadsAsync(session, recipes, Results.Success(UserDrillDownRecipe()));
+        (ViewMode mode, string? text) = await ReadPlaceholderAsync(session);
+
+        // Assert
+        mode.Should().Be(ViewMode.PlaceholderView);
+        text.Should().Be("indexing failed");
+    }
+
+    [Theory]
+    [InlineData("user", """[{"name":"Alice"}]""")]
+    [InlineData("user", """{"name":"Alice"}""")]
+    [InlineData("other", """[{"name":"Alice"}]""")]
+    public async Task LoadFromPathAsync_ErrorShownWhileJsonObjectRecipeLoads_KeepsErrorView(string key, string value)
+    {
+        // Arrange — the rows cover a DrillDown that succeeds, one that fails, and a missing key
+        LoadGatedRecipeManager recipes = new();
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session =
+            await StartRecipeLoadSessionAsync(_tempFiles.Create(".json", "{}"), recipes);
+        await session.InvokeAsync((_, ctx) =>
+        {
+            ctx.State.EnterJsonObjectTree([new JsonObjectEntry(key, Encoding.UTF8.GetBytes(value))]);
+            return Task.CompletedTask;
+        });
+
+        // Act
+        await ShowErrorWhileRecipeLoadsAsync(session, recipes, Results.Success(UserDrillDownRecipe()));
+        (ViewMode mode, string? text) = await ReadPlaceholderAsync(session);
+
+        // Assert
+        mode.Should().Be(ViewMode.PlaceholderView);
+        text.Should().Be("indexing failed");
+    }
+
+    [Theory]
+    [InlineData(".csv", "col1\ndata1")]
+    [InlineData(".txt", "data")]
+    public async Task LoadFromPathAsync_ErrorShownWhileRecipeForUnusableFileLoads_KeepsErrorView(string extension, string content)
+    {
+        // Arrange — the DrillDown cannot be replayed against these files
+        LoadGatedRecipeManager recipes = new();
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session =
+            await StartRecipeLoadSessionAsync(_tempFiles.Create(extension, content), recipes);
+
+        // Act
+        await ShowErrorWhileRecipeLoadsAsync(session, recipes, Results.Success(UserDrillDownRecipe()));
+        (ViewMode mode, string? text) = await ReadPlaceholderAsync(session);
+
+        // Assert
+        mode.Should().Be(ViewMode.PlaceholderView);
+        text.Should().Be("indexing failed");
+    }
+
+    [Fact]
+    public async Task LoadFromPathAsync_ErrorShownWhileUnreadableRecipeLoads_KeepsErrorView()
+    {
+        // Arrange
+        LoadGatedRecipeManager recipes = new();
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session =
+            await StartRecipeLoadSessionAsync(_jsonLinesFile, recipes);
+
+        // Act
+        await ShowErrorWhileRecipeLoadsAsync(session, recipes, Results.Failure<Recipe>("broken recipe"));
+        (ViewMode mode, string? text) = await ReadPlaceholderAsync(session);
+
+        // Assert
+        mode.Should().Be(ViewMode.PlaceholderView);
+        text.Should().Be("indexing failed");
+    }
+
+    [Fact]
+    public async Task LoadFromPathAsync_RequestedWhileErrorIsShown_ReplaysDrillDown()
+    {
+        // Arrange
+        LoadGatedRecipeManager recipes = new();
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session = await StartRecipeLoadSessionAsync(
+            _tempFiles.Create(".jsonl", "{\"user\":{\"name\":\"Alice\"}}\n"), recipes);
+        recipes.CompleteLoad(Results.Success(UserDrillDownRecipe()));
+
+        // Act
+        await session.InvokeAsync((_, ctx) =>
+        {
+            ctx.ViewManager.ShowError("indexing failed");
+            return ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask();
+        });
+        ViewMode mode = await session.InvokeAsync((_, ctx) => Task.FromResult(ctx.State.CurrentMode));
+
+        // Assert
+        mode.Should().Be(ViewMode.FocusedTable);
+    }
+
+    [Fact]
+    public async Task LoadFromPathAsync_UnreadableRecipeRequestedWhileErrorIsShown_ShowsRecipeError()
+    {
+        // Arrange
+        LoadGatedRecipeManager recipes = new();
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session =
+            await StartRecipeLoadSessionAsync(_jsonLinesFile, recipes);
+        recipes.CompleteLoad(Results.Failure<Recipe>("broken recipe"));
+
+        // Act
+        await session.InvokeAsync((_, ctx) =>
+        {
+            ctx.ViewManager.ShowError("indexing failed");
+            return ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask();
+        });
+        (ViewMode mode, string? text) = await ReadPlaceholderAsync(session);
+
+        // Assert
+        mode.Should().Be(ViewMode.PlaceholderView);
+        text.Should().Be("broken recipe");
+    }
+
+    [Fact]
+    public async Task LoadFromPathAsync_ErrorShownBeforeQueuedJsonObjectDrillDownRuns_KeepsErrorView()
+    {
+        // Arrange
+        LoadGatedRecipeManager recipes = new();
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session =
+            await StartRecipeLoadSessionAsync(_tempFiles.Create(".json", "{}"), recipes);
+        await session.InvokeAsync((_, ctx) =>
+        {
+            ctx.State.EnterJsonObjectTree([new JsonObjectEntry("user", """[{"name":"Alice"}]"""u8.ToArray())]);
+            return Task.CompletedTask;
+        });
+
+        // Act
+        await ShowErrorBeforeQueuedCallbackRunsAsync(session, recipes, Results.Success(UserDrillDownRecipe()));
+        (ViewMode mode, string? text) = await ReadPlaceholderAsync(session);
+
+        // Assert
+        mode.Should().Be(ViewMode.PlaceholderView);
+        text.Should().Be("indexing failed");
+    }
+
+    [Fact]
+    public async Task LoadFromPathAsync_ErrorShownBeforeQueuedRecipeErrorRuns_KeepsErrorView()
+    {
+        // Arrange
+        LoadGatedRecipeManager recipes = new();
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session =
+            await StartRecipeLoadSessionAsync(_jsonLinesFile, recipes);
+
+        // Act
+        await ShowErrorBeforeQueuedCallbackRunsAsync(session, recipes, Results.Failure<Recipe>("broken recipe"));
+        (ViewMode mode, string? text) = await ReadPlaceholderAsync(session);
+
+        // Assert
+        mode.Should().Be(ViewMode.PlaceholderView);
+        text.Should().Be("indexing failed");
+    }
+
+    [Fact]
+    public async Task LoadFromPathAsync_ErrorShownWhileNonDrillDownRecipeLoads_AppliesActionsAndKeepsErrorView()
+    {
+        // Arrange
+        RenameColumnAction recipeAction = new() { OldName = "old", NewName = "new" };
+        LoadGatedRecipeManager recipes = new();
+        await using LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session =
+            await StartRecipeLoadSessionAsync(_jsonLinesFile, recipes);
+        await session.InvokeAsync((_, ctx) =>
+        {
+            ctx.State.AddMorphAction(new DeleteColumnAction { ColumnName = "stale" });
+            return Task.CompletedTask;
+        });
+
+        // Act
+        await ShowErrorWhileRecipeLoadsAsync(
+            session, recipes, Results.Success(new Recipe { Name = "test", Actions = [recipeAction] }));
+        (ViewMode mode, string? text) = await ReadPlaceholderAsync(session);
+        (IMorphAction[] actionStack, bool hasUnsavedChanges) = await session.InvokeAsync(
+            (_, ctx) => Task.FromResult((ctx.State.ActionStack.ToArray(), ctx.State.HasUnsavedChanges)));
+
+        // Assert
+        actionStack.Should().Equal(recipeAction);
+        hasUnsavedChanges.Should().BeFalse();
+        mode.Should().Be(ViewMode.PlaceholderView);
+        text.Should().Be("indexing failed");
+    }
+
+    // The UI thread stays blocked until the load has finished, so the callback it queued cannot
+    // run before the error is shown.
+    private async Task ShowErrorBeforeQueuedCallbackRunsAsync(
+        LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session,
+        LoadGatedRecipeManager recipes,
+        Result<Recipe> result)
+    {
+        Task load = await session.InvokeAsync(
+            (_, ctx) => Task.FromResult(ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask()));
+        await session.InvokeAsync((_, ctx) =>
+        {
+            recipes.CompleteLoad(result);
+            WaitForLoadToComplete(load);
+            ctx.ViewManager.ShowError("indexing failed");
+            return Task.CompletedTask;
+        });
+    }
+
+    private static Recipe UserDrillDownRecipe() => new()
+    {
+        Name = "test",
+        Actions = [],
+        DrillDownKeyPath = [new KeyPathSegment("user", KeyPathSegmentKind.Key)],
+    };
+
+    private async Task ShowErrorWhileRecipeLoadsAsync(
+        LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session,
+        LoadGatedRecipeManager recipes,
+        Result<Recipe> result)
+    {
+        Task load = await session.InvokeAsync(
+            (_, ctx) => Task.FromResult(ctx.Handler.LoadFromPathAsync(_recipeFile, ctx.State.Cts.Token).AsTask()));
+        await session.InvokeAsync((_, ctx) =>
+        {
+            ctx.ViewManager.ShowError("indexing failed");
+            return Task.CompletedTask;
+        });
+        recipes.CompleteLoad(result);
+        await load.WaitAsync(TimeSpan.FromSeconds(30));
+    }
+
+    private static Task<(ViewMode mode, string? text)> ReadPlaceholderAsync(
+        LivePumpTestSession<LiveTestContext<RecipeCommandHandler>> session) =>
+        session.InvokeAsync((_, ctx) =>
+            Task.FromResult((ctx.State.CurrentMode, PlaceholderTextOrNull(ctx.ViewManager.GetCurrentView()))));
 }

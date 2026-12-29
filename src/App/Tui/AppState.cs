@@ -91,6 +91,19 @@ internal sealed class AppState : IDisposable
     /// </summary>
     public long Revision => _revision;
 
+    /// <summary>
+    /// Gets how many times the error view has been entered. A request that may finish later captures
+    /// it and passes it to <see cref="ShouldKeepErrorView"/>.
+    /// </summary>
+    public int ShownErrorCount { get; private set; }
+
+    /// <summary>
+    /// Returns whether an error view has been entered since <paramref name="shownErrorCountAtRequest"/>
+    /// was read from <see cref="ShownErrorCount"/>, so the request must not replace it.
+    /// </summary>
+    /// <param name="shownErrorCountAtRequest">The count captured when the request was made.</param>
+    internal bool ShouldKeepErrorView(int shownErrorCountAtRequest) => ShownErrorCount != shownErrorCountAtRequest;
+
     // Non-null only while CurrentMode is FocusedTable; read it through TryGetDrillDown.
     private DrillDownState? _drillDown;
 
@@ -230,10 +243,12 @@ internal sealed class AppState : IDisposable
     }
 
     /// <summary>
-    /// Enters the placeholder mode used for error reporting; other session state is kept intact.
+    /// Enters the placeholder mode used for error reporting and counts the error view; other session
+    /// state is kept intact.
     /// </summary>
-    internal void EnterPlaceholderMode()
+    internal void EnterErrorView()
     {
+        ShownErrorCount++;
         SetMode(ViewMode.PlaceholderView);
     }
 

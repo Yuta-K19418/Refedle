@@ -25,9 +25,10 @@ namespace Refedle.App.Tui.UI;
 /// point (<see cref="SwitchToFocusedTable"/>, the other
 /// view switches, <see cref="Dispose"/>, …) must be called on the UI thread.
 /// The only exceptions are the asynchronous entry points (for example
-/// <see cref="FullAggregationDrillDownAsync"/>, reached from recipe replay after
-/// <c>ConfigureAwait(false)</c>): they may be called off the UI thread, run their background
-/// work there, and apply every state and view change inside a UI-thread dispatcher callback.
+/// <see cref="FullAggregationDrillDownAsync(FullAggregationDrillDownRequest, int, CancellationToken)"/>,
+/// reached from recipe replay after <c>ConfigureAwait(false)</c>): unless documented otherwise, they
+/// may be called off the UI thread, run their background work there, and apply every state and view
+/// change inside a UI-thread dispatcher callback.
 /// The injected dispatchers must execute the given action on the UI thread;
 /// they are also how worker-thread notifications re-enter, and do not relax the contract for
 /// synchronous entry points.
@@ -385,7 +386,7 @@ internal sealed class ViewManager : IDisposable
         ArgumentException.ThrowIfNullOrEmpty(message);
 
         _drillDownScanManager.Abandon();
-        _state.EnterPlaceholderMode();
+        _state.EnterErrorView();
         PlaceholderView view = Views.PlaceholderView.Create(_state);
         view.Text = message;
         SwapView(view);
@@ -467,15 +468,33 @@ internal sealed class ViewManager : IDisposable
     /// Nothing changes when <paramref name="fileSessionToken"/> is already canceled, or when
     /// <see cref="ShowError"/> is called after this call but before the loading view is shown.
     /// The scan's outcome is discarded when the token is canceled later.
+    /// Must be called on the UI thread.
     /// </summary>
     /// <param name="request">The DrillDown to perform.</param>
     /// <param name="fileSessionToken">The token of the file session the request was made for.</param>
     internal ValueTask FullAggregationDrillDownAsync(
         FullAggregationDrillDownRequest request,
         CancellationToken fileSessionToken) =>
+        FullAggregationDrillDownAsync(request, _state.ShownErrorCount, fileSessionToken);
+
+    /// <summary>
+    /// Same as <see cref="FullAggregationDrillDownAsync(FullAggregationDrillDownRequest, CancellationToken)"/>
+    /// for a DrillDown requested earlier, such as by a recipe: an error shown since then also stops it.
+    /// Unlike that overload, this one may be called off the UI thread.
+    /// </summary>
+    /// <param name="request">The DrillDown to perform.</param>
+    /// <param name="shownErrorCountAtRequest">
+    /// <see cref="AppState.ShownErrorCount"/> read when the DrillDown was requested.
+    /// </param>
+    /// <param name="fileSessionToken">The token of the file session the request was made for.</param>
+    internal ValueTask FullAggregationDrillDownAsync(
+        FullAggregationDrillDownRequest request,
+        int shownErrorCountAtRequest,
+        CancellationToken fileSessionToken) =>
         _drillDownScanManager.RunAsync(
             scanToken => _modeController.FullAggregationDrillDownAsync(request, scanToken),
             result => ApplyFullAggregationDrillDown(request.KeyPath, result),
+            () => _state.ShouldKeepErrorView(shownErrorCountAtRequest),
             fileSessionToken);
 
     /// <summary>

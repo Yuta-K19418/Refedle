@@ -360,7 +360,7 @@ public sealed class StatusBarPresenterTests : IDisposable
         fixture.ItemCountTexts().Should().Equal("5000 items");
 
         // Act
-        fixture.State.EnterPlaceholderMode();
+        fixture.State.EnterErrorView();
         fixture.Presenter.Refresh();
 
         // Assert

@@ -50,7 +50,7 @@ internal sealed class MainWindow : Window
             app, state, _viewManager, StartIndexing, StopCurrentIndexing,
             static path => new Workers.Schema.Csv.IncrementalSchemaScanner(path), _filePathBar.SetFilePath,
             recipeCommandHandler, new JsonObjectScanRunner());
-        _startupLoader = new StartupLoader(fileDialogHandler, recipeCommandHandler);
+        _startupLoader = new StartupLoader(state, fileDialogHandler, recipeCommandHandler);
 
         InitializeFilePathBar();
         InitializeStatusBar();
