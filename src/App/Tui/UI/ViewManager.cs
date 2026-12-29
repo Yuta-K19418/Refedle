@@ -376,8 +376,8 @@ internal sealed class ViewManager : IDisposable
     }
 
     /// <summary>
-    /// Displays an error message in a placeholder view. A pending DrillDown scan is abandoned, so
-    /// its outcome cannot replace the message.
+    /// Displays an error message in a placeholder view. A pending DrillDown scan is abandoned, and one
+    /// requested but not yet showing its loading view never starts, so neither can replace the message.
     /// </summary>
     /// <param name="message">The error message to display.</param>
     internal void ShowError(string message)
@@ -470,8 +470,9 @@ internal sealed class ViewManager : IDisposable
     /// A loading view replaces the content while the scan runs. A scan that throws shows the error and
     /// is not rethrown. A canceled scan rethrows, unless <see cref="CancelDrillDownScan"/> or
     /// <see cref="ShowError"/> abandoned it.
-    /// Nothing changes when <paramref name="fileSessionToken"/> is already canceled, and the scan's
-    /// outcome is discarded when it is canceled later.
+    /// Nothing changes when <paramref name="fileSessionToken"/> is already canceled, or when
+    /// <see cref="ShowError"/> is called after this call but before the loading view is shown.
+    /// The scan's outcome is discarded when the token is canceled later.
     /// </summary>
     /// <param name="request">The DrillDown to perform.</param>
     /// <param name="fileSessionToken">The token of the file session the request was made for.</param>

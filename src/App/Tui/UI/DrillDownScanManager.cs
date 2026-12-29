@@ -10,10 +10,12 @@ namespace Refedle.App.Tui.UI;
 /// it through <see cref="RunAsync"/>, <see cref="Cancel"/>, <see cref="Abandon"/> and <see cref="Dispose"/>.
 /// </summary>
 /// <remarks>
-/// Threading contract: all state is UI-thread exclusive. <see cref="RunAsync"/> may be called off the
-/// UI thread; it changes state only inside the injected UI-thread dispatchers. It awaits the loading
-/// view being shown before the scan starts, so every end is handled after it. That wait is canceled
-/// when the UI loop stops first: no scan starts and <see cref="RunAsync"/> is canceled.
+/// Threading contract: all state is UI-thread exclusive, with one exception:
+/// <see cref="RunAsync"/> reads the count of <see cref="Abandon"/> calls on its caller's thread,
+/// which may not be the UI thread. It changes state only inside the injected UI-thread dispatchers.
+/// It awaits the loading view being shown before the scan starts, so every end is handled after it.
+/// That wait is canceled when the UI loop stops first: no scan starts and <see cref="RunAsync"/>
+/// is canceled.
 /// <para>
 /// Only one scan is pending at a time: the keys cannot start another while one is
 /// pending. The accepted exception is an Open dialog set to Recipe, opened before the startup recipe's scan;
@@ -30,6 +32,8 @@ internal sealed class DrillDownScanManager : IDisposable
     private readonly Action _restoreViewBeforeScan;
     private DrillDownScanSession? _session;
     private bool _disposed;
+    // Written on the UI thread only; RunAsync reads it on its caller's thread.
+    private int _abandonCount;
 
     internal DrillDownScanManager(
         Action<Action> uiThreadInvoke,
@@ -65,8 +69,10 @@ internal sealed class DrillDownScanManager : IDisposable
 
     /// <summary>
     /// Shows the loading view, then runs <paramref name="scanAsync"/> and queues how it ended to the UI
-    /// thread. Nothing runs, and no view or state changes, when this was disposed or the file session was
-    /// replaced before the view was shown. A thrown scan shows its error here and is not rethrown, so no caller shows it again.
+    /// thread. Nothing runs, and no view or state changes, if this is disposed or the file session is
+    /// replaced before the view is shown. The same holds if <see cref="Abandon"/> is called after this
+    /// call but before the view is shown; an earlier <see cref="Abandon"/> does not affect this scan.
+    /// A thrown scan shows its error here and is not rethrown, so no caller shows it again.
     /// A cancellation is rethrown unless <see cref="Cancel"/> or <see cref="Abandon"/> caused it.
     /// A result or failure of a scan whose file session was replaced meanwhile (another file was opened)
     /// is discarded without changing the new file's view or state; only the status bar hints are recomputed.
@@ -83,6 +89,8 @@ internal sealed class DrillDownScanManager : IDisposable
         Action<Result<DrillDownState>> applyResult,
         CancellationToken fileSessionToken)
     {
+        // Read before queuing, so an Abandon while Begin waits in the queue is noticed.
+        int abandonCount = Volatile.Read(ref _abandonCount);
         DrillDownScanSession session = new(fileSessionToken);
         bool started = false;
         bool began = false;
@@ -92,7 +100,7 @@ internal sealed class DrillDownScanManager : IDisposable
             await _uiThreadInvokeAsync(() =>
             {
                 started = true;
-                began = Begin(session);
+                began = Begin(session, abandonCount);
             }).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!started)
@@ -138,7 +146,8 @@ internal sealed class DrillDownScanManager : IDisposable
     /// </summary>
     internal void Cancel()
     {
-        if (Abandon())
+        // Not Abandon: with no scan pending, a scan still waiting to begin must stay unaffected.
+        if (AbandonPendingScan())
         {
             _restoreViewBeforeScan();
         }
@@ -146,9 +155,17 @@ internal sealed class DrillDownScanManager : IDisposable
 
     /// <summary>
     /// Cancels the pending scan and leaves the screen to the caller: the scan's result or failure
-    /// is never shown. Returns <c>false</c> when no scan is pending.
+    /// is never shown. A scan whose <see cref="RunAsync"/> was already called but whose loading view
+    /// is not shown yet never starts. Returns <c>false</c> when no scan is pending, even if such a
+    /// scan was stopped from starting.
     /// </summary>
     internal bool Abandon()
+    {
+        Interlocked.Increment(ref _abandonCount);
+        return AbandonPendingScan();
+    }
+
+    private bool AbandonPendingScan()
     {
         if (_session is not { } session)
         {
@@ -171,9 +188,9 @@ internal sealed class DrillDownScanManager : IDisposable
     }
 
     // Returns false, with the session disposed, when the scan must not start.
-    private bool Begin(DrillDownScanSession session)
+    private bool Begin(DrillDownScanSession session, int abandonCountAtCall)
     {
-        if (_disposed || session.IsFileSessionReplaced)
+        if (_disposed || session.IsFileSessionReplaced || abandonCountAtCall != _abandonCount)
         {
             session.Dispose();
             return false;

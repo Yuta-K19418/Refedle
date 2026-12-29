@@ -165,7 +165,7 @@ using System.Diagnostics.CodeAnalysis;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.DrillDownScanManager.Begin(Refedle.App.Tui.UI.DrillDownScanSession)",
+    Target = "~M:Refedle.App.Tui.UI.DrillDownScanManager.Begin(Refedle.App.Tui.UI.DrillDownScanSession,System.Int32)",
     Justification = "The loading view is owned by the container via the swap-view delegate.")]
 
 [assembly: SuppressMessage(
