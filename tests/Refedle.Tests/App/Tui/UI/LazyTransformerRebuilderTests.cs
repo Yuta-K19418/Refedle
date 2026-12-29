@@ -138,7 +138,8 @@ public sealed class LazyTransformerRebuilderTests
     public async Task Rebuild_WithFilterOnColumnAbsentFromSchema_KeepsFilteredRowsAndSelection()
     {
         // Arrange — no schema ever has "late", so only the existing indexer can keep the filter
-        using Fixture fixture = new(totalRows: 2, "col1", "col2");
+        // Only the second row has "late".
+        using Fixture fixture = new("{\"col1\": \"a\"}\n{\"col1\": \"x\", \"late\": \"v\"}\n", totalRows: 2, "col1", "col2");
         await fixture.ApplyFilterAsync(
             FilterAction.Create("late", FilterOperator.Equals, ComparisonType.Text, "v").Value, "col1", "col2");
         fixture.View.SetSelection(1, 0, false);
@@ -164,11 +165,17 @@ public sealed class LazyTransformerRebuilderTests
 
 #pragma warning disable CA2000 // The paged source is owned by the view and disposed with it
         public Fixture(long totalRows, params string[] columns)
+            : this("{\"col1\": \"a\", \"col2\": \"b\"}\n{\"col1\": \"x\", \"col2\": \"y\"}\n", totalRows, columns)
+        {
+        }
+
+        // The file is written only here: Windows rejects a rewrite once the cache has mapped it.
+        public Fixture(string rows, long totalRows, params string[] columns)
         {
             // xUnit does not dispose a fixture whose constructor throws, so release what exists here.
             try
             {
-                File.WriteAllText(_file.Path, "{\"col1\": \"a\", \"col2\": \"b\"}\n{\"col1\": \"x\", \"col2\": \"y\"}\n");
+                File.WriteAllText(_file.Path, rows);
                 _state.SetActionStack(RenameActions);
                 TableSchema schema = CreateSchema(columns);
                 _indexer = new CompletedStubRowIndexer(_file.Path, totalRows);
@@ -202,10 +209,8 @@ public sealed class LazyTransformerRebuilderTests
         public View? CurrentView { get; set; }
         public TableSelection Selection => View.Value.Should().BeOfType<TableSelection>().Subject;
 
-        // Shows a filtered table: the second row is the only one that has "late".
         public async Task ApplyFilterAsync(FilterAction filter, params string[] columns)
         {
-            File.WriteAllText(_file.Path, "{\"col1\": \"a\"}\n{\"col1\": \"x\", \"late\": \"v\"}\n");
             _state.SetActionStack([filter]);
             _lazy = LazyTransformer.CreateForJsonLines(_source, CreateSchema(columns), [filter], (specs, names) =>
                 new FilterRowIndexer(_indexer, _file.Path, [.. names.Select(Encoding.UTF8.GetBytes)], specs));
