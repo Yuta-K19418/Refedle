@@ -51,7 +51,9 @@ internal sealed class LazyTransformer : LazyTransformerBase
     /// <param name="actions">The ordered list of transformation actions to apply.</param>
     /// <param name="filterRowIndexerFactory">
     /// Optional factory that receives resolved <see cref="FilterSpec"/>s and returns an
-    /// <see cref="IFilterRowIndexer"/>. Pass <see langword="null"/> to disable row filtering.
+    /// <see cref="IFilterRowIndexer"/>. Pass <see langword="null"/> to leave filters on existing
+    /// columns unapplied; a filter on a column that does not exist at that point in the stack leaves
+    /// no row either way.
     /// The caller is responsible for invoking <see cref="IFilterRowIndexer.BuildIndexAsync"/>
     /// on a background task after construction.
     /// </param>
@@ -80,7 +82,8 @@ internal sealed class LazyTransformer : LazyTransformerBase
     /// <param name="actions">The ordered list of transformation actions to apply.</param>
     /// <param name="filterRowIndexerFactory">
     /// Receives resolved <see cref="FilterSpec"/>s and the property names their source column
-    /// indices refer to. Called only when there is at least one spec.
+    /// indices refer to. Called only when there is at least one spec and every filter's name refers
+    /// to a column at that point in the stack.
     /// </param>
     public static LazyTransformer CreateForJsonLines(
         IExtendedTableSource source,
@@ -101,7 +104,7 @@ internal sealed class LazyTransformer : LazyTransformerBase
                 [.. originalSchema.Columns.Select(static c => c.Name), .. unknownFilterColumns]));
     }
 
-    // The factory is called only when the action stack resolved at least one filter.
+    // The factory is called only when there are filters to evaluate against the rows.
     private static LazyTransformer Build(
         IExtendedTableSource source,
         TableSchema originalSchema,
@@ -114,11 +117,15 @@ internal sealed class LazyTransformer : LazyTransformerBase
         ArgumentNullException.ThrowIfNull(originalSchema);
         ArgumentNullException.ThrowIfNull(actions);
 
-        (string[] columnNames, string[] rawColumnNames, IReadOnlyList<ColumnType> columnTypes, IReadOnlyList<int> sourceColumnIndices, IReadOnlyList<string?> fillValues, IReadOnlyList<string?> formatStrings, IReadOnlyList<bool> castMarkers, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns) =
+        (string[] columnNames, string[] rawColumnNames, IReadOnlyList<ColumnType> columnTypes, IReadOnlyList<int> sourceColumnIndices, IReadOnlyList<string?> fillValues, IReadOnlyList<string?> formatStrings, IReadOnlyList<bool> castMarkers, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns, bool hasAbsentColumnFilter) =
             TransformedSchemaBuilder.Build(originalSchema, actions, keepUnknownFilterColumns);
-        IFilterRowIndexer? filterRowIndexer = filterSpecs.Count > 0
-            ? createFilterRowIndexer(filterSpecs, unknownFilterColumns)
+        IFilterRowIndexer? filterRowIndexer = hasAbsentColumnFilter
+            ? new NoMatchFilterRowIndexer()
             : null;
+        if (filterRowIndexer is null && filterSpecs.Count > 0)
+        {
+            filterRowIndexer = createFilterRowIndexer(filterSpecs, unknownFilterColumns);
+        }
 
         return new LazyTransformer(
             source,

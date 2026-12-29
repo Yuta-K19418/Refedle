@@ -76,7 +76,9 @@ The existing method is extended to also collect `FilterSpec`s as it iterates thr
 
 - When a `FilterAction` is encountered, look up `ColumnName` in the current `nameToIndex` dictionary.
 - If found, record a `FilterSpec(sourceIndex, currentType, operator, value)`.
-- If not found (column was deleted), silently skip.
+- If not found, the outcome depends on why:
+  - JSON Lines, name only missing from the initial schema: the filter is kept and reads the value from each row's JSON.
+  - Name that refers to no column at that point (renamed away or deleted; for CSV and DrillDown, also a name not in the schema): no row matches.
 - `FilterAction` does **not** modify the column schema (it is a row-level operation).
 
 Return type extended to include `IReadOnlyList<FilterSpec>`.
@@ -272,7 +274,7 @@ In practice, `BuildIndex` completes well within user reaction time for files up 
 - Multiple `FilterAction`s (AND semantics) → intersection
 - `FilterAction` with no matching rows → `Rows == 0`
 - `FilterAction` targeting a renamed column → correctly resolved
-- `FilterAction` targeting a deleted column → silently skipped, no rows excluded
+- `FilterAction` targeting a deleted column → `Rows == 0`
 - `FilterAction` with numeric `GreaterThan` on `WholeNumber` column
 - `FilterAction` with numeric operator on `Text` column → falls back to `Equals`/`NotEquals` string comparison
 

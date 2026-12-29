@@ -108,6 +108,56 @@ public sealed class FocusedTableTransformerTests
     }
 
     // -------------------------------------------------------------------------
+    // Filter — absent column
+    // -------------------------------------------------------------------------
+
+    public static TheoryData<IMorphAction[]> ActionsFilteringAbsentColumn => new()
+    {
+        new IMorphAction[] { FilterAction.Create("ghost", FilterOperator.NotEquals, ComparisonType.Text, "A").Value },
+        new IMorphAction[]
+        {
+            new RenameColumnAction { OldName = "name", NewName = "label" },
+            FilterAction.Create("name", FilterOperator.Equals, ComparisonType.Text, "A").Value,
+        },
+        new IMorphAction[]
+        {
+            new DeleteColumnAction { ColumnName = "name" },
+            FilterAction.Create("name", FilterOperator.Equals, ComparisonType.Text, "A").Value,
+        },
+    };
+
+    [Theory]
+    [MemberData(nameof(ActionsFilteringAbsentColumn))]
+    public void Create_WithFilterOnAbsentColumn_ExposesNoRows(IMorphAction[] actions)
+    {
+        // Arrange
+        StringRowsFakeTableSource source = new([["[0]", "A"]], ["#", "name"]);
+        TableSchema schema = MakeJsonArraySchema(("name", ColumnType.Text));
+
+        // Act
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions);
+
+        // Assert
+        transformer.TotalRows.Should().Be(0);
+    }
+
+    [Fact]
+    public void Create_WithFilterOnHashColumn_KeepsAllRows()
+    {
+        // Arrange
+        StringRowsFakeTableSource source = new([["[0]", "A"]], ["#", "name"]);
+        TableSchema schema = MakeJsonArraySchema(("name", ColumnType.Text));
+        IReadOnlyList<IMorphAction> actions =
+            [FilterAction.Create("#", FilterOperator.Equals, ComparisonType.Text, "[9]").Value];
+
+        // Act
+        using FocusedTableTransformer transformer = FocusedTableTransformer.Create(source, source.Rows, schema, actions);
+
+        // Assert
+        transformer.TotalRows.Should().Be(1);
+    }
+
+    // -------------------------------------------------------------------------
     // Schema transformation — Rename
     // -------------------------------------------------------------------------
 

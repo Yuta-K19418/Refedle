@@ -153,7 +153,7 @@ public sealed class TransformedSchemaBuilderTests
         ];
 
         // Act
-        (_, string[] rawColumnNames, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns) =
+        (_, string[] rawColumnNames, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns, _) =
             TransformedSchemaBuilder.Build(schema, actions, keepUnknownFilterColumns: true);
 
         // Assert
@@ -179,7 +179,7 @@ public sealed class TransformedSchemaBuilderTests
 
     [Theory]
     [MemberData(nameof(ActionsRemovingName))]
-    public void Build_KeepingUnknownFilterColumns_SkipsFilterOnRemovedName(IMorphAction[] precedingActions, string filterColumn)
+    public void Build_KeepingUnknownFilterColumns_ReportsFilterOnRemovedNameAsAbsent(IMorphAction[] precedingActions, string filterColumn)
     {
         // Arrange
         TableSchema schema = MakeCsvSchema(("a", ColumnType.Text));
@@ -190,12 +190,13 @@ public sealed class TransformedSchemaBuilderTests
         ];
 
         // Act
-        (_, _, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns) =
+        (_, _, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns, bool hasAbsentColumnFilter) =
             TransformedSchemaBuilder.Build(schema, actions, keepUnknownFilterColumns: true);
 
         // Assert
         filterSpecs.Should().BeEmpty();
         unknownFilterColumns.Should().BeEmpty();
+        hasAbsentColumnFilter.Should().BeTrue();
     }
 
     [Fact]
@@ -211,12 +212,13 @@ public sealed class TransformedSchemaBuilderTests
         ];
 
         // Act
-        (_, _, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns) =
+        (_, _, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns, bool hasAbsentColumnFilter) =
             TransformedSchemaBuilder.Build(schema, actions, keepUnknownFilterColumns: true);
 
         // Assert
         filterSpecs.Should().Equal(new FilterSpec(1, ComparisonType.Text, FilterOperator.Equals, "v"));
         unknownFilterColumns.Should().BeEmpty();
+        hasAbsentColumnFilter.Should().BeFalse();
     }
 
     [Fact]
@@ -232,7 +234,7 @@ public sealed class TransformedSchemaBuilderTests
         ];
 
         // Act
-        (_, _, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns) =
+        (_, _, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns, _) =
             TransformedSchemaBuilder.Build(schema, actions, keepUnknownFilterColumns: true);
 
         // Assert
@@ -292,7 +294,7 @@ public sealed class TransformedSchemaBuilderTests
         ];
 
         // Act
-        (_, string[] rawColumnNames, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns) =
+        (_, string[] rawColumnNames, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns, _) =
             TransformedSchemaBuilder.Build(initialSchema, actions, keepUnknownFilterColumns: true);
         IReadOnlyList<FilterSpec> fullSpecs = TransformedSchemaBuilder.Build(fullSchema, actions).filterSpecs;
 
@@ -306,7 +308,7 @@ public sealed class TransformedSchemaBuilderTests
         specs.Select(spec => sourceNames[spec.SourceColumnIndex]);
 
     [Fact]
-    public void Build_ByDefault_SkipsFilterOnUnknownColumn()
+    public void Build_ByDefault_ReportsFilterOnUnknownColumnAsAbsent()
     {
         // Arrange
         TableSchema schema = MakeCsvSchema(("a", ColumnType.Text));
@@ -317,11 +319,48 @@ public sealed class TransformedSchemaBuilderTests
         ];
 
         // Act
-        (_, _, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns) =
+        (_, _, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns, bool hasAbsentColumnFilter) =
             TransformedSchemaBuilder.Build(schema, actions);
 
         // Assert
         filterSpecs.Should().BeEmpty();
         unknownFilterColumns.Should().BeEmpty();
+        hasAbsentColumnFilter.Should().BeTrue();
+    }
+
+    public static TheoryData<IMorphAction[]> ActionsKeepingFilteredColumn => new()
+    {
+        new IMorphAction[]
+        {
+            FilterAction.Create("a", FilterOperator.Equals, ComparisonType.Text, "v").Value,
+            new DeleteColumnAction { ColumnName = "a" },
+        },
+        new IMorphAction[]
+        {
+            FilterAction.Create("a", FilterOperator.Equals, ComparisonType.Text, "v").Value,
+            new RenameColumnAction { OldName = "a", NewName = "x" },
+        },
+        new IMorphAction[]
+        {
+            new DeleteColumnAction { ColumnName = "a" },
+            new RenameColumnAction { OldName = "b", NewName = "a" },
+            FilterAction.Create("a", FilterOperator.Equals, ComparisonType.Text, "v").Value,
+        },
+    };
+
+    [Theory]
+    [MemberData(nameof(ActionsKeepingFilteredColumn))]
+    public void Build_WithFilterOnColumnExistingAtThatPoint_ReportsNoAbsentColumn(IMorphAction[] actions)
+    {
+        // Arrange
+        TableSchema schema = MakeCsvSchema(("a", ColumnType.Text), ("b", ColumnType.Text));
+
+        // Act
+        (_, _, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, _, bool hasAbsentColumnFilter) =
+            TransformedSchemaBuilder.Build(schema, actions);
+
+        // Assert
+        filterSpecs.Should().ContainSingle();
+        hasAbsentColumnFilter.Should().BeFalse();
     }
 }

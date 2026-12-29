@@ -65,7 +65,8 @@ internal sealed class FocusedTableTransformer : LazyTransformerBase
         ArgumentNullException.ThrowIfNull(originalSchema);
         ArgumentNullException.ThrowIfNull(actions);
 
-        (string[] columnNames, string[] rawColumnNames, IReadOnlyList<ColumnType> columnTypes, IReadOnlyList<int> sourceColumnIndices, IReadOnlyList<string?> fillValues, IReadOnlyList<string?> formatStrings, IReadOnlyList<bool> castMarkers, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns) schema = TransformedSchemaBuilder.Build(originalSchema, actions);
+        (string[] columnNames, string[] rawColumnNames, IReadOnlyList<ColumnType> columnTypes, IReadOnlyList<int> sourceColumnIndices, IReadOnlyList<string?> fillValues, IReadOnlyList<string?> formatStrings, IReadOnlyList<bool> castMarkers, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns, bool hasAbsentColumnFilter) schema =
+            TransformedSchemaBuilder.Build(originalSchema, actions, pseudoColumnName: "#");
 
         string[] columnNames = ["#", .. schema.columnNames];
         string[] rawColumnNames = ["#", .. schema.rawColumnNames];
@@ -75,12 +76,16 @@ internal sealed class FocusedTableTransformer : LazyTransformerBase
         IReadOnlyList<string?> formatStrings = [null, .. schema.formatStrings];
         IReadOnlyList<bool> castMarkers = [false, .. schema.castMarkers];
 
-        IFilterRowIndexer? filterRowIndexer = schema.filterSpecs.Count > 0
-            ? new FocusedTableFilterRowIndexer(
+        IFilterRowIndexer? filterRowIndexer = schema.hasAbsentColumnFilter
+            ? new NoMatchFilterRowIndexer()
+            : null;
+        if (filterRowIndexer is null && schema.filterSpecs.Count > 0)
+        {
+            filterRowIndexer = new FocusedTableFilterRowIndexer(
                 rows,
                 [.. originalSchema.Columns.Select(static c => Encoding.UTF8.GetBytes(c.Name))],
-                schema.filterSpecs)
-            : null;
+                schema.filterSpecs);
+        }
 
         return new FocusedTableTransformer(
             source,
