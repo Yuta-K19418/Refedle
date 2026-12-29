@@ -1,3 +1,4 @@
+using System.Text;
 using Terminal.Gui.ViewBase;
 using Terminal.Gui.Views;
 
@@ -15,12 +16,14 @@ internal sealed class PlaceholderView : View
         Y = 1; // Below the file path bar
         Width = Dim.Fill();
         Height = Dim.Fill() - 1; // Above status bar
+        HotKeySpecifier = new Rune('\uffff'); // Error messages contain '_', which must not act as a hotkey marker.
 
         Add(
             new Label
             {
                 X = Pos.Center(),
                 Y = Pos.Center() - 1,
+                HotKeySpecifier = new Rune('\uffff'), // Paths contain '_', which must not act as a hotkey marker.
                 Text = $"File loaded: {state.CurrentFilePath}",
             },
             new Label

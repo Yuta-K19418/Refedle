@@ -95,6 +95,7 @@ internal sealed class FilterColumnDialog : Dialog
         };
         Label errorLabel = new()
         {
+            HotKeySpecifier = new Rune('\uffff'), // The entered value may contain '_', which must not act as a hotkey marker.
             Text = string.Empty,
             X = 0,
             Y = Pos.Bottom(textField) + 1,
