@@ -156,13 +156,12 @@ internal sealed class DrillDownScanManager : IDisposable
     /// <summary>
     /// Cancels the pending scan and leaves the screen to the caller: the scan's result or failure
     /// is never shown. A scan whose <see cref="RunAsync"/> was already called but whose loading view
-    /// is not shown yet never starts. Returns <c>false</c> when no scan is pending, even if such a
-    /// scan was stopped from starting.
+    /// is not shown yet never starts.
     /// </summary>
-    internal bool Abandon()
+    internal void Abandon()
     {
         Interlocked.Increment(ref _abandonCount);
-        return AbandonPendingScan();
+        AbandonPendingScan();
     }
 
     private bool AbandonPendingScan()

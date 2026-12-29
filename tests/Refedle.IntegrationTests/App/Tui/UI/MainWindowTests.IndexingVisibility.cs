@@ -140,6 +140,34 @@ public sealed partial class MainWindowTests
     }
 
     [Fact]
+    public async Task StartIndexing_WhenIndexingFails_ShowsNoItemCountOnErrorScreen()
+    {
+        // Arrange
+        ManualRowIndexer indexer = new();
+        await using LivePumpTestSession<MainWindowContext> session = await LivePumpTestSession.StartAsync(app =>
+        {
+            AppState state = new();
+            MainWindow mainWindow = new(app, state);
+            return (mainWindow, new MainWindowContext(state, mainWindow));
+        });
+        await session.InvokeAsync((_, ctx) =>
+        {
+            ctx.State.BeginIndexedTreeLoad(indexer);
+            ctx.Window.StartIndexing(indexer);
+            return Task.CompletedTask;
+        });
+
+        // Act
+        await EndIndexingAsync(session, indexer, new IndexingFailed(new IOException("disk gone")));
+        (string? error, string? itemCount) = await session.InvokeAsync((_, ctx) =>
+            Task.FromResult((GetPlaceholderText(ctx.Window), ViewManagerTests.GetItemCountText(ctx.Window))));
+
+        // Assert
+        error.Should().Be("Error building row index: disk gone");
+        itemCount.Should().BeNull();
+    }
+
+    [Fact]
     public async Task IndexingOverlay_OnDrillDownTableThenBackToTree_IsHiddenThenShownWithLatestProgress()
     {
         // Arrange

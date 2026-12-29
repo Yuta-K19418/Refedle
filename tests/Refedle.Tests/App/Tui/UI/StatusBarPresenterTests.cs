@@ -351,6 +351,23 @@ public sealed class StatusBarPresenterTests : IDisposable
     }
 
     [Fact]
+    public void Refresh_InPlaceholderMode_RemovesCountLabel()
+    {
+        // Arrange
+        using Fixture fixture = new();
+        fixture.State.CompleteCsvLoad(new CompletedStubRowIndexer("test.csv", 5000), CreateSchema());
+        fixture.Presenter.Refresh();
+        fixture.ItemCountTexts().Should().Equal("5000 items");
+
+        // Act
+        fixture.State.EnterPlaceholderMode();
+        fixture.Presenter.Refresh();
+
+        // Assert
+        fixture.ItemCountTexts().Should().BeEmpty();
+    }
+
+    [Fact]
     public void RemoveItemCountLabel_WithLabelShown_RemovesItFromWindow()
     {
         // Arrange

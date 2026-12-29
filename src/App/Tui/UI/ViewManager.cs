@@ -115,7 +115,7 @@ internal sealed class ViewManager : IDisposable
 
     /// <summary>
     /// Refreshes the status bar hints based on the current application state.
-    /// When indexing is complete, also shows an item count label at the right edge.
+    /// When indexing is complete, also shows an item count label at the right edge, except on the error view.
     /// </summary>
     internal void RefreshStatusBarHints() => _statusBar.Refresh();
 
@@ -158,7 +158,6 @@ internal sealed class ViewManager : IDisposable
             if (result.IsFailure)
             {
                 ShowError(result.Error);
-                RefreshStatusBarHints();
                 return;
             }
 
@@ -385,17 +384,12 @@ internal sealed class ViewManager : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentException.ThrowIfNullOrEmpty(message);
 
-        bool abandonedScan = _drillDownScanManager.Abandon();
+        _drillDownScanManager.Abandon();
         _state.EnterPlaceholderMode();
         PlaceholderView view = Views.PlaceholderView.Create(_state);
         view.Text = message;
         SwapView(view);
-
-        // Not every caller refreshes, and the scan's hints would otherwise stay.
-        if (abandonedScan)
-        {
-            RefreshStatusBarHints();
-        }
+        RefreshStatusBarHints();
     }
 
     // Raised while the table is drawing, so the view swap is queued until the draw has finished.
@@ -503,8 +497,6 @@ internal sealed class ViewManager : IDisposable
         if (result.IsFailure)
         {
             ShowError(result.Error);
-            // ShowError alone would leave the scan's status bar hints behind.
-            RefreshStatusBarHints();
             return;
         }
 

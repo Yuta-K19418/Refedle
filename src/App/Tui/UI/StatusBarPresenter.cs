@@ -33,7 +33,7 @@ internal sealed class StatusBarPresenter(
     /// <summary>
     /// Refreshes the status bar hints based on the current application state.
     /// When indexing is complete and no filter or DrillDown scan is running, also shows an item count
-    /// label at the right edge.
+    /// label at the right edge, except on the error view.
     /// </summary>
     internal void Refresh()
     {
@@ -146,7 +146,9 @@ internal sealed class StatusBarPresenter(
 
     private void AddItemCountLabel(StatusBar statusBar)
     {
-        if (state.RowIndexer is not { IsIndexingCompleted: true }
+        // The error view keeps the indexer, and a failed build counts as completed.
+        if (state.CurrentMode == ViewMode.PlaceholderView
+            || state.RowIndexer is not { IsIndexingCompleted: true }
             || isFilterScanRunning()
             || isDrillDownScanRunning())
         {
