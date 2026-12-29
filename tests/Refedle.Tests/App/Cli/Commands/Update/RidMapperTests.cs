@@ -16,10 +16,10 @@ public sealed class RidMapperTests
 
     public static TheoryData<string, Architecture, string> UnsupportedCombinations => new()
     {
-        { "OSX", Architecture.X64, "macOS on Intel (osx-x64) is not supported" },
-        { "WINDOWS", Architecture.X64, "Windows is not supported" },
-        { "LINUX", Architecture.X86, "Unsupported platform/architecture" },
-        { "FreeBSD", Architecture.Arm64, "Unsupported platform/architecture" },
+        { "OSX", Architecture.X64, "macOS on Intel (osx-x64) is not supported. Build from source: https://github.com/Yuta-K19418/Refedle" },
+        { "WINDOWS", Architecture.X64, "Windows is not supported by 'refedle update'. Download the archive from https://github.com/Yuta-K19418/Refedle/releases and replace the binary manually." },
+        { "LINUX", Architecture.X86, "Unsupported platform/architecture: LINUX X86." },
+        { "FreeBSD", Architecture.Arm64, "Unsupported platform/architecture: FreeBSD Arm64." },
     };
 
     [Theory]
@@ -39,7 +39,7 @@ public sealed class RidMapperTests
 
     [Theory]
     [MemberData(nameof(UnsupportedCombinations))]
-    public void Resolve_WithUnsupportedCombination_FailsWithExplanation(string platformName, Architecture architecture, string expectedMessageFragment)
+    public void Resolve_WithUnsupportedCombination_FailsWithExplanation(string platformName, Architecture architecture, string expectedMessage)
     {
         // Arrange
         OSPlatform platform = OSPlatform.Create(platformName);
@@ -49,6 +49,6 @@ public sealed class RidMapperTests
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        result.Error.Should().Contain(expectedMessageFragment);
+        result.Error.Should().Be(expectedMessage);
     }
 }
