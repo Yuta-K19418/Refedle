@@ -16,6 +16,7 @@ internal sealed class PlaceholderView : View
         Y = 1; // Below the file path bar
         Width = Dim.Fill();
         Height = Dim.Fill() - 1; // Above status bar
+        HotKeySpecifier = new Rune('\uffff'); // Error messages contain '_', which must not act as a hotkey marker.
 
         Add(
             new Label
