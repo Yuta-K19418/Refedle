@@ -67,6 +67,53 @@ public sealed class ArchiveBinaryReplacerTests
     }
 
     [Fact]
+    public async Task ReplaceAsync_WithEmptyBinaryEntry_PreservesTargetAndReturnsFailure()
+    {
+        // Arrange
+        using UpdateArchiveFixture fixture = UpdateArchiveFixture.WithBinaryEntry([]);
+        ArchiveBinaryReplacer replacer = new();
+
+        // Act
+        Result result = await replacer.ReplaceAsync(fixture.ArchivePath, fixture.TargetPath, CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be("The 'refedle' entry in the archive has no content.");
+        (await File.ReadAllBytesAsync(fixture.TargetPath)).Should().Equal(UpdateArchiveFixture.OriginalTargetBytes);
+        fixture.TargetDirectory.GetFiles("*.tmp").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ReplaceAsync_WithOtherEntryBeforeBinary_ExtractsBinaryEntry()
+    {
+        // Arrange
+        using UpdateArchiveFixture fixture = UpdateArchiveFixture.WithOtherEntryBeforeBinary(_newBinaryBytes);
+        ArchiveBinaryReplacer replacer = new();
+
+        // Act
+        Result result = await replacer.ReplaceAsync(fixture.ArchivePath, fixture.TargetPath, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        (await File.ReadAllBytesAsync(fixture.TargetPath)).Should().Equal(_newBinaryBytes);
+    }
+
+    [Fact]
+    public async Task ReplaceAsync_WithTwoBinaryEntries_ExtractsFirstEntry()
+    {
+        // Arrange
+        using UpdateArchiveFixture fixture = UpdateArchiveFixture.WithTwoBinaryEntries(_newBinaryBytes, "second refedle binary"u8.ToArray());
+        ArchiveBinaryReplacer replacer = new();
+
+        // Act
+        Result result = await replacer.ReplaceAsync(fixture.ArchivePath, fixture.TargetPath, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        (await File.ReadAllBytesAsync(fixture.TargetPath)).Should().Equal(_newBinaryBytes);
+    }
+
+    [Fact]
     public async Task ReplaceAsync_WhenTargetDirectoryDoesNotExist_ReturnsFailure()
     {
         // Arrange

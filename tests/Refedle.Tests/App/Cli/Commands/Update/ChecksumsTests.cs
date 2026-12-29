@@ -109,4 +109,32 @@ public sealed class ChecksumsTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(_hexA.ToUpperInvariant());
     }
+
+    [Fact]
+    public void FindHex_WithMalformedLineBeforeMatch_FailsWithInvalidLineMessage()
+    {
+        // Arrange
+        string content = $"broken line\n{_hexA}  refedle.tar.gz\n";
+
+        // Act
+        Result<string> result = Checksums.FindHex(content, "refedle.tar.gz");
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be("Invalid checksums line: 'broken line'");
+    }
+
+    [Fact]
+    public void FindHex_WithMalformedLineAfterMatch_ReturnsHex()
+    {
+        // Arrange
+        string content = $"{_hexA}  refedle.tar.gz\nbroken line\n";
+
+        // Act
+        Result<string> result = Checksums.FindHex(content, "refedle.tar.gz");
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(_hexA.ToUpperInvariant());
+    }
 }

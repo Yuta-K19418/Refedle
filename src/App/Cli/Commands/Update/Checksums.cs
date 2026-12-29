@@ -17,6 +17,22 @@ internal static partial class Checksums
     /// <returns>The lower-case hex digest on success, or a failure describing the problem.</returns>
     public static Result<string> FindHex(string content, string fileName)
     {
+        if (FindDecisiveLine(content, fileName) is not var (line, match))
+        {
+            return Results.Failure<string>($"No checksum entry for '{fileName}' in checksums.txt.");
+        }
+
+        if (!match.Success)
+        {
+            return Results.Failure<string>($"Invalid checksums line: '{line}'");
+        }
+
+        return Results.Success(match.Groups["hex"].Value.ToUpperInvariant());
+    }
+
+    // The first malformed or matching line decides the outcome; later lines are not checked.
+    private static (string line, Match match)? FindDecisiveLine(string content, string fileName)
+    {
         foreach (string rawLine in content.Split('\n'))
         {
             string line = rawLine.TrimEnd('\r');
@@ -26,18 +42,13 @@ internal static partial class Checksums
             }
 
             Match match = ChecksumLineRegex().Match(line);
-            if (!match.Success)
+            if (!match.Success || match.Groups["name"].Value == fileName)
             {
-                return Results.Failure<string>($"Invalid checksums line: '{line}'");
-            }
-
-            if (match.Groups["name"].Value == fileName)
-            {
-                return Results.Success(match.Groups["hex"].Value.ToUpperInvariant());
+                return (line, match);
             }
         }
 
-        return Results.Failure<string>($"No checksum entry for '{fileName}' in checksums.txt.");
+        return null;
     }
 
     [GeneratedRegex(

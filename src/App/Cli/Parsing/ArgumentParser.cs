@@ -61,34 +61,21 @@ internal static partial class ArgumentParser
             return Results.Failure<int>($"Invalid flag: '{args[i]}'");
         }
 
-        if (args[i].Equals(InputFlag, StringComparison.Ordinal))
+        return args[i] switch
         {
-            return ConsumeValueFlag(args, i, InputFlag, value => result.InputFile = value);
-        }
+            InputFlag => ConsumeValueFlag(args, i, InputFlag, value => result.InputFile = value),
+            RecipeFlag => ConsumeValueFlag(args, i, RecipeFlag, value => result.RecipeFile = value),
+            OutputFlag => ConsumeValueFlag(args, i, OutputFlag, value => result.OutputFile = value),
+            DryRunFlag => ConsumeSwitchFlag(i, () => result.IsDryRun = true),
+            StrictFlag => ConsumeSwitchFlag(i, () => result.IsStrict = true),
+            _ => Results.Failure<int>($"Unknown flag: {args[i]}"),
+        };
+    }
 
-        if (args[i].Equals(RecipeFlag, StringComparison.Ordinal))
-        {
-            return ConsumeValueFlag(args, i, RecipeFlag, value => result.RecipeFile = value);
-        }
-
-        if (args[i].Equals(OutputFlag, StringComparison.Ordinal))
-        {
-            return ConsumeValueFlag(args, i, OutputFlag, value => result.OutputFile = value);
-        }
-
-        if (args[i].Equals(DryRunFlag, StringComparison.Ordinal))
-        {
-            result.IsDryRun = true;
-            return Results.Success(i + 1);
-        }
-
-        if (args[i].Equals(StrictFlag, StringComparison.Ordinal))
-        {
-            result.IsStrict = true;
-            return Results.Success(i + 1);
-        }
-
-        return Results.Failure<int>($"Unknown flag: {args[i]}");
+    private static Result<int> ConsumeSwitchFlag(int i, Action assign)
+    {
+        assign();
+        return Results.Success(i + 1);
     }
 
     private static Result<int> ConsumeValueFlag(IReadOnlyList<string> args, int i, string flag, Action<string> assign)

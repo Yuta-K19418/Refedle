@@ -264,15 +264,16 @@ internal sealed class RecipeCommandHandler
 
     private Result<JsonObjectEntry> FindRootEntry(string key)
     {
-        foreach (JsonObjectEntry entry in _state.JsonObjectEntries ?? [])
+        JsonObjectEntry? found = _state.JsonObjectEntries?
+            .Where(entry => entry.Key == key)
+            .Cast<JsonObjectEntry?>()
+            .FirstOrDefault();
+        if (found is not { } rootEntry)
         {
-            if (entry.Key == key)
-            {
-                return Results.Success(entry);
-            }
+            return Results.Failure<JsonObjectEntry>(
+                $"DrillDown path key \"{key}\" was not found in this file's top-level entries.");
         }
 
-        return Results.Failure<JsonObjectEntry>(
-            $"DrillDown path key \"{key}\" was not found in this file's top-level entries.");
+        return Results.Success(rootEntry);
     }
 }

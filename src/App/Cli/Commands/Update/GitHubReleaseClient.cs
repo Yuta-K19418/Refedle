@@ -36,14 +36,14 @@ internal sealed partial class GitHubReleaseClient : IReleaseClient, IDisposable
     public static bool TryExtractTag(string location, out string tag)
     {
         Match match = TagRegex().Match(location);
-        if (match.Success)
+        if (!match.Success)
         {
-            tag = match.Groups["tag"].Value;
-            return true;
+            tag = string.Empty;
+            return false;
         }
 
-        tag = string.Empty;
-        return false;
+        tag = match.Groups["tag"].Value;
+        return true;
     }
 
     /// <inheritdoc/>
@@ -53,16 +53,16 @@ internal sealed partial class GitHubReleaseClient : IReleaseClient, IDisposable
             .ConfigureAwait(false);
 
         string? location = response.Headers.Location?.ToString();
-        if ((int)response.StatusCode is >= 300 and < 400
-            && location is not null
-            && TryExtractTag(location, out string tag))
+        if ((int)response.StatusCode is not (>= 300 and < 400)
+            || location is null
+            || !TryExtractTag(location, out string tag))
         {
-            return Results.Success(tag);
+            string message = string.Create(
+                CultureInfo.InvariantCulture, $"Could not resolve the latest release tag (status: {(int)response.StatusCode}).");
+            return Results.Failure<string>(message);
         }
 
-        string message = string.Create(
-            CultureInfo.InvariantCulture, $"Could not resolve the latest release tag (status: {(int)response.StatusCode}).");
-        return Results.Failure<string>(message);
+        return Results.Success(tag);
     }
 
     /// <inheritdoc/>
