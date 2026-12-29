@@ -14,7 +14,7 @@ internal static partial class Checksums
     /// </summary>
     /// <param name="content">The full <c>checksums.txt</c> content.</param>
     /// <param name="fileName">The archive file name to look up.</param>
-    /// <returns>The lower-case hex digest on success, or a failure describing the problem.</returns>
+    /// <returns>The upper-case hex digest on success, or a failure describing the problem.</returns>
     public static Result<string> FindHex(string content, string fileName)
     {
         if (FindDecisiveLine(content, fileName) is not var (line, match))
