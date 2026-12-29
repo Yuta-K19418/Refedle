@@ -184,6 +184,46 @@ public sealed partial class LazyTransformerTests
         transformer.TotalRows.Should().Be(2);
     }
 
+    [Fact]
+    public void Create_WithFilterOnUnknownColumn_DoesNotCreateFilterRowIndexer()
+    {
+        // Arrange
+        StringRowsFakeTableSource source = new([["Alice"]], ["Name"]);
+        TableSchema schema = MakeCsvSchema(("Name", ColumnType.Text));
+        IReadOnlyList<IMorphAction> actions =
+            [FilterAction.Create("late", FilterOperator.Equals, ComparisonType.Text, "v").Value];
+
+        // Act
+        using LazyTransformer transformer = MakeFilteredTransformer(source, schema, actions, []);
+
+        // Assert
+        transformer.FilterRowIndexer.Should().BeNull();
+        transformer.TotalRows.Should().Be(1);
+    }
+
+    [Fact]
+    public void CreateForJsonLines_WithFilterOnUnknownColumn_PassesSchemaAndUnknownNamesToFactory()
+    {
+        // Arrange
+        StringRowsFakeTableSource source = new([["Alice"]], ["Name"]);
+        TableSchema schema = MakeCsvSchema(("Name", ColumnType.Text));
+        IReadOnlyList<IMorphAction> actions =
+            [FilterAction.Create("late", FilterOperator.Equals, ComparisonType.Text, "v").Value];
+        List<string> columnNames = [];
+
+        // Act
+        using LazyTransformer transformer = LazyTransformer.CreateForJsonLines(source, schema, actions, (_, names) =>
+        {
+            columnNames.AddRange(names);
+            return new SyncFilterRowIndexer([]);
+        });
+
+        // Assert
+        columnNames.Should().Equal("Name", "late");
+        transformer.ColumnNames.Should().ContainSingle();
+        transformer.TotalRows.Should().Be(0);
+    }
+
     // -------------------------------------------------------------------------
     // Filter — numeric operators
     // -------------------------------------------------------------------------
