@@ -259,7 +259,7 @@ public sealed class AppKeyHandlerTests
             KeyPath: [],
             ActionStack: [new RenameColumnAction { OldName = "x", NewName = "y" }]);
         state.EnterFocusedTable(drillDown);
-        state.EnterPlaceholderMode();
+        state.EnterErrorView();
         using Window window = new();
         ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);

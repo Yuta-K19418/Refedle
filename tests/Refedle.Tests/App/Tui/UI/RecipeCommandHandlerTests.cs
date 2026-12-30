@@ -81,7 +81,7 @@ public sealed partial class RecipeCommandHandlerTests
             KeyPath: [new KeyPathSegment("stale", KeyPathSegmentKind.Key)],
             ActionStack: [new RenameColumnAction { OldName = "stale", NewName = "stale_renamed" }]);
         state.EnterFocusedTable(drillDown);
-        state.EnterPlaceholderMode();
+        state.EnterErrorView();
         state.AddMorphAction(baseAction);
         using Window window = new();
         ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);

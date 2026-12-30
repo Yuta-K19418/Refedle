@@ -133,7 +133,7 @@ public sealed partial class AppStateTests
     {
         // Arrange
         using AppState state = CreateStateWithDrillDown(new RenameColumnAction { OldName = "x", NewName = "y" });
-        state.EnterPlaceholderMode();
+        state.EnterErrorView();
 
         // Act
         bool found = state.TryGetDrillDown(out DrillDownState? drillDown);
@@ -195,7 +195,7 @@ public sealed partial class AppStateTests
     {
         // Arrange
         using AppState state = CreateStateWithDrillDown(new RenameColumnAction { OldName = "x", NewName = "y" });
-        state.EnterPlaceholderMode();
+        state.EnterErrorView();
 
         // Act
         state.AddDrillDownAction(new DeleteColumnAction { ColumnName = "c" });
@@ -258,7 +258,7 @@ public sealed partial class AppStateTests
     {
         // Arrange
         using AppState state = CreateStateWithDrillDown(new RenameColumnAction { OldName = "x", NewName = "y" });
-        state.EnterPlaceholderMode();
+        state.EnterErrorView();
 
         // Act
         state.ClearDrillDownActions();
@@ -326,7 +326,7 @@ public sealed partial class AppStateTests
         // Arrange
         using AppState state = CreateStateWithDrillDown(new RenameColumnAction { OldName = "x", NewName = "y" });
         state.AddDrillDownAction(new DeleteColumnAction { ColumnName = "c" });
-        state.EnterPlaceholderMode();
+        state.EnterErrorView();
 
         // Act
         state.MarkDrillDownSaved();

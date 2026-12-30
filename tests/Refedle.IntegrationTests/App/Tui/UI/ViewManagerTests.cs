@@ -520,7 +520,7 @@ public sealed partial class ViewManagerTests : IDisposable
         csvView.Table.Should().NotBeNull();
         _ = csvView.Table[0, 0];
         Action callback = fixture.Queued.Skip(queuedBeforeRead).ToList().Should().ContainSingle().Subject;
-        fixture.State.EnterPlaceholderMode();
+        fixture.State.EnterErrorView();
 
         // Act
         callback();
@@ -1999,7 +1999,7 @@ public sealed partial class ViewManagerTests : IDisposable
         using AppState state = new();
         state.StartNewFile(filePath);
         state.EnterFocusedTable(drillDown);
-        state.EnterPlaceholderMode();
+        state.EnterErrorView();
         using Window window = new();
         ModeController modeController = new(state, action => action(), TestUiDispatch.Inline, TestSchemaScannerFactories.JsonLines);
         using ViewManager viewManager = new(window, state, modeController, new FilterIndexingRunner(), action => action(), TestUiDispatch.Inline);

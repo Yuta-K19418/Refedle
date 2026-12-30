@@ -153,7 +153,7 @@ using System.Diagnostics.CodeAnalysis;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.DrillDownScanManager.RunAsync(System.Func{System.Threading.CancellationToken,System.Threading.Tasks.ValueTask{Refedle.Engine.Result{Refedle.App.Tui.DrillDownState}}},System.Action{Refedle.Engine.Result{Refedle.App.Tui.DrillDownState}},System.Threading.CancellationToken)~System.Threading.Tasks.ValueTask",
+    Target = "~M:Refedle.App.Tui.UI.DrillDownScanManager.RunAsync(System.Func{System.Threading.CancellationToken,System.Threading.Tasks.ValueTask{Refedle.Engine.Result{Refedle.App.Tui.DrillDownState}}},System.Action{Refedle.Engine.Result{Refedle.App.Tui.DrillDownState}},System.Func{System.Boolean},System.Threading.CancellationToken)~System.Threading.Tasks.ValueTask",
     Justification = "The session must stay cancellable until the UI thread handles its start or end, and disposes it there.")]
 [assembly: SuppressMessage(
     "Design",
@@ -165,7 +165,7 @@ using System.Diagnostics.CodeAnalysis;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Scope = "member",
-    Target = "~M:Refedle.App.Tui.UI.DrillDownScanManager.Begin(Refedle.App.Tui.UI.DrillDownScanSession,System.Int32)",
+    Target = "~M:Refedle.App.Tui.UI.DrillDownScanManager.Begin(Refedle.App.Tui.UI.DrillDownScanSession,System.Func{System.Boolean})",
     Justification = "The loading view is owned by the container via the swap-view delegate.")]
 
 [assembly: SuppressMessage(

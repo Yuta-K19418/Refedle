@@ -240,7 +240,7 @@ public sealed partial class MainWindowTests
             KeyPath: [],
             ActionStack: [new RenameColumnAction { OldName = "x", NewName = "y" }]);
         state.EnterFocusedTable(drillDown);
-        state.EnterPlaceholderMode();
+        state.EnterErrorView();
         using MainWindow mainWindow = new(app, state);
         // No dialog auto-dismiss wired: if the wrong stack were consulted, this would hang.
         app.StopAfterFirstIteration = true;

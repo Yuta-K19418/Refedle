@@ -485,7 +485,7 @@ public sealed class ModeControllerTests : IDisposable
         await File.WriteAllTextAsync(laterPath, "{\"user\":{\"name\":\"Bob\"}}\n{\"user\":{\"name\":\"Carol\"}}");
         using AppState state = new();
         state.StartNewFile(initialPath);
-        state.EnterPlaceholderMode();
+        state.EnterErrorView();
         TaskCompletionSource<Action> callbackHandoff = new(TaskCreationOptions.RunContinuationsAsynchronously);
         ModeController controller = new(
             state, action => action(), TestUiDispatch.Through(callbackHandoff.SetResult), TestSchemaScannerFactories.JsonLines);
@@ -747,7 +747,7 @@ public sealed class ModeControllerTests : IDisposable
         Action enter = mode switch
         {
             ViewMode.JsonLinesTable => state.EnterJsonLinesTable,
-            ViewMode.PlaceholderView => state.EnterPlaceholderMode,
+            ViewMode.PlaceholderView => state.EnterErrorView,
             ViewMode.FocusedTable => () => state.EnterFocusedTable(new DrillDownState(
                 [], CreateJsonLinesIdSchema(), ViewMode.JsonLinesTree, KeyPath: [], ActionStack: [])),
             _ => throw new UnreachableException(),

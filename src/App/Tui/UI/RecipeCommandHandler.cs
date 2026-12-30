@@ -134,10 +134,27 @@ internal sealed class RecipeCommandHandler
     /// <summary>
     /// Loads a recipe and applies it to the file session it was requested for. When another file
     /// has been opened, the recipe and any error from loading it are discarded without notice.
+    /// Must be called on the UI thread.
     /// </summary>
     /// <param name="path">The recipe file to load.</param>
     /// <param name="fileSessionToken">The token of the file session the recipe is meant for.</param>
-    internal async ValueTask LoadFromPathAsync(string path, CancellationToken fileSessionToken)
+    internal ValueTask LoadFromPathAsync(string path, CancellationToken fileSessionToken) =>
+        LoadFromPathAsync(path, _state.ShownErrorCount, fileSessionToken);
+
+    /// <summary>
+    /// Same as <see cref="LoadFromPathAsync(string, CancellationToken)"/> for a recipe requested earlier.
+    /// Once an error has been shown since the request, neither the recipe's DrillDown nor any error
+    /// from loading the recipe replaces it. A recipe without a DrillDown path is still applied.
+    /// </summary>
+    /// <param name="path">The recipe file to load.</param>
+    /// <param name="shownErrorCountAtRequest">
+    /// <see cref="AppState.ShownErrorCount"/> read when the recipe was requested.
+    /// </param>
+    /// <param name="fileSessionToken">The token of the file session the recipe is meant for.</param>
+    internal async ValueTask LoadFromPathAsync(
+        string path,
+        int shownErrorCountAtRequest,
+        CancellationToken fileSessionToken)
     {
         if (fileSessionToken.IsCancellationRequested)
         {
@@ -155,7 +172,8 @@ internal sealed class RecipeCommandHandler
 
         if (result.IsFailure)
         {
-            InvokeForFileSession(() => _viewManager.ShowError(result.Error), fileSessionToken);
+            InvokeUnlessKeepingErrorView(
+                () => _viewManager.ShowError(result.Error), shownErrorCountAtRequest, fileSessionToken);
             return;
         }
 
@@ -174,7 +192,8 @@ internal sealed class RecipeCommandHandler
             return;
         }
 
-        await LoadDrillDownRecipeAsync(recipe, keyPath, currentFilePath, fileSessionToken).ConfigureAwait(false);
+        await LoadDrillDownRecipeAsync(recipe, keyPath, currentFilePath, shownErrorCountAtRequest, fileSessionToken)
+            .ConfigureAwait(false);
     }
 
     // Checked inside the queued callback: a file can be opened after queuing and before it runs.
@@ -189,6 +208,23 @@ internal sealed class RecipeCommandHandler
             apply();
         });
 
+    // Checked inside the queued callback: an error can be shown after queuing and before it runs.
+    private void InvokeUnlessKeepingErrorView(
+        Action apply,
+        int shownErrorCountAtRequest,
+        CancellationToken fileSessionToken) =>
+        InvokeForFileSession(
+            () =>
+            {
+                if (_state.ShouldKeepErrorView(shownErrorCountAtRequest))
+                {
+                    return;
+                }
+
+                apply();
+            },
+            fileSessionToken);
+
     /// <summary>
     /// Replays a recipe's recorded DrillDown location: Full Aggregation DrillDown (JSON Lines/Array)
     /// re-scans the whole file by KeyPath; Single DrillDown (JSON Object) resolves the recorded path
@@ -201,27 +237,33 @@ internal sealed class RecipeCommandHandler
         Recipe recipe,
         IReadOnlyList<KeyPathSegment> keyPath,
         string currentFilePath,
+        int shownErrorCountAtRequest,
         CancellationToken fileSessionToken)
     {
         Result<DataFormat> formatResult = FormatDetector.DetectInputFile(currentFilePath);
         if (formatResult.IsFailure)
         {
-            InvokeForFileSession(() => _viewManager.ShowError(formatResult.Error), fileSessionToken);
+            InvokeUnlessKeepingErrorView(
+                () => _viewManager.ShowError(formatResult.Error), shownErrorCountAtRequest, fileSessionToken);
             return;
         }
 
         DataFormat format = formatResult.Value;
         if (format == DataFormat.JsonObject)
         {
-            InvokeForFileSession(() => LoadSingleDrillDownRecipe(recipe, format, keyPath), fileSessionToken);
+            InvokeUnlessKeepingErrorView(
+                () => LoadSingleDrillDownRecipe(recipe, format, keyPath),
+                shownErrorCountAtRequest,
+                fileSessionToken);
             return;
         }
 
         if (format is not (DataFormat.JsonLines or DataFormat.JsonArray))
         {
-            InvokeForFileSession(
+            InvokeUnlessKeepingErrorView(
                 () => _viewManager.ShowError(
                     $"This recipe's DrillDown path cannot be replayed against a {format} file."),
+                shownErrorCountAtRequest,
                 fileSessionToken);
             return;
         }
@@ -232,7 +274,8 @@ internal sealed class RecipeCommandHandler
         }
 
         FullAggregationDrillDownRequest request = new(format, keyPath, recipe.Actions);
-        await _viewManager.FullAggregationDrillDownAsync(request, fileSessionToken).ConfigureAwait(false);
+        await _viewManager.FullAggregationDrillDownAsync(request, shownErrorCountAtRequest, fileSessionToken)
+            .ConfigureAwait(false);
     }
 
     private void LoadSingleDrillDownRecipe(Recipe recipe, DataFormat format, IReadOnlyList<KeyPathSegment> keyPath)

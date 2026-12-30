@@ -209,6 +209,7 @@ public sealed class DrillDownScanManagerTests
                 return await scan.Task;
             },
             harness.AppliedResults.Add,
+            () => false,
             CancellationToken.None).AsTask();
 
         // Act
@@ -362,6 +363,26 @@ public sealed class DrillDownScanManagerTests
         harness.ScanTokens.Should().BeEmpty();
         harness.SwappedViews.Should().BeEmpty();
         harness.Manager.IsScanRunning.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenErrorViewMustBeKeptBeforeLoadingViewIsShown_ChangesNothing()
+    {
+        // Arrange — the error view is shown while the loading view is still queued
+        using Harness harness = new();
+        (Task run, _) = harness.StartQueued(new TaskCompletionSource<Result<DrillDownState>>());
+        harness.ShouldKeepErrorView = true;
+
+        // Act
+        harness.RunNext();
+        await run;
+
+        // Assert
+        harness.ScanTokens.Should().BeEmpty();
+        harness.SwappedViews.Should().BeEmpty();
+        harness.RunningAtEachHintRefresh.Should().BeEmpty();
+        harness.Manager.IsScanRunning.Should().BeFalse();
+        harness.QueuedCount.Should().Be(0);
     }
 
     [Fact]
@@ -694,6 +715,8 @@ public sealed class DrillDownScanManagerTests
 
         public bool RunsInline { get; set; }
 
+        public bool ShouldKeepErrorView { get; set; }
+
         // When true, the awaited dispatch neither runs nor queues; only CancelAwaitedDispatch ends it.
         public bool HoldsAwaitedDispatch { get; init; }
 
@@ -742,6 +765,7 @@ public sealed class DrillDownScanManagerTests
                     Events.Add("applied");
                     AppliedResults.Add(result);
                 },
+                () => ShouldKeepErrorView,
                 _fileSessions[^1].Token).AsTask();
             return (run, started.Task);
         }

@@ -88,28 +88,29 @@ public sealed partial class AppStateTests
     }
 
     [Fact]
-    public void EnterPlaceholderMode_FromOtherMode_ChangesOnlyTheMode()
+    public void EnterErrorView_FromOtherMode_ChangesOnlyTheModeAndShownErrorCount()
     {
         // Arrange
         using AppState state = CreatePopulatedTreeState();
         (string, IReadOnlyList<KeyPathSegment>, TableSchema?, IRowIndexer?, CancellationTokenSource, Action<TableSchema>?, IReadOnlyList<IMorphAction>, bool, IReadOnlyList<JsonObjectEntry>?) before = CaptureExceptMode(state);
 
         // Act
-        state.EnterPlaceholderMode();
+        state.EnterErrorView();
 
         // Assert
         state.CurrentMode.Should().Be(ViewMode.PlaceholderView);
+        state.ShownErrorCount.Should().Be(1);
         CaptureExceptMode(state).Should().Be(before);
     }
 
     [Fact]
-    public void EnterPlaceholderMode_WithDrillDownSession_EndsTheSession()
+    public void EnterErrorView_WithDrillDownSession_EndsTheSession()
     {
         // Arrange
         using AppState state = CreatePopulatedState();
 
         // Act
-        state.EnterPlaceholderMode();
+        state.EnterErrorView();
 
         // Assert
         state.TryGetDrillDown(out _).Should().BeFalse();

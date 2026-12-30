@@ -132,7 +132,7 @@ public sealed partial class MainWindowTests
                 ActionStack: [new RenameColumnAction { OldName = "x", NewName = "y" }],
                 HasUnsavedChanges: false);
             state.EnterFocusedTable(drillDown);
-            state.EnterPlaceholderMode();
+            state.EnterErrorView();
             MainWindow mainWindow = new(app, state);
             // Record whether a modal (the confirmation) is on top, then dismiss it with Enter (= "Yes").
             // Without the dirty check no modal is ever opened.
@@ -211,7 +211,7 @@ public sealed partial class MainWindowTests
                 KeyPath: [],
                 ActionStack: [new RenameColumnAction { OldName = "drill", NewName = "renamed_drill" }]);
             state.EnterFocusedTable(drillDown);
-            state.EnterPlaceholderMode();
+            state.EnterErrorView();
             state.AddMorphAction(new RenameColumnAction { OldName = "base", NewName = "renamed_base" });
             MainWindow mainWindow = new(app, state);
             // MessageBox.Query defaults focus to the last button ("No"); move focus to "Yes" (Left)
