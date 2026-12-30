@@ -13,7 +13,10 @@ namespace Refedle.App.Tui.UI.Views;
 /// <see cref="TableSchema"/> and produces the output column names, raw names, types,
 /// source index mapping, fill values, timestamp format strings, cast markers, and
 /// resolved <see cref="FilterSpec"/>s.
-/// Actions targeting a non-existent column name are silently skipped.
+/// Actions targeting a non-existent column name are silently skipped, except filters: a filter
+/// whose column does not exist at that point in the stack is reported, so that no row is shown.
+/// When <c>keepUnknownFilterColumns</c> is set, a name not in the schema counts as existing until
+/// an action renames or deletes it.
 /// </summary>
 internal static class TransformedSchemaBuilder
 {
@@ -29,8 +32,14 @@ internal static class TransformedSchemaBuilder
         IReadOnlyList<string?> fillValues,
         IReadOnlyList<string?> formatStrings,
         IReadOnlyList<bool> castMarkers,
-        IReadOnlyList<FilterSpec> filterSpecs
-    ) Build(TableSchema originalSchema, IReadOnlyList<IMorphAction> actions)
+        IReadOnlyList<FilterSpec> filterSpecs,
+        IReadOnlyList<string> unknownFilterColumns,
+        bool hasAbsentColumnFilter
+    ) Build(
+        TableSchema originalSchema,
+        IReadOnlyList<IMorphAction> actions,
+        bool keepUnknownFilterColumns = false,
+        string? pseudoColumnName = null)
     {
         List<WorkingColumn> working = [.. originalSchema
             .Columns.Select(static c => new WorkingColumn(
@@ -41,10 +50,20 @@ internal static class TransformedSchemaBuilder
 
         Dictionary<string, int> nameToIndex = working.Select(static (w, i) => (w.Name, i)).ToDictionary(static t => t.Name, static t => t.i, StringComparer.Ordinal);
         List<FilterSpec> filterSpecs = [];
+        FilterColumnBindings? bindings = keepUnknownFilterColumns ? new(originalSchema) : null;
+        bool hasAbsentColumnFilter = false;
 
         foreach (IMorphAction action in actions)
         {
-            ApplyAction(action, working, nameToIndex, filterSpecs);
+            if (action is FilterAction filter)
+            {
+                // A filter on the caller's pseudo column is skipped rather than counted as absent.
+                bool isResolved = TryAddFilterSpec(filter, working, nameToIndex, filterSpecs, bindings);
+                hasAbsentColumnFilter |= !isResolved && !string.Equals(filter.ColumnName, pseudoColumnName, StringComparison.Ordinal);
+                continue;
+            }
+
+            ApplyAction(action, working, nameToIndex, bindings);
         }
 
         // Pre-size to avoid reallocation; collection expressions do not support capacity hints.
@@ -64,7 +83,9 @@ internal static class TransformedSchemaBuilder
             remaining.ConvertAll(static workingColumn => workingColumn.FillValue),
             remaining.ConvertAll(static workingColumn => workingColumn.FormatString),
             remaining.ConvertAll(static workingColumn => workingColumn.WasCast),
-            filterSpecs
+            filterSpecs,
+            bindings?.UnknownColumns ?? [],
+            hasAbsentColumnFilter
         );
     }
 
@@ -72,21 +93,20 @@ internal static class TransformedSchemaBuilder
         IMorphAction action,
         List<WorkingColumn> working,
         Dictionary<string, int> nameToIndex,
-        List<FilterSpec> filterSpecs)
+        FilterColumnBindings? bindings)
     {
         switch (action)
         {
             case RenameColumnAction rename:
                 ApplyRename(rename, working, nameToIndex);
+                bindings?.Rename(rename.OldName, rename.NewName);
                 break;
             case DeleteColumnAction delete:
                 nameToIndex.Remove(delete.ColumnName);
+                bindings?.Remove(delete.ColumnName);
                 break;
             case CastColumnAction cast:
                 ApplyCast(cast, working, nameToIndex);
-                break;
-            case FilterAction filter:
-                ApplyFilter(filter, working, nameToIndex, filterSpecs);
                 break;
             case FillColumnAction fill:
                 ApplyFill(fill, working, nameToIndex);
@@ -130,28 +150,37 @@ internal static class TransformedSchemaBuilder
         working[castIdx] = col with { Type = cast.TargetType, WasCast = true, FormatString = formatString };
     }
 
-    private static void ApplyFilter(
+    // Returns false when the filter's column does not exist at this point in the stack.
+    private static bool TryAddFilterSpec(
         FilterAction filter,
         List<WorkingColumn> working,
         Dictionary<string, int> nameToIndex,
-        List<FilterSpec> filterSpecs)
+        List<FilterSpec> filterSpecs,
+        FilterColumnBindings? bindings)
     {
         // Row-level filter: does not modify column schema.
         // Resolve column name to source index and record FilterSpec.
-        if (!nameToIndex.TryGetValue(filter.ColumnName, out int filterIdx))
+        int? sourceIndex = bindings is not null
+            ? bindings.ResolveSourceIndex(filter.ColumnName)
+            : FindSchemaSourceIndex(filter.ColumnName, working, nameToIndex);
+        if (sourceIndex is not { } sourceColumnIndex)
         {
-            return;
+            return false;
         }
 
         filterSpecs.Add(
             new FilterSpec(
-                SourceColumnIndex: working[filterIdx].SourceIndex,
+                SourceColumnIndex: sourceColumnIndex,
                 ComparisonType: filter.ComparisonType,
                 Operator: filter.Operator,
                 Value: filter.Value
             )
         );
+        return true;
     }
+
+    private static int? FindSchemaSourceIndex(string name, List<WorkingColumn> working, Dictionary<string, int> nameToIndex) =>
+        nameToIndex.TryGetValue(name, out int idx) ? working[idx].SourceIndex : null;
 
     private static void ApplyFill(FillColumnAction fill, List<WorkingColumn> working, Dictionary<string, int> nameToIndex)
     {

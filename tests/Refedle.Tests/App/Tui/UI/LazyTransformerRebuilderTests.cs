@@ -1,7 +1,9 @@
+using System.Text;
 using AwesomeAssertions;
 using Refedle.App.Tui;
 using Refedle.App.Tui.UI;
 using Refedle.App.Tui.UI.Views;
+using Refedle.Engine.Filtering;
 using Refedle.Engine.IO.JsonLines;
 using Refedle.Engine.Models;
 using Refedle.Engine.Models.Actions;
@@ -132,26 +134,52 @@ public sealed class LazyTransformerRebuilderTests
         fixture.View.Table.Should().BeSameAs(unpaged);
     }
 
+    [Fact]
+    public async Task Rebuild_WithFilterOnColumnAbsentFromSchema_KeepsFilteredRowsAndSelection()
+    {
+        // Arrange — no schema ever has "late", so only the existing indexer can keep the filter
+        // Only the second row has "late".
+        using Fixture fixture = new("{\"col1\": \"a\"}\n{\"col1\": \"x\", \"late\": \"v\"}\n", totalRows: 2, "col1", "col2");
+        await fixture.ApplyFilterAsync(
+            FilterAction.Create("late", FilterOperator.Equals, ComparisonType.Text, "v").Value, "col1", "col2");
+        fixture.View.SetSelection(1, 0, false);
+
+        // Act
+        fixture.Rebuild("col1", "col2", "col3");
+
+        // Assert
+        fixture.View.Table.Should().NotBeNull().And.Subject.As<ITableSource>().Rows.Should().Be(1);
+        fixture.Selection.SelectedCell.Should().Be(new System.Drawing.Point(1, 0));
+    }
+
     private sealed class Fixture : IDisposable
     {
         private readonly IApplication _app = TestAppFactory.Create();
         private readonly TempFile _file = TempFile.ReservePath(".jsonl");
         private readonly AppState _state = new();
         private readonly LazyTransformerRebuilder _rebuilder;
+        private readonly CompletedStubRowIndexer _indexer;
         private readonly RowByteCache _cache;
         private readonly JsonLinesTableSource _source;
-        private readonly LazyTransformer _lazy;
+        private LazyTransformer _lazy;
 
 #pragma warning disable CA2000 // The paged source is owned by the view and disposed with it
         public Fixture(long totalRows, params string[] columns)
+            : this("{\"col1\": \"a\", \"col2\": \"b\"}\n{\"col1\": \"x\", \"col2\": \"y\"}\n", totalRows, columns)
+        {
+        }
+
+        // The file is written only here: Windows rejects a rewrite once the cache has mapped it.
+        public Fixture(string rows, long totalRows, params string[] columns)
         {
             // xUnit does not dispose a fixture whose constructor throws, so release what exists here.
             try
             {
-                File.WriteAllText(_file.Path, "{\"col1\": \"a\", \"col2\": \"b\"}\n{\"col1\": \"x\", \"col2\": \"y\"}\n");
+                File.WriteAllText(_file.Path, rows);
                 _state.SetActionStack(RenameActions);
                 TableSchema schema = CreateSchema(columns);
-                _cache = new RowByteCache(new CompletedStubRowIndexer(_file.Path, totalRows));
+                _indexer = new CompletedStubRowIndexer(_file.Path, totalRows);
+                _cache = new RowByteCache(_indexer);
                 _source = new JsonLinesTableSource(_cache, schema);
                 _lazy = LazyTransformer.Create(_source, schema, RenameActions);
                 TableStyle style = new() { AlwaysShowHeaders = true };
@@ -180,6 +208,18 @@ public sealed class LazyTransformerRebuilderTests
         public JsonLinesTableView View { get; }
         public View? CurrentView { get; set; }
         public TableSelection Selection => View.Value.Should().BeOfType<TableSelection>().Subject;
+
+        public async Task ApplyFilterAsync(FilterAction filter, params string[] columns)
+        {
+            _state.SetActionStack([filter]);
+            _lazy = LazyTransformer.CreateForJsonLines(_source, CreateSchema(columns), [filter], (specs, names) =>
+                new FilterRowIndexer(_indexer, _file.Path, [.. names.Select(Encoding.UTF8.GetBytes)], specs));
+            await _lazy.FilterRowIndexer.Should().NotBeNull().And.Subject.As<IFilterRowIndexer>()
+                .BuildIndexAsync(CancellationToken.None);
+#pragma warning disable CA2000 // The paged source is owned by the view and disposed with it
+            View.Table = new PagedTableSource(new ColumnWidthStabilizingTableSource(_lazy, View.Style));
+#pragma warning restore CA2000
+        }
 
         public void Rebuild(params string[] columns)
         {

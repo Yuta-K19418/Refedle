@@ -1,6 +1,5 @@
 using System.Drawing;
 using Refedle.App.Tui.UI.Views;
-using Refedle.Engine.Filtering;
 using Refedle.Engine.Models;
 using Terminal.Gui.ViewBase;
 
@@ -39,9 +38,10 @@ internal sealed class LazyTransformerRebuilder(AppState state, Func<View?> getCu
         int rowOffset = view.RowOffset;
         int columnOffset = view.ColumnOffset;
 
-        Func<IReadOnlyList<FilterSpec>, IFilterRowIndexer>? reuseFilterIndexer =
-            current.FilterRowIndexer is { } filterIndexer ? _ => filterIndexer : null;
-        IExtendedTableSource rebuilt = LazyTransformer.Create(source, refined, state.ActionStack, reuseFilterIndexer);
+        // Built the JSON Lines way, so a filter on a column found nowhere keeps its indexer.
+        IExtendedTableSource rebuilt = current.FilterRowIndexer is { } filterIndexer
+            ? LazyTransformer.CreateForJsonLines(source, refined, state.ActionStack, (_, _) => filterIndexer)
+            : LazyTransformer.Create(source, refined, state.ActionStack);
         view.Table = new PagedTableSource(new ColumnWidthStabilizingTableSource(rebuilt, view.Style));
         PagedTableSource newPaged = (PagedTableSource)view.Table;
         newPaged.CurrentPageNumber = pageNumber;

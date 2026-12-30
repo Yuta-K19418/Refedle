@@ -157,8 +157,30 @@ public sealed partial class LazyTransformerTests
         transformer[0, 0].Should().Be("Alice");
     }
 
-    [Fact]
-    public void Filter_TargetingDeletedColumn_SilentlySkipped()
+    public static TheoryData<IMorphAction[]> ActionsFilteringAbsentColumn => new()
+    {
+        new IMorphAction[] { CreateTextFilter("ghost", FilterOperator.Equals, "Alice") },
+        new IMorphAction[] { CreateTextFilter("ghost", FilterOperator.NotEquals, "Alice") },
+        new IMorphAction[]
+        {
+            new RenameColumnAction { OldName = "Name", NewName = "FullName" },
+            CreateTextFilter("Name", FilterOperator.Equals, "Alice"),
+        },
+        new IMorphAction[]
+        {
+            new DeleteColumnAction { ColumnName = "Status" },
+            CreateTextFilter("Status", FilterOperator.Equals, "active"),
+        },
+        new IMorphAction[]
+        {
+            CreateTextFilter("Name", FilterOperator.Equals, "Alice"),
+            CreateTextFilter("ghost", FilterOperator.Equals, "Alice"),
+        },
+    };
+
+    [Theory]
+    [MemberData(nameof(ActionsFilteringAbsentColumn))]
+    public void Create_WithFilterOnAbsentColumn_ExposesNoRows(IMorphAction[] actions)
     {
         // Arrange
         StringRowsFakeTableSource source = new(
@@ -169,19 +191,68 @@ public sealed partial class LazyTransformerTests
             ["Name", "Status"]
         );
         TableSchema schema = MakeCsvSchema(("Name", ColumnType.Text), ("Status", ColumnType.Text));
+
+        // Act
+        using LazyTransformer transformer = MakeFilteredTransformer(source, schema, actions, [0]);
+
+        // Assert
+        transformer.TotalRows.Should().Be(0);
+    }
+
+    public static TheoryData<IMorphAction[]> ActionsFilteringRemovedJsonLinesName => new()
+    {
+        new IMorphAction[]
+        {
+            new RenameColumnAction { OldName = "late", NewName = "x" },
+            CreateTextFilter("late", FilterOperator.Equals, "v"),
+        },
+        new IMorphAction[]
+        {
+            new DeleteColumnAction { ColumnName = "Name" },
+            CreateTextFilter("Name", FilterOperator.NotEquals, "v"),
+        },
+    };
+
+    [Theory]
+    [MemberData(nameof(ActionsFilteringRemovedJsonLinesName))]
+    public void CreateForJsonLines_WithFilterOnRemovedName_ExposesNoRows(IMorphAction[] actions)
+    {
+        // Arrange
+        StringRowsFakeTableSource source = new([["Alice"]], ["Name"]);
+        TableSchema schema = MakeCsvSchema(("Name", ColumnType.Text));
+
+        // Act
+        using LazyTransformer transformer = LazyTransformer.CreateForJsonLines(
+            source, schema, actions, (_, _) => new SyncFilterRowIndexer([0]));
+
+        // Assert
+        transformer.TotalRows.Should().Be(0);
+    }
+
+    private static FilterAction CreateTextFilter(string column, FilterOperator filterOperator, string value) =>
+        FilterAction.Create(column, filterOperator, ComparisonType.Text, value).Value;
+
+    [Fact]
+    public void CreateForJsonLines_WithFilterOnUnknownColumn_PassesSchemaAndUnknownNamesToFactory()
+    {
+        // Arrange
+        StringRowsFakeTableSource source = new([["Alice"]], ["Name"]);
+        TableSchema schema = MakeCsvSchema(("Name", ColumnType.Text));
         IReadOnlyList<IMorphAction> actions =
-        [
-            new DeleteColumnAction { ColumnName = "Status" },
-            // Filter targets a deleted column — should be silently skipped, no rows excluded
-            FilterAction.Create("Status", FilterOperator.Equals, ComparisonType.Text, "active").Value,
-        ];
+            [FilterAction.Create("late", FilterOperator.Equals, ComparisonType.Text, "v").Value];
+        List<string> columnNames = [];
 
-        // Act — the filter spec is skipped (Status column was deleted), so no FilterSpec
-        // is generated and the factory is never called; all source rows are exposed
-        using LazyTransformer transformer = MakeFilteredTransformer(source, schema, actions, []);
+        // Act
+        using LazyTransformer transformer = LazyTransformer.CreateForJsonLines(source, schema, actions, (_, names) =>
+        {
+            columnNames.AddRange(names);
+            return new SyncFilterRowIndexer([]);
+        });
 
-        // Assert — both rows retained because the filter was silently skipped
-        transformer.TotalRows.Should().Be(2);
+        // Assert
+        columnNames.Should().Equal("Name", "late");
+        transformer.ColumnNames.Should().ContainSingle();
+        transformer.TotalRows.Should().Be(0);
     }
 
     // -------------------------------------------------------------------------

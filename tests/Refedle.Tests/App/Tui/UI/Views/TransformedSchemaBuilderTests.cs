@@ -125,4 +125,242 @@ public sealed class TransformedSchemaBuilderTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Filters.Should().Equal(tuiSpecs);
     }
+
+    public static TheoryData<IMorphAction[], string> ActionsLeavingUnknownName => new()
+    {
+        { [], "late" },
+        { [new RenameColumnAction { OldName = "late", NewName = "x" }], "x" },
+        {
+            [
+                new RenameColumnAction { OldName = "late", NewName = "x" },
+                new RenameColumnAction { OldName = "x", NewName = "y" },
+            ],
+            "y"
+        },
+        { [new RenameColumnAction { OldName = "late", NewName = "late" }], "late" },
+    };
+
+    [Theory]
+    [MemberData(nameof(ActionsLeavingUnknownName))]
+    public void Build_KeepingUnknownFilterColumns_FilterReadsSourceProperty(IMorphAction[] precedingActions, string filterColumn)
+    {
+        // Arrange
+        TableSchema schema = MakeCsvSchema(("a", ColumnType.Text));
+        IReadOnlyList<IMorphAction> actions =
+        [
+            .. precedingActions,
+            FilterAction.Create(filterColumn, FilterOperator.GreaterThan, ComparisonType.Number, "1").Value,
+        ];
+
+        // Act
+        (_, string[] rawColumnNames, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns, _) =
+            TransformedSchemaBuilder.Build(schema, actions, keepUnknownFilterColumns: true);
+
+        // Assert
+        unknownFilterColumns.Should().Equal("late");
+        filterSpecs.Should().Equal(new FilterSpec(1, ComparisonType.Number, FilterOperator.GreaterThan, "1"));
+        rawColumnNames.Should().Equal("a");
+    }
+
+    public static TheoryData<IMorphAction[], string> ActionsRemovingName => new()
+    {
+        { [new DeleteColumnAction { ColumnName = "late" }], "late" },
+        { [new RenameColumnAction { OldName = "late", NewName = "x" }], "late" },
+        { [new DeleteColumnAction { ColumnName = "a" }], "a" },
+        { [new RenameColumnAction { OldName = "a", NewName = "x" }], "a" },
+        {
+            [
+                new RenameColumnAction { OldName = "late", NewName = "x" },
+                new DeleteColumnAction { ColumnName = "x" },
+            ],
+            "x"
+        },
+    };
+
+    [Theory]
+    [MemberData(nameof(ActionsRemovingName))]
+    public void Build_KeepingUnknownFilterColumns_ReportsFilterOnRemovedNameAsAbsent(IMorphAction[] precedingActions, string filterColumn)
+    {
+        // Arrange
+        TableSchema schema = MakeCsvSchema(("a", ColumnType.Text));
+        IReadOnlyList<IMorphAction> actions =
+        [
+            .. precedingActions,
+            FilterAction.Create(filterColumn, FilterOperator.Equals, ComparisonType.Text, "v").Value,
+        ];
+
+        // Act
+        (_, _, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns, bool hasAbsentColumnFilter) =
+            TransformedSchemaBuilder.Build(schema, actions, keepUnknownFilterColumns: true);
+
+        // Assert
+        filterSpecs.Should().BeEmpty();
+        unknownFilterColumns.Should().BeEmpty();
+        hasAbsentColumnFilter.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Build_KeepingUnknownFilterColumns_SchemaColumnRenamedOntoRemovedName_ResolvesSchemaColumn()
+    {
+        // Arrange
+        TableSchema schema = MakeCsvSchema(("a", ColumnType.Text), ("b", ColumnType.Text));
+        IReadOnlyList<IMorphAction> actions =
+        [
+            new DeleteColumnAction { ColumnName = "a" },
+            new RenameColumnAction { OldName = "b", NewName = "a" },
+            FilterAction.Create("a", FilterOperator.Equals, ComparisonType.Text, "v").Value,
+        ];
+
+        // Act
+        (_, _, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns, bool hasAbsentColumnFilter) =
+            TransformedSchemaBuilder.Build(schema, actions, keepUnknownFilterColumns: true);
+
+        // Assert
+        filterSpecs.Should().Equal(new FilterSpec(1, ComparisonType.Text, FilterOperator.Equals, "v"));
+        unknownFilterColumns.Should().BeEmpty();
+        hasAbsentColumnFilter.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Build_KeepingUnknownFilterColumns_RepeatedColumnSharesOneIndex()
+    {
+        // Arrange
+        TableSchema schema = MakeCsvSchema(("a", ColumnType.Text));
+        IReadOnlyList<IMorphAction> actions =
+        [
+            FilterAction.Create("late", FilterOperator.GreaterThan, ComparisonType.Number, "1").Value,
+            FilterAction.Create("other", FilterOperator.Equals, ComparisonType.Text, "v").Value,
+            FilterAction.Create("late", FilterOperator.LessThan, ComparisonType.Number, "9").Value,
+        ];
+
+        // Act
+        (_, _, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns, _) =
+            TransformedSchemaBuilder.Build(schema, actions, keepUnknownFilterColumns: true);
+
+        // Assert
+        unknownFilterColumns.Should().Equal("late", "other");
+        filterSpecs.Select(static spec => spec.SourceColumnIndex).Should().Equal(1, 2, 1);
+    }
+
+    // Initial schema: "a". Full schema: "a", "late".
+    public static TheoryData<IMorphAction[], string, string[], string[]> ActionsRenamingLateColumnOntoSchemaColumn => new()
+    {
+        {
+            [new RenameColumnAction { OldName = "late", NewName = "a" }],
+            "a", ["late"], ["a"]
+        },
+        {
+            [
+                new RenameColumnAction { OldName = "late", NewName = "a" },
+                new RenameColumnAction { OldName = "a", NewName = "x" },
+            ],
+            "a", [], ["x"]
+        },
+        {
+            [
+                new RenameColumnAction { OldName = "late", NewName = "a" },
+                new RenameColumnAction { OldName = "a", NewName = "x" },
+            ],
+            "x", ["late"], ["x"]
+        },
+        {
+            [
+                new RenameColumnAction { OldName = "late", NewName = "a" },
+                new DeleteColumnAction { ColumnName = "a" },
+            ],
+            "a", [], []
+        },
+        {
+            [
+                new DeleteColumnAction { ColumnName = "late" },
+                new RenameColumnAction { OldName = "late", NewName = "a" },
+            ],
+            "a", ["a"], ["a"]
+        },
+    };
+
+    [Theory]
+    [MemberData(nameof(ActionsRenamingLateColumnOntoSchemaColumn))]
+    public void Build_KeepingUnknownFilterColumns_ReadsSamePropertyAsWithFullSchema(
+        IMorphAction[] precedingActions, string filterColumn, string[] expectedProperties, string[] expectedColumns)
+    {
+        // Arrange
+        TableSchema initialSchema = MakeCsvSchema(("a", ColumnType.Text));
+        TableSchema fullSchema = MakeCsvSchema(("a", ColumnType.Text), ("late", ColumnType.Text));
+        IReadOnlyList<IMorphAction> actions =
+        [
+            .. precedingActions,
+            FilterAction.Create(filterColumn, FilterOperator.Equals, ComparisonType.Text, "v").Value,
+        ];
+
+        // Act
+        (_, string[] rawColumnNames, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns, _) =
+            TransformedSchemaBuilder.Build(initialSchema, actions, keepUnknownFilterColumns: true);
+        IReadOnlyList<FilterSpec> fullSpecs = TransformedSchemaBuilder.Build(fullSchema, actions).filterSpecs;
+
+        // Assert
+        ReadProperties(filterSpecs, ["a", .. unknownFilterColumns]).Should().Equal(expectedProperties);
+        ReadProperties(fullSpecs, ["a", "late"]).Should().Equal(expectedProperties);
+        rawColumnNames.Should().Equal(expectedColumns);
+    }
+
+    private static IEnumerable<string> ReadProperties(IReadOnlyList<FilterSpec> specs, string[] sourceNames) =>
+        specs.Select(spec => sourceNames[spec.SourceColumnIndex]);
+
+    [Fact]
+    public void Build_ByDefault_ReportsFilterOnUnknownColumnAsAbsent()
+    {
+        // Arrange
+        TableSchema schema = MakeCsvSchema(("a", ColumnType.Text));
+        IReadOnlyList<IMorphAction> actions =
+        [
+            new RenameColumnAction { OldName = "late", NewName = "a" },
+            FilterAction.Create("late", FilterOperator.Equals, ComparisonType.Text, "v").Value,
+        ];
+
+        // Act
+        (_, _, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, IReadOnlyList<string> unknownFilterColumns, bool hasAbsentColumnFilter) =
+            TransformedSchemaBuilder.Build(schema, actions);
+
+        // Assert
+        filterSpecs.Should().BeEmpty();
+        unknownFilterColumns.Should().BeEmpty();
+        hasAbsentColumnFilter.Should().BeTrue();
+    }
+
+    public static TheoryData<IMorphAction[]> ActionsKeepingFilteredColumn => new()
+    {
+        new IMorphAction[]
+        {
+            FilterAction.Create("a", FilterOperator.Equals, ComparisonType.Text, "v").Value,
+            new DeleteColumnAction { ColumnName = "a" },
+        },
+        new IMorphAction[]
+        {
+            FilterAction.Create("a", FilterOperator.Equals, ComparisonType.Text, "v").Value,
+            new RenameColumnAction { OldName = "a", NewName = "x" },
+        },
+        new IMorphAction[]
+        {
+            new DeleteColumnAction { ColumnName = "a" },
+            new RenameColumnAction { OldName = "b", NewName = "a" },
+            FilterAction.Create("a", FilterOperator.Equals, ComparisonType.Text, "v").Value,
+        },
+    };
+
+    [Theory]
+    [MemberData(nameof(ActionsKeepingFilteredColumn))]
+    public void Build_WithFilterOnColumnExistingAtThatPoint_ReportsNoAbsentColumn(IMorphAction[] actions)
+    {
+        // Arrange
+        TableSchema schema = MakeCsvSchema(("a", ColumnType.Text), ("b", ColumnType.Text));
+
+        // Act
+        (_, _, _, _, _, _, _, IReadOnlyList<FilterSpec> filterSpecs, _, bool hasAbsentColumnFilter) =
+            TransformedSchemaBuilder.Build(schema, actions);
+
+        // Assert
+        filterSpecs.Should().ContainSingle();
+        hasAbsentColumnFilter.Should().BeFalse();
+    }
 }

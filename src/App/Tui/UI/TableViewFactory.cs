@@ -82,14 +82,14 @@ internal sealed class TableViewFactory(
         JsonLinesTableSource source = new(cache, schema);
 
         IExtendedTableSource tableSource = state.ActionStack.Count > 0
-            ? LazyTransformer.Create(
+            ? LazyTransformer.CreateForJsonLines(
                 source,
                 schema,
                 state.ActionStack,
-                filterSpecs => new Refedle.Engine.IO.JsonLines.FilterRowIndexer(
+                (filterSpecs, columnNames) => new Refedle.Engine.IO.JsonLines.FilterRowIndexer(
                     indexer,
                     indexer.FilePath,
-                    [.. schema.Columns.Select(static c => Encoding.UTF8.GetBytes(c.Name))],
+                    [.. columnNames.Select(static name => Encoding.UTF8.GetBytes(name))],
                     filterSpecs
                 )
             )
