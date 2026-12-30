@@ -16,7 +16,8 @@ internal static class UpdateRunner
     /// <returns>Exit code: <see cref="ExitCode.Success"/> on success, <see cref="ExitCode.Failure"/> on any failure.</returns>
     public static async ValueTask<ExitCode> RunAsync(IAppLogger logger, IStatusReporter statusReporter, CancellationToken ct)
     {
-        using GitHubReleaseClient releaseClient = new();
+        using NoRedirectHttpClient latestClient = new();
+        using GitHubReleaseClient releaseClient = new(latestClient);
         UpdateCommand command = new(
             BuildInfo.Version,
             releaseClient,
