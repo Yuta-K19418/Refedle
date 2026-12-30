@@ -363,6 +363,97 @@ public sealed partial class ViewManagerTests
         GetItemCountText(harness.Window).Should().Be("250 items");
     }
 
+    [Fact]
+    public void ShowError_WithItemCountShown_HidesItemCount()
+    {
+        // Arrange
+        using IApplication app = TestAppFactory.Create();
+        DataRowIndexer indexer = BuildCsvIndexer(_tempFiles.Create(".csv", "col1\na\nb\n"));
+        using ItemCountHarness harness = new(indexer.FilePath, DataFormat.Csv, indexer, new FilterIndexingRunner(), filter: null);
+        harness.ViewManager.SwitchToCsvTable(indexer, CreateItemCountSchema(DataFormat.Csv));
+        string? textOnTable = GetItemCountText(harness.Window);
+
+        // Act
+        harness.ViewManager.ShowError("boom");
+
+        // Assert
+        textOnTable.Should().Be("2 items");
+        GetItemCountText(harness.Window).Should().BeNull();
+    }
+
+    [Fact]
+    public void SwitchToCsvTable_AfterErrorView_ShowsItemCountAgain()
+    {
+        // Arrange
+        using IApplication app = TestAppFactory.Create();
+        DataRowIndexer indexer = BuildCsvIndexer(_tempFiles.Create(".csv", "col1\na\nb\n"));
+        using ItemCountHarness harness = new(indexer.FilePath, DataFormat.Csv, indexer, new FilterIndexingRunner(), filter: null);
+        harness.ViewManager.ShowError("boom");
+        DataRowIndexer nextIndexer = BuildCsvIndexer(_tempFiles.Create(".csv", "col1\nc\n"));
+        TableSchema schema = CreateItemCountSchema(DataFormat.Csv);
+        harness.State.StartNewFile(nextIndexer.FilePath);
+        harness.State.CompleteCsvLoad(nextIndexer, schema);
+
+        // Act
+        harness.ViewManager.SwitchToCsvTable(nextIndexer, schema);
+
+        // Assert
+        GetItemCountText(harness.Window).Should().Be("1 items");
+    }
+
+    [Fact]
+    public async Task ToggleJsonLinesModeAsync_AfterTreeLoadedFromErrorView_ShowsItemCount()
+    {
+        // Arrange — the mode stays on the error view until the new file's tree is entered
+        using IApplication app = TestAppFactory.Create();
+        string filePath = _tempFiles.Create(".jsonl", "{\"col1\": \"a\"}\n");
+        CompletedStubRowIndexer indexer = new(filePath, 7);
+        using ItemCountHarness harness = new(filePath, DataFormat.JsonLines, indexer, new FilterIndexingRunner(), filter: null);
+        harness.ViewManager.ShowError("boom");
+        harness.State.StartNewFile(filePath);
+        harness.State.BeginIndexedTreeLoad(indexer);
+        harness.ViewManager.RefreshStatusBarHints();
+        string? textWhileLoading = GetItemCountText(harness.Window);
+        harness.State.EnterJsonLinesTree();
+        harness.ViewManager.SwitchToJsonLinesTree(indexer);
+        string? textOnTree = GetItemCountText(harness.Window);
+        harness.State.CompleteJsonLinesSchemaScan(CreateItemCountSchema(DataFormat.JsonLines));
+        harness.State.EnterJsonLinesTree();
+
+        // Act
+        Task toggle = harness.ViewManager.ToggleJsonLinesModeAsync();
+        await toggle;
+        await harness.Queue.RunNextAsync();
+
+        // Assert
+        textWhileLoading.Should().BeNull();
+        textOnTree.Should().Be("7 items");
+        harness.State.CurrentMode.Should().Be(ViewMode.JsonLinesTable);
+        GetItemCountText(harness.Window).Should().Be("7 items");
+    }
+
+    [Fact]
+    public void ReturnFromDrillDown_AfterErrorViewAndReload_ShowsItemCount()
+    {
+        // Arrange
+        using IApplication app = TestAppFactory.Create();
+        string filePath = _tempFiles.Create(".jsonl", "{\"col1\": \"a\"}\n");
+        CompletedStubRowIndexer indexer = new(filePath, 7);
+        using ItemCountHarness harness = new(filePath, DataFormat.JsonLines, indexer, new FilterIndexingRunner(), filter: null);
+        harness.ViewManager.ShowError("boom");
+        harness.State.StartNewFile(filePath);
+        harness.State.BeginIndexedTreeLoad(indexer);
+        DrillDownState drillDown = CreateNumberedDrillDown(rowCount: 12) with { PreviousMode = ViewMode.JsonLinesTree };
+        harness.State.EnterFocusedTable(drillDown);
+        harness.ViewManager.SwitchToFocusedTable(drillDown);
+
+        // Act
+        harness.ViewManager.ReturnFromDrillDown();
+
+        // Assert
+        GetItemCountText(harness.Window).Should().Be("7 items");
+    }
+
     private static bool IsCompletedFocusedTable(ViewManager viewManager) =>
         viewManager.GetCurrentView() is FocusedTableView { SuperView: { } host } && !SelfAndDescendants(host).Any(IsProgressOverlayLabel);
 }
